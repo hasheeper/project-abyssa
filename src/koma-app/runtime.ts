@@ -1,5 +1,5 @@
 import { connectSurface } from "@koma/protocol/surface";
-import type { Json } from "@koma/protocol";
+import { failureMessages, type Json, type SurfaceActivity } from "@koma/protocol";
 import type { AnyGameRecord, D5Request, D5Receipt, ReceiptError } from "../game-application";
 import { sameHead } from "../game-runtime/views";
 import type { AbyssaView } from "./server-entry";
@@ -10,13 +10,25 @@ export let surface: Awaited<ReturnType<typeof connectSurface<AbyssaView>>>;
 
 let localPlayDepth = 0;
 
+const ACTIVITY_LABELS: Record<string, string> = {
+  director: "导演正在统筹当前情境…",
+  inspecting: "正在核对当前档案事实…",
+  recalling: "正在查阅本场相关往事与世界书…",
+  planning: "正在整理今日洋馆日程…",
+  curating: "正在调焦本场上下文…",
+  directing: "正在记录本轮场记…",
+  writing: "正在编排本轮演出对白…",
+  settling: "正在整理本场分幕与记忆…",
+};
+
 export type HostedActivity = {
   busy: boolean;
   action: string | null;
   label: string;
   error: string;
+  backgroundError: string;
 };
-let activity: HostedActivity = { busy: false, action: null, label: "", error: "" };
+let activity: HostedActivity = { busy: false, action: null, label: "", error: "", backgroundError: "" };
 const activityListeners = new Set<() => void>();
 function emitActivity(next: HostedActivity) {
   activity = next;
@@ -30,37 +42,52 @@ export function getHostedActivity() {
   return activity;
 }
 export function clearHostedActivityError() {
-  if (activity.error) emitActivity({ ...activity, error: "" });
+  if (activity.error || activity.backgroundError) {
+    emitActivity({ ...activity, error: "", backgroundError: "" });
+  }
 }
 
 export async function sendHostedCommand(action: string, payload: Json, label = ""): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   if (!surface) return { ok: false, error: "尚未连接 Koma Stage。" };
   if (activity.busy) return { ok: false, error: "已有进行中的操作，请稍候。" };
   const epoch = surface.sessionEpoch;
-  emitActivity({ busy: true, action, label, error: "" });
+  emitActivity({ busy: true, action, label, error: "", backgroundError: "" });
+  const onActivity = (ev: SurfaceActivity) => {
+    if (epoch !== surface.sessionEpoch || !activity.busy) return;
+    const nextLabel = ACTIVITY_LABELS[ev.key];
+    if (nextLabel && nextLabel !== activity.label) {
+      emitActivity({ ...activity, label: nextLabel });
+    }
+  };
   try {
     const send = surface.prepareCommand(action, payload);
-    const response = await send().catch(reason => {
-      if (epoch === surface.sessionEpoch && reason?.name === "TimeoutError") return send();
+    const response = await send(undefined, false, onActivity).catch(reason => {
+      if (epoch === surface.sessionEpoch && reason?.name === "TimeoutError") return send(undefined, false, onActivity);
       throw reason;
     });
     if (epoch !== surface.sessionEpoch) {
-      emitActivity({ busy: false, action: null, label: "", error: "" });
+      emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
       return { ok: false, error: "分支已切换。" };
     }
     const res = response.result as { ok?: boolean; error?: { message?: string } } | null;
     if (res && typeof res === "object" && res.ok === false) {
       const message = res.error?.message ?? "操作未完成，请重试。";
-      emitActivity({ busy: false, action: null, label: "", error: message });
+      emitActivity({ busy: false, action: null, label: "", error: message, backgroundError: "" });
       return { ok: false, result: res, error: message };
     }
-    emitActivity({ busy: false, action: null, label: "", error: "" });
+    emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
     return { ok: true, result: res };
   } catch (reason) {
     const message = reason instanceof Error && reason.message ? reason.message : "操作未能完成，请重试。";
-    emitActivity({ busy: false, action: null, label: "", error: message });
+    emitActivity({ busy: false, action: null, label: "", error: message, backgroundError: "" });
     return { ok: false, error: message };
   }
+}
+
+export async function enterAndOpenScene(eventId: string, locationId: string) {
+  const entered = await sendHostedCommand("enterScene", { eventId, locationId }, "正在进入洋馆场景…");
+  if (!entered.ok) return entered;
+  return sendHostedCommand("openScene", { eventId }, "正在准备首轮演出…");
 }
 
 export async function connect() {
@@ -74,6 +101,13 @@ export async function connect() {
       }
       return view;
     },
+  });
+  surface.onSessionReset(() => {
+    emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
+  });
+  surface.onBackgroundError((_id, err) => {
+    const message = (err.kind && failureMessages[err.kind]) || "后台场景整理未能完成，可重试或改用仅记程序事实。";
+    emitActivity({ ...activity, backgroundError: message });
   });
   return surface;
 }
@@ -135,7 +169,8 @@ export function createBrowserGameRuntime() {
 
 // Host replacements remount the entire shell. In-flight local `play` commands read
 // their own committed view in GameSession; non-`play` Stage commands (planDay,
-// readOffer, decideOffer) trigger refresh so GameSession stays aligned with the head.
+// enterScene, openScene, respondScene, readScene, leaveScene, settlement) trigger
+// refresh so GameSession stays aligned with the head.
 export function observeCommits(_locator: unknown, refresh: () => Promise<void>) {
   const stop = surface.subscribe((_next, _previous, continuous, completed) => {
     if (continuous && (!completed || localPlayDepth === 0)) void refresh();

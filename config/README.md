@@ -34,11 +34,12 @@ npm run check:koma:surface
 npm run check:koma -- --commission
 npm run check:koma -- --writer
 npm run check:koma -- --daily
+npm run check:koma -- --scene
 ```
 
-第一条验证宿主账本、存读和 32 个不同进度下的目录响应。第二条用正式规则接纳测试计划，对照统一开局的两条路线与历史开局的首通、回忆和成长。第三条启动真实大厅和 Chromium（含 2C 浏览器流，亦可单跑 `--daily`），端口默认 45771、45772，`ABYSSA_STAGE_TEST_PORT` 可调整首个端口。浏览器可用 `npx playwright install --only-shell chromium` 安装，或用 `ABYSSA_BROWSER_EXECUTABLE` 指向现有可执行文件。第四条使用内容 28 离线委托票据，验证同步提交、真实 SQLite 重启、分叉与第三层目标绑定。
+第一条验证宿主账本、存读和 32 个不同进度下的目录响应。第二条用正式规则接纳测试计划，对照统一开局的两条路线与历史开局的首通、回忆和成长。第三条启动真实大厅和 Chromium（含 2C/2D 浏览器流，亦可单跑 `--daily`），端口默认 45771、45772，`ABYSSA_STAGE_TEST_PORT` 可调整首个端口。浏览器可用 `npx playwright install --only-shell chromium` 安装，或用 `ABYSSA_BROWSER_EXECUTABLE` 指向现有可执行文件。第四条使用内容 28 离线委托票据，验证同步提交、真实 SQLite 重启、分叉与第三层目标绑定。
 
-`--writer` 在临时目录装载独立包，用已开放的内容 28 邀约验证宿主离线 GM → Writer、原稿与阅读块、错误回滚、修复和读档。`--daily` 从正式自由行动新档验证显式日度安排（含留白与 64 日冷却）、`agent.stateVfs` 六人/五人区分与缺席者私密视角隔离、邀约可恢复阅读／暂缓／拒绝／明确承接分叉及 SQLite 重启。另用临时设置检查 Fast 绑定与回落。核对主书来源和预设顺序可查看构建生成的 `dist-koma/assembly.json`。下一步 2D 单场景与分幕见[执行交接](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md) · [验收记录](../docs/audits/2026-12-27-koma-stage-acceptance.md)
+`--writer` 在临时目录装载独立包，用已开放的内容 28 邀约验证宿主离线 GM → Writer、原稿与阅读块、错误回滚、修复和读档。`--daily` 从正式自由行动新档验证显式日度安排（含留白与 64 日冷却）、`agent.stateVfs` 六人/五人区分与缺席者私密视角隔离、邀约可恢复阅读／暂缓／拒绝／明确承接分叉及 SQLite 重启。`--scene` 验证宿主单激活子区 `activeZone`、零轮撤回与未开场恢复、多轮双串行（自由输入走 `agent` / 确定续轮走 `direct_writer`）、GM 工具（`add_zone_note` / `activate_lore_entry` / `curate_scene_context`）、部分阅读防泄漏、双向汇合分幕结算（含跨幕事件好感上限 2、失败重试、仅记程序事实回退与半结算分叉）及多轮容量冷读实测。另用临时设置检查 Fast 绑定与回落。核对主书来源和预设顺序可查看构建生成的 `dist-koma/assembly.json`。下一步 2E 正式出征、战斗节点与拾取见[执行交接](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md) · [验收记录](../docs/audits/2026-12-27-koma-stage-acceptance.md)
 
 ### 静态版对照与工具
 

@@ -14,9 +14,27 @@ export function parseResidentCast(raw: unknown): DirectorResidentCast {
   return {version: 1, locations};
 }
 
+const RESIDENT_PHASE_ORDER = ["dawn", "day", "dusk", "night"] as const;
+
+/** Canonical actor order independent of JSON object key sorting. */
+export function residentActorOrder(cast?: DirectorResidentCast): string[] {
+  if (!cast) return [];
+  const keys = Object.keys(cast.locations);
+  const preferred = ["marietta", "abyssa"].filter(id => keys.includes(id));
+  const rest = keys.filter(id => !preferred.includes(id)).sort();
+  return [...preferred, ...rest];
+}
+
 export function withResidentCapabilities(base: DirectorCapabilities, cast?: DirectorResidentCast): DirectorCapabilities {
   if (!cast) return base;
-  return {...base, actorIds: [...new Set([...base.actorIds, ...Object.keys(cast.locations)])],
-    locationIds: [...new Set([...base.locationIds, ...Object.values(cast.locations).flatMap(s => Object.values(s).filter((p): p is string => p !== null))])],
-    locations: {...base.locations, ...cast.locations}};
+  const ordered = residentActorOrder(cast);
+  return {
+    ...base,
+    actorIds: [...new Set([...base.actorIds, ...ordered])],
+    locationIds: [...new Set([
+      ...base.locationIds,
+      ...ordered.flatMap(id => RESIDENT_PHASE_ORDER.map(phase => cast.locations[id][phase]).filter((p): p is string => p !== null)),
+    ])],
+    locations: {...base.locations, ...cast.locations},
+  };
 }

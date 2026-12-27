@@ -170,7 +170,7 @@ GM 自动提交进 floorActions 和 internalActions，玩家确认进 stateOnlyA
 
 ## 5. 分期实施与验收
 
-Stage 2 / 3 的执行顺序、首条委托、代码接点、验证用例与模型交接指令见[剩余实施交接](KOMA_STAGE_REMAINING_HANDOFF.md)。2A 的内容 28 对照、同步事务与宿主重读、2B 的世界书、预设与离线 GM 委派 Writer，以及 2C 的日度安排、`stateVfs` 视角隔离与洋馆邀约读写／承接／拒绝闭环均已通过。下一项为 2D 单场景、阅读与事后分幕。
+Stage 2 / 3 的执行顺序、首条委托、代码接点、验证用例与模型交接指令见[剩余实施交接](KOMA_STAGE_REMAINING_HANDOFF.md)。2A 的内容 28 对照、同步事务与宿主重读、2B 的世界书、预设与离线 GM 委派 Writer、2C 的日度安排与 `stateVfs` 视角隔离，以及 2D 的单激活子区 `activeZone`、多轮双串行与双向汇合事后分幕结算均已通过。下一项为 2E 正式出征、战斗节点与拾取。
 
 ### Stage 0 · 基线封口
 

@@ -1,7 +1,7 @@
 import type { D5Fact, D5GameRecord } from "../../game-application/versions/d5-contracts";
 import type { ValidatedD5Catalog } from "../../game-core/contracts";
 import { sha256 } from "../../game-core/contracts";
-import type { MemoryBlock, MemoryEntry, MemoryJournalIssue, MemorySource } from "../memory-journal-types";
+import type { MemoryBlock, MemoryEntry, MemoryJournalIssue, MemorySceneEpisodeLink, MemorySource } from "../memory-journal-types";
 import { deriveStageSlots, type NarrativeMarker } from "../../content/presentation/narrative-layout";
 import { narrativeSnapshot, narrativeReceiptText, type NarrativeAct, type NarrativeClock, type NarrativeFrame, type NarrativeReceipt, type NarrativeSlice, type NarrativeSnapshot, type NarrativeStep } from "../memory-narrative";
 
@@ -42,6 +42,7 @@ export type JournalFragment = { kind: MemorySource["kind"]; occurrence: string; 
   participantIds?: readonly string[];
   /** The opening is two continuous episodes, even across clock checkpoints. */
   episode?: boolean; acquisition?: MemorySource["acquisition"]; narrative?: NarrativeMarker;
+  sceneEpisodes?: readonly MemorySceneEpisodeLink[];
   receipts?: readonly Omit<NarrativeReceipt, "kind" | "id" | "source">[];
   blocks: readonly Omit<MemoryBlock, "source">[] };
 const identity = (kind: string, parts: unknown[]) => `${kind}:${sha256(JSON.stringify(parts)).slice(0, 32)}`;
@@ -60,7 +61,7 @@ export function createJournalBuilder(journeyId: string) {
       if (!issues.some(i => i.source === source)) issues.push({ source, message });
     },
     add(item: JournalFact, part: JournalFragment) {
-      if (!part.blocks.some(b => b.text.trim() || b.frame?.kind === "direction") && !part.receipts?.length) return;
+      if (!part.blocks.some(b => b.text.trim() || b.frame?.kind === "direction") && !part.receipts?.length && !part.sceneEpisodes?.length) return;
       const clock = journalClock(item);
       const day = clock?.day ?? null;
       const phase = clock && phaseNames[clock.phase] || "";
@@ -76,6 +77,12 @@ export function createJournalBuilder(journeyId: string) {
       const entry = group.entry;
       entry.sequence = Math.min(entry.sequence, item.sequence);
       if (part.summary) entry.summary = part.summary;
+      if (part.sceneEpisodes?.length) {
+        const existing = entry.sceneEpisodes ?? [];
+        const seenLinks = new Set(existing.map(e => `${e.decisionId}:${e.sourceEpisodeId}`));
+        const added = part.sceneEpisodes.filter(e => !seenLinks.has(`${e.decisionId}:${e.sourceEpisodeId}`));
+        if (added.length) entry.sceneEpisodes = [...existing, ...added];
+      }
       if (part.iconKeywords?.length && !entry.iconKeywords) entry.iconKeywords = part.iconKeywords;
       for (const id of part.participantIds ?? []) {
         const name = actorName(id, item);

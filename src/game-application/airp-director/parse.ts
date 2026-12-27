@@ -35,7 +35,7 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
     };
   }
   if (type === "airp-director-stage-read") {
-    v.record(c, "command", ["type", "eventId", "sceneId", "floorId", "locationId", "actorIds", "lines"], ["attitude"]);
+    v.record(c, "command", ["type", "eventId", "sceneId", "floorId", "locationId", "actorIds", "lines"], ["attitude", "turn", "playerInput", "playerOrigin"]);
     const rawLines = v.list(c.lines, "lines", 256);
     if (!rawLines.length) v.invalid("lines", "Expected read lines");
     const lines = rawLines.map((line, i) => {
@@ -46,6 +46,9 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
       const a = v.record(c.attitude, "attitude", ["index", "text"]);
       return {index: v.number(a.index, "attitude.index", 0, 2), text: v.text(a.text, "attitude.text", 120)};
     })();
+    const turn = c.turn === undefined ? undefined : v.number(c.turn, "turn", 1, 64);
+    const playerInput = c.playerInput === undefined ? undefined : v.text(c.playerInput, "playerInput", 600);
+    const playerOrigin = c.playerOrigin === undefined ? undefined : v.choice(c.playerOrigin, ["option", "free_text", "action"] as const, "playerOrigin");
     return {
       type,
       eventId: v.id(c.eventId, "eventId"),
@@ -55,6 +58,80 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
       actorIds: v.ids(c.actorIds, "actorIds", 6),
       lines,
       ...(attitude === undefined ? {} : {attitude}),
+      ...(turn === undefined ? {} : {turn}),
+      ...(playerInput === undefined ? {} : {playerInput}),
+      ...(playerOrigin === undefined ? {} : {playerOrigin}),
+    };
+  }
+  if (type === "airp-director-stage-settle") {
+    v.record(c, "command", ["type", "decisionId", "zoneId", "eventId", "sceneId", "floorId", "mode", "actorIds", "actorCardDigests", "evidence", "proposal", "episodes", "title"], ["overview"]);
+    const actorCardDigests = v.list(c.actorCardDigests, "actorCardDigests", 16).map((item, i) => {
+      const row = v.record(item, `actorCardDigests.${i}`, ["actorId", "digest"]);
+      return {actorId: v.id(row.actorId, `actorCardDigests.${i}.actorId`), digest: v.settlementDigest(row.digest, `actorCardDigests.${i}.digest`)};
+    });
+    const evidence = v.list(c.evidence, "evidence", 512).map((item, i) => {
+      const p = `evidence.${i}`;
+      const row = v.record(item, p);
+      const kind = v.choice(row.kind, ["program-fact", "read-paragraph"] as const, `${p}.kind`);
+      const h = v.record(row.head, `${p}.head`, ["saveId", "epoch", "revision"]);
+      const head = {saveId: v.id(h.saveId, `${p}.head.saveId`), epoch: v.id(h.epoch, `${p}.head.epoch`), revision: v.number(h.revision, `${p}.head.revision`)};
+      const base = {
+        id: v.id(row.id, `${p}.id`),
+        head,
+        phase: v.number(row.phase, `${p}.phase`),
+        eventId: row.eventId === null ? null : v.id(row.eventId, `${p}.eventId`),
+        actionId: row.actionId === null ? null : v.id(row.actionId, `${p}.actionId`),
+        runId: row.runId === null ? null : v.id(row.runId, `${p}.runId`),
+        role: v.choice(row.role, ["current", "history"] as const, `${p}.role`),
+        authority: v.choice(row.authority, ["fact", "claim"] as const, `${p}.authority`),
+        speakerId: row.speakerId === null ? null : v.id(row.speakerId, `${p}.speakerId`),
+        knownBy: v.ids(row.knownBy, `${p}.knownBy`, 129),
+      };
+      if (kind === "program-fact") {
+        v.record(row, p, ["id", "head", "phase", "eventId", "actionId", "runId", "role", "authority", "speakerId", "knownBy", "kind", "factId"]);
+        return {...base, kind, factId: v.id(row.factId, `${p}.factId`)};
+      }
+      v.record(row, p, ["id", "head", "phase", "eventId", "actionId", "runId", "role", "authority", "speakerId", "knownBy", "kind", "archive", "readAtRevision"]);
+      const ar = v.record(row.archive, `${p}.archive`, ["sceneId", "paragraphId", "digest"]);
+      return {
+        ...base,
+        kind,
+        archive: {sceneId: v.id(ar.sceneId, `${p}.archive.sceneId`), paragraphId: v.id(ar.paragraphId, `${p}.archive.paragraphId`), digest: v.settlementDigest(ar.digest, `${p}.archive.digest`)},
+        readAtRevision: v.number(row.readAtRevision, `${p}.readAtRevision`),
+      };
+    });
+    const rawEpisodes = v.list(c.episodes, "episodes", 32);
+    if (!rawEpisodes.length) v.invalid("episodes", "Expected at least one scene episode");
+    const episodes = rawEpisodes.map((ep, i) => {
+      const p = `episodes.${i}`;
+      const row = v.record(ep, p, ["sourceEpisodeId", "title", "startTurn", "endTurn", "summary", "digest", "quote"]);
+      const startTurn = v.number(row.startTurn, `${p}.startTurn`, 1, 64);
+      const endTurn = v.number(row.endTurn, `${p}.endTurn`, startTurn, 64);
+      return {
+        sourceEpisodeId: v.id(row.sourceEpisodeId, `${p}.sourceEpisodeId`),
+        title: v.text(row.title, `${p}.title`, 120),
+        startTurn,
+        endTurn,
+        summary: v.text(row.summary, `${p}.summary`, 1000),
+        digest: v.text(row.digest, `${p}.digest`, 300),
+        quote: v.text(row.quote, `${p}.quote`, 400),
+      };
+    });
+    return {
+      type,
+      decisionId: v.id(c.decisionId, "decisionId"),
+      zoneId: v.id(c.zoneId, "zoneId"),
+      eventId: v.id(c.eventId, "eventId"),
+      sceneId: v.id(c.sceneId, "sceneId"),
+      floorId: v.id(c.floorId, "floorId"),
+      mode: v.choice(c.mode, ["model", "program-only"] as const, "mode"),
+      actorIds: v.ids(c.actorIds, "actorIds", 6),
+      actorCardDigests,
+      evidence,
+      proposal: v.parseSettlementProposal(c.proposal),
+      episodes,
+      title: v.text(c.title, "title", 120),
+      ...(c.overview === undefined ? {} : {overview: v.text(c.overview, "overview", 1000)}),
     };
   }
   if (type === "airp-director-prepare-day" || type === "airp-director-prepare-replan" || type === "airp-director-pause" || type === "airp-director-enable-commissions") {v.record(c, "command", ["type"]); return {type};}

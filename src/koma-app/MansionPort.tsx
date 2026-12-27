@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { AnyGameRecord } from "../game-application";
 import type { GameSession } from "../game-client/session";
 import type { MansionEventBadge } from "../game-client/airp-director/mansion-port";
-import { getHostedActivity, sendHostedCommand, subscribeHostedActivity, surface } from "./runtime";
+import { enterAndOpenScene, getHostedActivity, sendHostedCommand, subscribeHostedActivity, surface } from "./runtime";
 
 function subscribeView(listener: () => void) {
   if (!surface) return () => {};
@@ -17,14 +17,26 @@ export function useHostedActivity() {
   return useSyncExternalStore(subscribeHostedActivity, getHostedActivity);
 }
 
+const SCENE_ACTIONS = new Set([
+  "enterScene",
+  "openScene",
+  "respondScene",
+  "readScene",
+  "leaveScene",
+  "confirmSceneSettlement",
+  "localSceneSettlement",
+  "returnBeforeEntry",
+]);
+
 export function useMansionOverlayState(_record: AnyGameRecord | null) {
   const view = useSurfaceView();
   const activity = useHostedActivity();
-  const activeOffer = !!(view && "offerState" in view && view.offer && view.offerState && !view.offerState.paused);
-  const openingOffer = activity.busy && activity.action === "performOffer";
+  const activeScene = !!(view && "scene" in view && view.scene && !view.scene.paused);
+  const pendingSettlement = !!(view && "pendingSettlement" in view && view.pendingSettlement);
+  const runningScene = activity.busy && !!activity.action && SCENE_ACTIONS.has(activity.action);
   return {
-    overlayOpen: activeOffer || openingOffer || (!!activity.error && activity.action === null),
-    locked: activeOffer || openingOffer,
+    overlayOpen: activeScene || pendingSettlement || runningScene || (!!activity.error && activity.action === null),
+    locked: activeScene || pendingSettlement || runningScene,
     legacyAirpAllowed: false,
   };
 }
@@ -32,6 +44,8 @@ export function useMansionOverlayState(_record: AnyGameRecord | null) {
 export function useMansionDirector(_record: AnyGameRecord | null, _session: GameSession) {
   const view = useSurfaceView();
   const mansion = view && "mansion" in view ? view.mansion : null;
+  const activeScene = view && "scene" in view ? view.scene : undefined;
+  const pendingSettlement = view && "pendingSettlement" in view ? view.pendingSettlement : undefined;
 
   return useMemo(() => ({
     availableActorIds: mansion ? mansion.availableActorIds : null,
@@ -49,14 +63,19 @@ export function useMansionDirector(_record: AnyGameRecord | null, _session: Game
       };
     },
     openCharacterEvent(actorId: string): boolean {
+      if (pendingSettlement) return true;
       const entry = mansion?.entrances.find(e => e.actorId === actorId && e.canOpenOffer);
       if (!entry) return false;
-      if (entry.hasSavedOffer) {
-        void sendHostedCommand("readOffer", { type: "resume", eventId: entry.eventId }, "继续邀约");
-      } else {
-        void sendHostedCommand("performOffer", { eventId: entry.eventId, locationId: entry.locationId }, "正在准备邀约演出");
+      if (activeScene && activeScene.eventId === entry.eventId) {
+        if (activeScene.paused) {
+          void sendHostedCommand("readScene", { type: "resume", eventId: entry.eventId }, "回到场景");
+        } else if (activeScene.awaitingOpening) {
+          void sendHostedCommand("openScene", { eventId: entry.eventId }, "正在准备首轮演出…");
+        }
+        return true;
       }
+      void enterAndOpenScene(entry.eventId, entry.locationId);
       return true;
     },
-  }), [mansion]);
+  }), [mansion, activeScene, pendingSettlement]);
 }

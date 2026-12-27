@@ -46,15 +46,55 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
       const base = { kind: "director" as const, occurrence: event.id, episode: true, narrative, sceneId: c.sceneId, title: event.card.title,
         summary: directorSummary(scene), participantIds: c.actorIds, location: journalLocation(c.locationId) };
       const background = { kind: "mansion" as const, locationId: c.locationId, phase };
-      const denom = c.lines.length + 2;
+      const prefix = c.turn !== undefined ? `${c.floorId}:t${c.turn}:` : "";
+      const denom = c.lines.length + 3;
+      let offset = 0;
+      if (c.playerInput) {
+        out.add(item, { ...base, lineId: `${prefix}input`, order: item.sequence + offset / denom,
+          blocks: [{ text: c.playerInput, kind: "choice", choice: { choiceId: `${c.sceneId}:${prefix}input`, optionId: c.playerOrigin ?? "option" }, stage: { background, offstageActorId: "kael" } }] });
+        offset++;
+      }
       c.lines.forEach((line, i) => {
         const stage = { background, actorId: line.speaker === "narrator" ? undefined : line.speaker, emotion: line.emotion, offstageActorId: "kael" };
-        out.add(item, { ...base, lineId: `line:${i}`, order: item.sequence + i / denom, blocks: [{ text: line.text, speaker: actorName(line.speaker, item), stage }] });
+        out.add(item, { ...base, lineId: `${prefix}line:${i}`, order: item.sequence + (offset + i) / denom, blocks: [{ text: line.text, speaker: actorName(line.speaker, item), stage }] });
       });
       if (c.attitude) {
-        out.add(item, { ...base, lineId: "response", order: item.sequence + (c.lines.length + 1) / denom,
-          blocks: [{ text: c.attitude.text, kind: "choice", choice: { choiceId: `${c.sceneId}:attitude`, optionId: `attitude:${c.attitude.index}` }, stage: { background, offstageActorId: "kael" } }] });
+        out.add(item, { ...base, lineId: `${prefix}response`, order: item.sequence + (offset + c.lines.length + 1) / denom,
+          blocks: [{ text: c.attitude.text, kind: "choice", choice: { choiceId: `${c.sceneId}:${prefix}attitude`, optionId: `attitude:${c.attitude.index}` }, stage: { background, offstageActorId: "kael" } }] });
       }
+    } else if (c.type === "airp-director-stage-settle") {
+      const staged = stageLatest.get(c.eventId);
+      const event = staged?.event ?? events.get(c.eventId);
+      if (!staged || !event) continue;
+      const stageScene = { eventId: event.id, card: event.card, locationId: staged.locationId, actorIds: staged.actorIds, phase: staged.phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
+      const narrative = directorNarrative(stageScene);
+      narrative.complete = true;
+      const links = c.episodes.map(ep => ({
+        decisionId: c.decisionId,
+        zoneId: c.zoneId,
+        sourceEpisodeId: ep.sourceEpisodeId,
+        title: ep.title,
+        startTurn: ep.startTurn,
+        endTurn: ep.endTurn,
+        summary: ep.summary,
+        digest: ep.digest,
+        quote: ep.quote,
+      }));
+      // Attach episode links via receipt without duplicating scene prose or replacing source blocks.
+      out.add(item, {
+        kind: "director",
+        occurrence: event.id,
+        episode: true,
+        narrative,
+        sceneId: c.sceneId,
+        lineId: `settle:${c.decisionId}`,
+        title: event.card.title,
+        summary: c.overview || directorSummary(stageScene),
+        participantIds: c.actorIds,
+        location: journalLocation(staged.locationId),
+        sceneEpisodes: links,
+        blocks: [],
+      });
     } else if (c.type === "airp-director-read") {
       const job = jobs.get(c.jobId), scene = job?.scene, line = job?.text?.lines[c.cursor];
       if (!job || !scene || !line || c.cursor !== (cursors.get(job.id) ?? 0)) { out.issue("洋馆对话", "部分对话缺少连续的已读原文，暂未完整收录。"); continue; }

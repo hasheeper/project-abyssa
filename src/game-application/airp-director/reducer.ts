@@ -1,6 +1,7 @@
 import * as v from "../../game-core/contracts";
-import { airpPhaseIndex, directorDay, directorHash, validateDirectorPlan } from "../../game-core/session";
+import { airpPhaseIndex, directorDay, directorHash, prepareAirpSettlement, validateDirectorPlan } from "../../game-core/session";
 import { airpEligible, type AirpReplayInput } from "../versions/airp-boundary";
+import { gameGrants, gameSettlementPolicy } from "../airp-game/policy";
 import { DIRECTOR_RUNTIME_LIMITS, emptyDirectorState, type DirectorEvent, type DirectorJob, type DirectorState } from "./contracts";
 import { parseDirectorIntent } from "./parse";
 import { compileDirectorJob, directorStage, reduceDirectorJob } from "./jobs";
@@ -193,16 +194,127 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     } else if (command.type === "airp-director-stage-read") {
       const e = requireEvent(command.eventId); requireReadable(e);
       if (directorEventSceneId(e) !== command.sceneId) deny("Scene no longer current");
-      if (e.readSceneIds.includes(command.sceneId)) deny("Scene was already read");
       if (directorEntrance(e, context())?.locationId !== command.locationId) deny("Scene location differs from current entrance");
       const caps = withResidentCapabilities(catalog.data.airpDirector!.capabilities, state.residentCast);
       if (!command.actorIds.includes(e.card.giverId) || command.actorIds.some(id => !caps.actorIds.includes(id)))
         deny("Scene actor list outside admitted cast");
-      e.exposed = true; e.evidenceIds.push(fact.id); e.readSceneIds.push(command.sceneId);
-      state.cursors[command.sceneId] = command.lines.length;
-      remember(`memory:${command.sceneId}`, command.lines.map(l => `${l.speaker}：${l.text}`).join("\n"), command.actorIds, [fact.id]);
+      if (command.turn === undefined) {
+        if (e.readSceneIds.includes(command.sceneId)) deny("Scene was already read");
+        e.exposed = true; e.evidenceIds.push(fact.id); e.readSceneIds.push(command.sceneId);
+        state.cursors[command.sceneId] = command.lines.length;
+        remember(`memory:${command.sceneId}`, command.lines.map(l => `${l.speaker}：${l.text}`).join("\n"), command.actorIds, [fact.id]);
+      } else {
+        const turnKey = `${command.sceneId}:floor:${command.floorId}:turn:${command.turn}`;
+        if (state.cursors[turnKey] !== undefined) deny("Scene turn was already read");
+        e.exposed = true; e.evidenceIds.push(fact.id);
+        if (!e.readSceneIds.includes(command.sceneId)) e.readSceneIds.push(command.sceneId);
+        state.cursors[turnKey] = command.lines.length;
+        state.cursors[command.sceneId] = (state.cursors[command.sceneId] ?? 0) + command.lines.length;
+        if (command.playerInput) {
+          remember(`player:${command.sceneId}:${command.floorId}:t${command.turn}`, `玩家实际输入（${command.playerOrigin ?? "option"}）：${command.playerInput}`, command.actorIds, [fact.id]);
+        }
+        remember(`memory:${command.sceneId}:${command.floorId}:t${command.turn}`, command.lines.map(l => `${l.speaker}：${l.text}`).join("\n"), command.actorIds, [fact.id]);
+      }
       if (command.attitude) {
         remember(`attitude:${fact.id}`, `玩家对「${e.card.title}」选定的回应态度：${command.attitude.text}。此记录不是接受、拒绝、交付或任务执行。`, command.actorIds, [fact.id]);
+      }
+    } else if (command.type === "airp-director-stage-settle") {
+      const e = requireEvent(command.eventId);
+      const policy = gameSettlementPolicy(catalog, state.residentCast);
+      const ss = state.stageSettlement ??= {
+        version: 1, policyId: policy.id, affinity: [], actors: [], receipts: [], memories: [], openThreads: [], sceneEpisodes: [],
+      };
+      if (ss.policyId !== policy.id) deny("Settlement policy mismatch");
+      if (ss.sceneEpisodes.some(s => s.decisionId === command.decisionId)) deny("Scene settlement already applied");
+      if (command.mode === "program-only" && (command.proposal.affinity.length || command.proposal.actors.length || command.proposal.items.length)) {
+        deny("Program-only settlement cannot apply affinity, actor or item changes");
+      }
+      if (command.actorIds.some(id => !policy.actorIds.includes(id))) deny("Unknown actor in stage settlement");
+      const previousHead = { ...input.head, revision: Math.max(0, input.head.revision - 1) };
+      const validFacts = new Set(input.facts.filter(f => !input.retracted.includes(f.id)).map(f => f.id));
+      for (const ev of command.evidence) {
+        if (ev.role === "current" && (ev.eventId !== command.eventId || ev.actionId !== command.decisionId || ev.runId !== null)) {
+          deny("Current settlement evidence must match this scene decision");
+        }
+        if (ev.kind === "program-fact" && !validFacts.has(ev.factId)) {
+          deny("Settlement program-fact evidence not found in committed D5 facts");
+        }
+        if (ev.kind === "read-paragraph" && ev.readAtRevision > previousHead.revision) {
+          deny("Unread paragraph cannot enter settlement evidence");
+        }
+      }
+      const grants = command.mode === "program-only"
+        ? []
+        : gameGrants({ policy, receipts: ss.receipts }, command.actorIds, command.decisionId, command.eventId, false, true);
+      const settlementInput: v.SettlementInput = {
+        state: {
+          protocol: 1, policyId: policy.id, head: previousHead, phase,
+          affinity: structuredClone(ss.affinity),
+          actors: structuredClone(ss.actors),
+        },
+        policy,
+        scope: { kind: "action", boundaryId: command.decisionId, eventId: command.eventId, actionId: command.decisionId, runId: null },
+        evidence: structuredClone(command.evidence),
+        grants,
+        fullActorCards: structuredClone(command.actorCardDigests),
+        openThreads: structuredClone(ss.openThreads),
+        priorReceipts: structuredClone(ss.receipts),
+        actorLocks: [],
+      };
+      const prepared = prepareAirpSettlement(settlementInput, command.proposal, {
+        head: previousHead,
+        originHeads: input.originHeads ?? [],
+        receipts: ss.receipts,
+        appliedItemOperations: [],
+      });
+      if (prepared.status !== "prepared") deny("Scene settlement task was already applied");
+      const batch = prepared.batch;
+      if (batch.effects.some(effect => effect.kind === "item")) deny("Stage scene settlement cannot issue item operations");
+      // Validate episode coverage (contiguous, non-overlapping, unique sourceEpisodeId).
+      const epIds = new Set<string>();
+      let expectedTurn = 1;
+      for (const ep of command.episodes) {
+        if (epIds.has(ep.sourceEpisodeId) || ep.startTurn !== expectedTurn || ep.endTurn < ep.startTurn) {
+          deny("Invalid scene episode partition");
+        }
+        epIds.add(ep.sourceEpisodeId);
+        expectedTurn = ep.endTurn + 1;
+      }
+      for (const effect of batch.effects) {
+        if (effect.kind === "affinity") {
+          const row = ss.affinity.find(a => a.actorId === effect.actorId);
+          if (row) row.value = effect.after; else ss.affinity.push({ actorId: effect.actorId, value: effect.after });
+        } else if (effect.kind === "actor") {
+          const idx = ss.actors.findIndex(a => a.actorId === effect.actorId);
+          if (idx < 0) ss.actors.push(structuredClone(effect.after)); else ss.actors[idx] = structuredClone(effect.after);
+        }
+      }
+      ss.memories.push(structuredClone(batch.memory));
+      ss.openThreads = [...ss.openThreads.filter(t => !batch.memory.closed.some(c => c.id === t.id)), ...structuredClone(batch.memory.opened)];
+      ss.receipts.push({
+        id: `settled:${directorHash([batch.taskId, batch.inputHash])}`,
+        taskId: batch.taskId,
+        inputHash: batch.inputHash,
+        committedHead: structuredClone(input.head),
+        effects: structuredClone(batch.effects),
+        memoryId: batch.memory.id,
+      });
+      ss.sceneEpisodes.push({
+        decisionId: command.decisionId,
+        zoneId: command.zoneId,
+        eventId: command.eventId,
+        sceneId: command.sceneId,
+        floorId: command.floorId,
+        mode: command.mode,
+        title: command.title,
+        ...(command.overview ? { overview: command.overview } : {}),
+        episodes: structuredClone(command.episodes),
+      });
+      e.evidenceIds.push(fact.id);
+      for (const [idx, pt] of batch.memory.points.entries()) {
+        const playerKnows = pt.knownBy.includes("kael");
+        const actors = pt.knownBy.filter(id => id !== "kael");
+        remember(`settled:${command.decisionId}:p${idx}`, pt.text, actors, [fact.id], playerKnows);
       }
     } else if (command.type === "airp-director-revalidate-low") {
       const job = state.jobs.find(j => j.id === command.jobId), attempt = job?.attempts.at(-1);

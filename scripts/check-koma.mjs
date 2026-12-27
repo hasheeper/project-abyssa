@@ -207,7 +207,9 @@ async function writer() {
   await cp(resolve('dist-koma/abyssa.koma-app'), copy, {recursive:true});
   const {extension:app, samples, info} = await loadApp(copy, {dataDir:directory});
   assert.deepEqual(info.entries.publicDirs, ['web']);
-  assert.ok(app.internalActions.includes('deliverOffer'));
+  assert.ok(app.internalActions.includes('deliverSceneTurn'));
+  assert.ok(app.floorActions.includes('enterScene'));
+  assert.ok(app.floorActions.includes('deliverSceneTurn'));
   await checkLore(directory, app, sceneLore);
   checkBindings(directory, ModelSettings);
 
@@ -236,13 +238,19 @@ async function writer() {
   }
   mount('writer', sampleModels(samples));
   const before = slot('save', '1', null);
-  await rejected(request('performOffer', {...payload,locationId:'shop'}), []);
-  await rejected(request('performOffer', {...payload,actorIds:['norma']}), []);
-  const command = request('performOffer', payload);
+  await rejected(request('enterScene', {...payload,locationId:'shop'}), []);
+  await rejected(request('enterScene', {...payload,actorIds:['norma']}), []);
+  const entered = await ledger.execute(request('enterScene', payload));
+  assert.ok(entered.receipt.floorId);
+  assert.equal(entered.snapshot.activeZone.zoneId, entered.receipt.floorId);
+  assert.equal(entered.snapshot.activeZone.zoneTurn, 0);
+  current = entered.snapshot;
+  const command = request('openScene', {eventId: f.eventId});
   const out = await ledger.execute(command);
   const events = ledger.journal.events(out.receipt.executionId);
   checkDelivery(events, out.snapshot, raw);
   assert.ok(out.receipt.floorId);
+  assert.equal(out.snapshot.activeZone.zoneTurn, 1);
   assert.equal((await ledger.execute(command)).receipt.replayed, true);
   assert.deepEqual(out.snapshot.view.record, current.view.record);
   assert.deepEqual(out.snapshot.view.queries.memoryJournal, current.view.queries.memoryJournal);
@@ -250,7 +258,8 @@ async function writer() {
   const saved = slot('save', '32', null);
   const offer = current.view.offer;
   assert.deepEqual(unpack(ledger.readCheckpoint(saved.checkpointId).game), f.raw());
-  await rejected(request('performOffer', payload), []);
+  await rejected(request('openScene', {eventId: f.eventId}), []);
+  await rejected(request('enterScene', payload), []);
   await rejected(request('play', {type:'advance-phase'}), []);
   db.close();
   db = database(file);
@@ -259,11 +268,15 @@ async function writer() {
   slot('load', '32', saved.version, {fork:true});
   assert.notEqual(current.branchId, out.snapshot.branchId);
   assert.deepEqual(current.view.offer, offer);
+  assert.equal(current.activeZone.zoneTurn, 1);
   slot('load', '1', before.version, {fork:true});
   assert.equal(current.view.offer, undefined);
-  await rejected(request('performOffer', payload), []);
-  await rejected(request('deliverOffer', offer), []);
-  assert.deepEqual(ledger.readCheckpoint(saved.checkpointId).offer, offer);
+  assert.equal(current.activeZone, null);
+  await rejected(request('enterScene', payload), []);
+  await rejected(request('deliverSceneTurn', {
+    eventId: f.eventId, locationId: 'plaza', turn: 1, mode: 'offer', lane: 'agent', value: offer.value, suggestedClose: false,
+  }), []);
+  assert.deepEqual(ledger.readCheckpoint(saved.checkpointId).zone.turns[0].value, offer.value);
   console.log('GM → Writer, bilingual original, reading blocks, pending choices, replay, SQLite restart and forks passed');
 
   const both = ['gm','writer'];
@@ -278,10 +291,12 @@ async function writer() {
     ['choice', repairWith(raw.replace('先听她说完','直接答应')), [...both,'repair']],
   ]) {
     mount(name, runner);
-    await rejected(request('performOffer', payload), roles);
+    current = (await ledger.execute(request('enterScene', payload))).snapshot;
+    await rejected(request('openScene', {eventId: f.eventId}), roles);
   }
   mount('repair', repairWith(raw));
-  const repaired = await ledger.execute(request('performOffer', payload));
+  current = (await ledger.execute(request('enterScene', payload))).snapshot;
+  const repaired = await ledger.execute(request('openScene', {eventId: f.eventId}));
   const journal = ledger.journal.events(repaired.receipt.executionId);
   const {page} = journal.find(e => e.kind === 'writer_result').data;
   assert.equal(page.draft, malformed);
@@ -596,9 +611,17 @@ async function daily() {
   await checkDaily({ directory, file, loadApp, database, Ledger, sampleModels, load });
 }
 
+async function scene() {
+  const { checkScene } = await import('./lib/check-koma-scene.mjs');
+  const { sampleModels } = await source('mock-models');
+  const { mockModels, currentTask, response } = await source('model-fixture.test-support');
+  await checkScene({ directory, file, loadApp, database, Ledger, sampleModels, mockModels, currentTask, response, load });
+}
+
 try {
   if (process.argv.includes('--writer')) await writer();
   else if (process.argv.includes('--daily')) await daily();
+  else if (process.argv.includes('--scene')) await scene();
   else if (process.argv.includes('--commission')) await commission();
   else if (process.argv.includes('--routes')) await routes();
   else {

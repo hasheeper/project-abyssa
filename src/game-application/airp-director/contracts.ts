@@ -125,6 +125,36 @@ export type DirectorEvent = DirectorAcceptedEntry & {
   /** A skipped narrative is not a fabricated read scene or an executed game action. */
   narrativeSkips?: (CoveredAcceptance & {role: "acceptance"; sourceJobId: string; decisionFactId: string; phase: number})[];
 };
+export type StageSceneEpisode = {
+  sourceEpisodeId: string;
+  title: string;
+  startTurn: number;
+  endTurn: number;
+  summary: string;
+  digest: string;
+  quote: string;
+};
+export type StageSceneEpisodeLink = {
+  decisionId: string;
+  zoneId: string;
+  eventId: string;
+  sceneId: string;
+  floorId: string;
+  mode: "model" | "program-only";
+  title: string;
+  overview?: string;
+  episodes: StageSceneEpisode[];
+};
+export type StageSettlementState = {
+  version: 1;
+  policyId: string;
+  affinity: { actorId: string; value: number }[];
+  actors: import("../../game-core/contracts").SettlementActorState[];
+  receipts: import("../../game-core/contracts").SettlementReceipt[];
+  memories: import("../../game-core/contracts").SettlementMemory[];
+  openThreads: import("../../game-core/contracts").SettlementThread[];
+  sceneEpisodes: StageSceneEpisodeLink[];
+};
 export type DirectorState = {
   residentCast?: import("../../game-core/contracts").DirectorResidentCast;
   version: 1; materialHash: string | null; materials: Record<string, DirectorMaterial>;
@@ -132,6 +162,8 @@ export type DirectorState = {
   commissionVersion?: 1;
   /** Physical quest inventory, rebuilt from return facts and atomic delivery commands. */
   questItems?: {item: import("../../game-core/contracts").CommissionItem; status: "owned" | "delivered"; receivedFactId: string; deliveredFactId: string | null}[];
+  /** Lightweight Koma Stage post-scene settlement state (validated by prepareAirpSettlement). */
+  stageSettlement?: StageSettlementState;
   jobs: DirectorJob[]; events: DirectorEvent[]; budgets: DirectorDayBudget[];
   days: {day: number; jobId: string; entryIds: string[]}[];
   memories: DirectorSource[];
@@ -154,7 +186,8 @@ export type DirectorCommand = DirectorJobCommand
   | {type: "airp-director-accept-day"; jobId: string}
   | {type: "airp-director-open"; eventId: string}
   | {type: "airp-director-stage-day"; planId: string; proposal: DirectorPlanProposal; review?: DirectorThemeReview; residentCast?: import("../../game-core/contracts").DirectorResidentCast}
-  | {type: "airp-director-stage-read"; eventId: string; sceneId: string; floorId: string; locationId: string; actorIds: string[]; lines: {speaker: string; emotion: string; text: string}[]; attitude?: {index: number; text: string}}
+  | {type: "airp-director-stage-read"; eventId: string; sceneId: string; floorId: string; locationId: string; actorIds: string[]; lines: {speaker: string; emotion: string; text: string}[]; attitude?: {index: number; text: string}; turn?: number; playerInput?: string; playerOrigin?: "option" | "free_text" | "action"}
+  | {type: "airp-director-stage-settle"; decisionId: string; zoneId: string; eventId: string; sceneId: string; floorId: string; mode: "model" | "program-only"; actorIds: string[]; actorCardDigests: {actorId: string; digest: string}[]; evidence: import("../../game-core/contracts").SettlementEvidence[]; proposal: import("../../game-core/contracts").SettlementProposal; episodes: StageSceneEpisode[]; title: string; overview?: string}
   | {type: "airp-director-pause"}
   | {type: "airp-director-show"; jobId: string}
   | {type: "airp-director-prepare-memory"; jobId: string}

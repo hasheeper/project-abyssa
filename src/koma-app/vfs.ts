@@ -86,8 +86,19 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
   });
   const frozenPlanSlots = currentGamePlan(record)?.frames.at(-1)?.context.rules.appraisalSlots ?? [];
 
-  const settlementActors = record.airpGame?.settlement.state.actors ?? [];
-  const settlementAffinity = record.airpGame?.settlement.state.affinity ?? [];
+  const gameActors = record.airpGame?.settlement.state.actors ?? [];
+  const gameAffinity = record.airpGame?.settlement.state.affinity ?? [];
+  const stageActors = director?.stageSettlement?.actors ?? [];
+  const stageAffinity = director?.stageSettlement?.affinity ?? [];
+  const stageOpenThreads = director?.stageSettlement?.openThreads ?? [];
+
+  const mergedActorState = (actorId: string) =>
+    stageActors.find(a => a.actorId === actorId) ?? gameActors.find(a => a.actorId === actorId) ?? null;
+  const mergedAffinity = (actorId: string) => {
+    const stageVal = stageAffinity.find(a => a.actorId === actorId)?.value;
+    if (stageVal !== undefined) return stageVal;
+    return gameAffinity.find(a => a.actorId === actorId)?.value ?? 0;
+  };
 
   const nodes: StateNode[] = [
     {
@@ -404,9 +415,10 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
 
   // Per-actor relation & memory nodes (6-person narrative cast, strictly masked by presence).
   for (const actorId of narrativeActorIds) {
-    const actorState = settlementActors.find(a => a.actorId === actorId) ?? null;
-    const affinity = settlementAffinity.find(a => a.actorId === actorId)?.value ?? 0;
+    const actorState = mergedActorState(actorId);
+    const affinity = mergedAffinity(actorId);
     const memories = (director?.memories ?? []).filter(m => m.knownBy.includes(actorId));
+    const threads = stageOpenThreads.filter(t => t.knownBy.includes(actorId));
     const isPresent = presentSet.has(actorId);
     nodes.push({
       path: `/relations/${actorId}`,
@@ -420,6 +432,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
         activity: actorState?.activity?.id ?? null,
         conditions: (actorState?.conditions ?? []).map(c => c.id),
         memoryIds: memories.map(m => m.id),
+        openThreadIds: threads.map(t => t.id),
       }),
       read: {
         0: () => `${directorActorNames[actorId] ?? actorId}（好感 ${affinity}，记忆 ${memories.length} 条）`,
@@ -429,6 +442,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           affinity,
           locationId: actorLocations[actorId] ?? null,
           memories: memories.map(m => ({ id: m.id, phase: m.phase, knownBy: m.knownBy, text: m.text })),
+          openThreads: threads.map(t => ({ id: t.id, text: t.text })),
         }),
         2: () => ({
           actorId,
@@ -436,6 +450,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           affinity,
           state: actorState,
           memories,
+          openThreads: threads,
         }),
       },
       writer: {
@@ -477,4 +492,11 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
   );
 
   return nodes;
+}
+
+/** Persistent, non-gm_only paths authorized for episode touch highlights. */
+export function validTouchPaths(nodes: readonly StateNode[]): string[] {
+  return nodes
+    .filter(node => node.tier === "persistent" && node.visibility !== "gm_only")
+    .map(node => node.path);
 }

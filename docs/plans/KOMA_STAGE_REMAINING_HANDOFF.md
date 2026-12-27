@@ -1,10 +1,10 @@
 # Koma Stage 剩余实施交接 · Stage 2 / 3
 
-2026-12-27 更新。**2A 同步事务、2B 单轮邀约基底与 2C 日度安排／视角／委托入口均已通过。下一项为 2D 单场景、阅读与事后分幕。** [迁移总纲](KOMA_STAGE_MIGRATION_PLAN.md)规定行为与范围，[当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)记录完成度，[Stage 0 / 1 验收记录](../audits/2026-12-27-koma-stage-acceptance.md)提供回归基准。接口依据见[架构评审](../audits/2026-12-27-koma-stage-migration-review.md)。
+2026-12-27 更新。**2A 同步事务、2B 单轮邀约基底、2C 日度安排／视角／委托入口与 2D 单激活子区／多轮双串行／双向汇合事后分幕均已通过。下一项为 2E 正式出征、战斗节点与拾取。** [迁移总纲](KOMA_STAGE_MIGRATION_PLAN.md)规定行为与范围，[当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)记录完成度，[Stage 0 / 1 验收记录](../audits/2026-12-27-koma-stage-acceptance.md)提供回归基准。接口依据见[架构评审](../audits/2026-12-27-koma-stage-migration-review.md)。
 
 ## 接手方法
 
-1. 工作目录为 `project-abyssa`。Stage 0 / 1 / 2A / 2B 已固化为本地提交 `6d11def`，2C 变更在本轮工作树或后续提交中。先查 `git status --short --untracked-files=all`，确认 `src/koma-app/`、三条 Koma 入口脚本、`scripts/lib/{koma-assets,check-koma-writer,check-koma-daily}.mjs`、`vendor/koma-protocol-0.5.22.tgz`、锁文件与本计划齐全。Stage 1 兼容样本已从系统临时目录持久化至相邻目录 `../abyssa-stage1-compat-20261227/`（从项目根运行 `node ../abyssa-stage1-compat-20261227/compat.mjs`）。
+1. 工作目录为 `project-abyssa`。Stage 0 / 1 / 2A / 2B 已固化为 `6d11def`，2C 已固化为 `31c78a6`，2D 变更在本轮工作树或后续提交中。先查 `git status --short --untracked-files=all`，确认 `src/koma-app/`（含 `settlement.ts`）、三条 Koma 入口脚本、`scripts/lib/{koma-assets,check-koma-writer,check-koma-daily,check-koma-scene}.mjs`、`vendor/koma-protocol-0.5.22.tgz`、锁文件与本计划齐全。Stage 1 兼容样本已从系统临时目录持久化至相邻目录 `../abyssa-stage1-compat-20261227/`（从项目根运行 `node ../abyssa-stage1-compat-20261227/compat.mjs`）。
 2. 相邻 `../koma-stage` 基线为 `4b2aeaf`、宿主 0.5.0、协议 0.5.22。宿主源码仅作对照。按[工程配置](../../config/README.md)准备 Node 26、npm 11、已构建的宿主和 Chromium。协议变动先重核下表与宿主测试。作品继续使用 `appId=abyssa`、`saveLine=abyssa-d5-28`。
 3. 每轮只接一个满足依赖的任务。默认顺序 **2A → 2B → 2C → 2D → 2E → 2F → 2G → 2H → 3A → 3B**。先用一条真实委托验证交付，再扩展六人和两条路线。由当前任务执行者统一修改 `server-entry.ts`、构建器和入口脚本，避免多人同时改协议。
 4. 每轮在本页末尾填交接记录，注明实际动作名、改动文件、重现命令、通过及失败项、证据路径、下一步。任务编号用于交接，运行时代码按现有领域命名。只在暴露具体回归时增加用例。每次迭代先跑相关小范围验证，完整基线留给阶段验收。
@@ -15,10 +15,10 @@
 
 | 当前证据 | 接下来要处理的内容 |
 | --- | --- |
-| [服务端](../../src/koma-app/server-entry.ts)提供 `start / play / dice / planDay / performOffer / readOffer / decideOffer`，内部 `commitDayPlan` 与 `deliverOffer`（列于 `floorActions`）接收模型与 Writer 交付；[VFS](../../src/koma-app/vfs.ts)从唯一状态派生 `gm_only / masked / ephemeral` 节点。`play` 拒绝所有 `airp-*`。[检查点](../../src/koma-app/checkpoint.ts)依事实分组复原请求和提交 | 2D 将 `offerSession` 升级为宿主 `activeZone`（`enterZone / advanceZone / leaveZone / suggestClose`），接入多轮续谈、弹性串行（`direct_writer`）与 `settlement: { submit, confirm }` 事后分幕结算，同时保持 `saveLine=abyssa-d5-28` 兼容 |
-| [旧正式事务](../../src/game-application/airp-game/host.ts)已调用[同步提交函数](../../src/game-application/airp-game/commit.ts)生成 `airp-game` 证明。[导演 reducer](../../src/game-application/airp-director/reducer.ts)已新增原生 `airp-director-stage-day` 与 `airp-director-stage-read` 共用校验和手记投影 | 2E 复用 `reduceAirpGameCommit` 覆盖 `prepare / gm / node / settlement`；2D 保持 D5 事实与宿主 `episodes` 共用同一份已读证据 |
-| [洋馆](../../src/apps/mansion/MansionPage.tsx)、[日志](../../src/game-client/CampaignReport.tsx)与[地图](../../src/apps/map/MapPage.tsx)通过[构建器](../../scripts/build-koma.mjs)端口绑定接入[洋馆端口](../../src/koma-app/MansionPort.tsx)、[邀约阅读层](../../src/koma-app/MansionOfferOverlay.tsx)、[日程日志](../../src/koma-app/DirectorJournal.tsx)与[委托投影](../../src/koma-app/commissions.ts)；地图普通出征仍在 Koma 模式拦停 | 2D 在同一阅读层扩展多轮自由输入与离场确认；2E 替换地图拦停并接入出征规划、战斗节点和拾取 |
-| [宿主脚本](../../scripts/check-koma.mjs)已覆盖默认账本、`--routes`、`--commission`、`--writer` 与 `--daily`（[2C 专项](../../scripts/lib/check-koma-daily.mjs)）；[浏览器脚本](../../scripts/check-koma-surface.mjs)已接入 2C 端到端闭环（`--daily` 及默认全跑） | 2D 新增多轮（自由输入 + 确定续轮）、两种串行、双向汇合分幕及回放零模型验证；保留所有既有对照用例 |
+| [服务端](../../src/koma-app/server-entry.ts)提供 `start / play / dice / planDay / enterScene / openScene / respondScene / readScene / leaveScene / confirmSceneSettlement / localSceneSettlement`，内部 `commitDayPlan / deliverSceneTurn / focusScene / noteScene / lightLore / submitSceneSettlement` 接收模型与 Writer 交付；声明 `sceneFactsVersion: 1`、`activeZone`、`settlement: { submit, confirm, localSubmit }`、`entryAction` 与 `reroll`；[VFS](../../src/koma-app/vfs.ts)从唯一状态与 `stageSettlement` 派生 `gm_only / masked / ephemeral` 节点；`play` 拒绝所有 `airp-*` | 2E 复用同一 `activeZone` 路径接入正式出征规划（替换地图拦停）、战斗节点触发/拾取与跨趟奇物冻结，保持 `saveLine=abyssa-d5-28` 兼容 |
+| [旧正式事务](../../src/game-application/airp-game/host.ts)已调用[同步提交函数](../../src/game-application/airp-game/commit.ts)生成 `airp-game` 证明。[导演 reducer](../../src/game-application/airp-director/reducer.ts)已新增原生 `airp-director-stage-{day,read,settle}`（复用 `gameSettlementPolicy / gameGrants / prepareAirpSettlement`）并同步修复 `residentActorOrder` 跨宿主键序确定性 | 2E 复用 `reduceAirpGameCommit` 覆盖 `prepare / gm / node / settlement`，2F 衔接 `pendingHomeBoundary` 回馆反馈与显式交付 |
+| [洋馆](../../src/apps/mansion/MansionPage.tsx)、[日志](../../src/game-client/CampaignReport.tsx)与[地图](../../src/apps/map/MapPage.tsx)通过[构建器](../../scripts/build-koma.mjs)端口绑定接入[洋馆端口](../../src/koma-app/MansionPort.tsx)、[场景阅读与散场整理层](../../src/koma-app/MansionOfferOverlay.tsx)、[日程日志](../../src/koma-app/DirectorJournal.tsx)与[委托投影](../../src/koma-app/commissions.ts)；地图普通出征仍在 Koma 模式拦停 | 2E 替换地图拦停并接入出征规划、战斗节点（`ManorBattleBinding.tsx`）和第三层委托拾取 |
+| [宿主脚本](../../scripts/check-koma.mjs)已覆盖默认账本、`--routes`、`--commission`、`--writer`、`--daily` 与 `--scene`（[2D 专项](../../scripts/lib/check-koma-scene.mjs)）；[浏览器脚本](../../scripts/check-koma-surface.mjs)已接入 2C/2D 多轮双串行与事后整理浏览器闭环 | 2E 新增地图出征规划、节点生成/阅读/结算、委托物拾取与奇物实例对照；保留所有既有对照用例 |
 | [回馆用例](../../src/game-application/airp-game/home-return.test.ts)默认内容 22，[委托夹具](../../src/game-application/testing/airp-commission-fixture.ts)默认 24，可显式传 28，[正式夹具](../../src/game-application/testing/airp-game-fixture.ts)起点默认 `airp-director` | 新对照显式指定 28、正式起点、按量补给与当前委托登记版本。直接复跑历史用例只说明旧合同仍成立 |
 
 宿主核对路径均相对 `../koma-stage`。重点阅读 `packages/protocol/src/{index,zone,state-vfs,preset,lore-project}.ts`、`packages/server/src/{app-package,agent,ledger,mock-models,model-settings}.ts` 和 `tests/{zone-fixture,recovery.test,working-memory.test}.ts`。用已锁定协议的类型和真实装载结果裁决接口差异。
@@ -55,23 +55,23 @@
 
 **复跑与 2D 接点**　`npm run build:koma`（本次服务端 SHA-256 为 `cb46c5aa7935de42b4f175942c441554650c8a8f2d7c04d5fe5e5cce355c5409`）后通过 `npm run check:koma -- --daily`、`npm run check:koma:surface`（含 `--daily` 完整浏览器闭环：六人洋馆 → 日志安排日程 → 刷新幂等 → 推进至黄昏小广场 → 邀约收起／刷新恢复 → 读完选态度 → 第 31 槽分叉验证接单与拒绝分支 → 手记回放）、`npm run check:koma`（32 槽冷读 33 ms / 读槽 2,362 ms）、`--routes`、`--commission`、`--writer`、`compat.mjs`、16 份导演应用单测（77/77）、洋馆/日志/手记前端单测（29/29）、137 项构建合同、5 次无头远征与 99/99 受保护文件 SHA-256。2D 接点：将 `state.offerSession` 升级为宿主 `activeZone`（`zoneId = floorId`），`performOffer` 拆出 `enterZone` + 首轮 `entryAction`，接入续轮 `direct_writer`、自由输入、`leaveZone` 与 `settlement: { submit, confirm }` 事后分幕结算。
 
-### 2D · 单场景、阅读与事后分幕
+### 2D · 单场景、阅读与事后分幕（离线与浏览器闭环通过）
 
 依赖 2C。先跑邀约场景，返程与战斗节点沿用同一条场景路径。下表是职责，动作名由实现统一确定。
 
 | 操作 | 协议与业务条件 | 必验反例 |
 | --- | --- | --- |
-| 入场 | reducer 进 `floorActions`，预分配 floorId 作为 zoneId，`enterZone` 置第 0 轮。声明 `activeZone`、`sceneFactsVersion: 1`、首轮 `entryAction`，需要模型的入口列 `requiresModels` | 第二场、无模型扣费、零轮退出和未开场恢复 |
-| 首轮与续轮 | 首轮和自由输入走 agent，确定日常续轮走 `direct_writer`，委托或规则检定每轮走 GM。有效交付才 `advanceZone` 并写 `facts.zone`。`describePlayer` 只描述实际输入，`projectPerformance` 排除未选建议 | Writer 失败、重抽前后、自动续轮、重复读游标、选项过期 |
-| 离场 | `suggestClose` 仅提示。按真实离场动作先推进再 `leaveZone`，给 `facts.zone` 与 `facts.closes`，保留 decisionId、已读证据、实际选择和可授权变更 | 拒绝建议后续谈、离场后挂载、未读内容进入回忆 |
-| 结算 | `settlement.submit` 列入 `floorActions`，自动提交同时列 `internalActions`；`confirm` 列入 `stateOnlyActions`。实现 `agent.pending / decision / joinedActions`，两侧按 decisionId 写 `facts.settlement`。自定义载荷对齐 `settlementKey` 与 pending.payload | 玩家先到、GM 先到、重复确认、失败重试、仅记程序事实、半结算存读和分叉 |
-| 汇合 | 后到者 `sceneJoined: true`，只应用一次。`partitionEpisodes` 无重叠、无缺口覆盖实际轮次，每幕给 after、至多两条有效 touch。提交 `episodes`、`source: 'scene'`、`facts.recap` | 错引原文、遗漏轮次、越权路径、重领、错误分支 |
+| 入场 | `enterScene` 进 `floorActions` 与 `requiresModels`，预分配 floorId 作为 zoneId，`enterZone` 置第 0 轮。声明 `activeZone`、`sceneFactsVersion: 1`、`openScene.entryAction = "enterScene"` | 第二场、无模型扣费、零轮退出（`returnBeforeEntry`）和未开场 SQLite 恢复 |
+| 首轮与续轮 | `openScene` 与 `respondScene(free_text / check)` 走 `agent`（支持 `add_zone_note` / `activate_lore_entry` / `curate_scene_context` + `run_writer`），确定日常续轮 `respondScene(option)` 走 `direct_writer`。有效交付经 `deliverSceneTurn` `advanceZone` 并写 `facts.zone`。`describePlayer` 只描述实际输入，`projectPerformance` 排除未选建议 | Writer 失败、`reroll` vs `readScene` 后拒绝 `reroll`、自动续轮、重复读游标、选项过期 |
+| 离场 | `suggestClose` 仅提示。`leaveScene` 按真实离场动作先递增再 `leaveZone`，给 `facts.zone` 与 `facts.closes`，保留 decisionId、仅切已读句证据、实际选择和可授权变更 | 拒绝建议后续谈、离场后未授权挂载（0 模型调用）、未读内容进入回忆 |
+| 结算 | `submitSceneSettlement` 列入 `floorActions` + `internalActions`，`localSceneSettlement` 列入 `floorActions`（仅记程序事实），`confirmSceneSettlement` 列入 `stateOnlyActions`。实现 `agent.pending / decision / joinedActions` 与 `settlementKey`，两侧按 decisionId 写 `facts.settlement` | 玩家先到、GM 先到、重复确认、失败重试、仅记程序事实、半结算 SQLite 重启与分叉 |
+| 汇合 | 后到者 `sceneJoined: true`，只应用一次。`partitionEpisodes` 无重叠、无缺口覆盖实际轮次（1..`totalZoneTurns`），每幕给 `after`、至多两条合法非 `gm_only` `touch`。提交 `episodes`、`source: 'scene'`、`facts.recap` | 错引原文、遗漏/重叠轮次、越权路径、重领、错误分支、超事件好感上限 2 |
 
-- [ ] 用[授权策略](../../src/game-application/airp-game/policy.ts)和[结算校验](../../src/game-core/session/airp-settlement.ts)核对 grantId、basisIds、knownBy、事实和转述。一个事件跨幕共享预算，每次结算每人最多评估一次好感，每人每事件绝对变化累计上限 2。将实际轮次和已读材料显式交给 `projectContext` 或受限工具。
-- [ ] 仅在玩家授权整理后暴露可调度的 pending。读档和挂载可能自动调度，实测调用次数。等待汇合时阻止冲突操作。读游标也可能推进检查点，核对 `reroll` 的当前头要求，保留原结果使用 fork。
-- [ ] [手记查询](../../src/game-runtime/memory-journal-view.ts)目录随 View，详情经 `surface.readReplay` 读取当前分支。宿主分幕与作品回想共用已读证据，以本场实例和 sourceEpisodeId 关联，保留重放所需舞台、真实回应与来源。禁止把宿主生成的 episodeId 当作唯一正文来源。
+- [x] 用[授权策略](../../src/game-application/airp-game/policy.ts)和[结算校验](../../src/game-core/session/airp-settlement.ts)核对 `grantId`、`basisIds`、`knownBy`、事实和转述。在[结算模块](../../src/koma-app/settlement.ts)与原生 `airp-director-stage-settle` 中共享同一套规则校验：跨幕共享事件好感预算，每次结算每人最多评估一次好感，每人每事件绝对变化累计上限 2（实测 3 场连续同一事件 +1 / +1 / 第 3 次 +1 拒绝对照）。同步修复 `residentActorOrder`（[居民表](../../src/game-application/airp-director/residents.ts)）以消除 Koma Stage 键序重排导致的 `policy` 哈希漂移。将实际已读轮次、权威证据与合法路径显式交给 `projectContext`。
+- [x] 仅在玩家明确授权整理后（`authorized === true`）暴露可调度的 `pending`；实测未授权离场后挂载 0 次模型调用，半结算 SQLite 重启挂载 0 次重复调用。等待汇合期间阻止 `play / planDay / enterScene / dice` 等冲突操作。实测 `openScene` 在当前头可 `reroll`、`readScene` 推进游标后 `reroll` 被拒并需通过 `fork` 保留原结果。同步修复暂缓邀约后跨时段重开与多轮楼层唯一 `turnKey`。
+- [x] [手记查询](../../src/game-runtime/memory-journal-view.ts)与[导演手记投影](../../src/game-runtime/memory-journal/generated.ts)目录随 View，详情经 `surface.readReplay` 读取当前分支（零业务提交、零模型调用）。宿主分幕与作品回想共用已读 D5 证据，以本场实例（`zoneId / decisionId`）和 `sourceEpisodeId` 挂接 `sceneEpisodes` 元数据，保留重放所需舞台、每轮玩家真实输入与来源，不把宿主随机生成的 `episodeId` 当作唯一正文来源。
 
-**通过条件**　同一场至少两轮，有一次用户自由输入和一次确定续轮；实测两种串行的模型调用次序。读档、撤回入场、分叉改选和手记回放可复现，回放零业务提交、零模型调用。
+**复跑与实测指标**　`npm run build:koma`（本次服务端 SHA-256 为 `a94c18cf37cbc9c385bdc6ab5b23411b50db3ef95af202335a3df92ae3b8b110`）后通过 `npm run check:koma -- --scene`、`npm run check:koma:surface`（全量含 2C/2D 3 轮双串行、自由回应、拒绝收束建议后续谈、双向汇合归档、仅记程序事实回退与分叉回放，零错误）、`npm run check:koma`（32 槽 max save 42 ms / cold 35 ms / warm 33 ms / load 2,316 ms）、`--routes`、`--commission`、`--writer`、`--daily`、`compat.mjs`（4 会话 / 9 份手记）、四组 TS 类型检查、1,644 文件模块边界、22 页入口、584 项核心单测、137 项构建合同、5 次无头远征、17 份导演/游戏应用单测、29 项洋馆/日志/手记前端单测、两条 r8 基线及 99/99 受保护文件 SHA-256（0 失配）。**2D 多轮与分幕容量实测（`--scene`，47 个检查点含 3 轮对白与 2 幕结算）**：单检查点最大 `stateJson` **35,547 B**（远低于 8 MiB D5 pool 限制），累计 `stateJson` 910,600 B，SQLite 文件 6.62 MiB，独立新模块冷读 folio **4 ms** / 冷加载半结算槽分叉 **36 ms**（远低于 12 s 超时红线）。Live 供应商与完整 31 分钟 `check:baseline` 留待 2H。
 
 ### 2E · 正式出征、战斗节点、拾取
 
@@ -135,6 +135,7 @@ npm run check:koma -- --routes
 npm run check:koma -- --commission
 npm run check:koma -- --writer
 npm run check:koma -- --daily
+npm run check:koma -- --scene
 npm run check:koma:surface
 npm run check:koma:surface -- --daily
 node scripts/check-airp-style-baseline.mjs
@@ -147,7 +148,7 @@ git diff --check
 
 **下一轮可直接交给执行模型的指令**
 
-> 阅读本页和迁移总纲第 3 节。核实完整工作树，执行 2D。以 2C 落地的 `offerSession`、原生 `airp-director-stage-read` 和 `agent.stateVfs` 为基础，接入宿主单激活子区 `activeZone`（`enterZone / advanceZone / leaveZone / suggestClose`）、`sceneFactsVersion: 1`、多轮续谈（自由输入走 `agent`、确定续轮走 `direct_writer`）以及 `settlement: { submit, confirm }` 双向汇合与 `partitionEpisodes` 事后分幕结算，并把分幕与手记 `projectReplay` 打通。保持 `saveLine=abyssa-d5-28` 与 `../abyssa-stage1-compat-20261227/compat.mjs`、`--daily`、`--writer`、`--commission` 兼容，完成后提前实测多轮长档的检查点体积与冷读耗时。
+> 阅读本页和迁移总纲第 3 节。核实完整工作树，执行 2E。基于 2A 同步事务（`reduceAirpGameCommit`）、2C 委托登记与 2D 统一 `activeZone` 场景路径，将地图 Koma 拦停分支替换为服务端冻结的正式出征规划与 `departureTicket` 核验出发，接入 `ManorBattleBinding.tsx` 节点投影、第三层目标清房拾取进委托背包、撤离/团灭/重试/无委托分叉以及奇物跨趟实例与逐件出售（商店 0 次 LLM 调用）。保持 `saveLine=abyssa-d5-28` 与 `../abyssa-stage1-compat-20261227/compat.mjs`、`--scene`、`--daily`、`--writer`、`--commission` 兼容，严禁在正式 Mock 路径装入 `formalAirpFixture` 或跳过所有节点。
 
 | 任务与日期 | 变更文件及接口 | 实测命令与证据 | 未通过或待验 | 下一步 |
 | --- | --- | --- | --- | --- |
@@ -155,3 +156,4 @@ git diff --check
 | 2A · 2026-12-27 | 同步提交、检查点、内容 28 夹具、宿主专项 | 见上方 2A 复跑与本机样本 | 正式 GM 生成、战斗后交付和次日记忆待验 | 2B |
 | 2B · 2026-12-27 | 主书、r8、`performOffer`、`deliverOffer`、离线专项 | 见上方 2B 复跑 | 正式日度、阅读与选择入口、多轮、分幕和 Live 待验 | 2C |
 | 2C · 2026-12-27 | `airp-director-stage-{day,read}`、`planDay / propose_day_plan / commitDayPlan / readOffer / decideOffer`、`stateVfs`、洋馆/日志/委托端口绑定、`--daily` 账本与浏览器专项；固化基线提交 `6d11def` 与 `../abyssa-stage1-compat-20261227/` | `build:koma`、`check:koma`（含 `--daily / --routes / --commission / --writer`）、`check:koma:surface`（全量含 2C 浏览器流）、`compat.mjs`、77 项导演应用单测、29 项洋馆/日志/手记单测、137 项构建合同均通过；99/99 受保护文件零改动 | 多轮场景、`activeZone`、分幕结算、正式出征规划与 Live 供应商待验 | 2D |
+| 2D · 2026-12-27 | `airp-director-stage-settle`、多轮 `airp-director-stage-read`、`residentActorOrder`、`enterScene / openScene / respondScene / readScene / leaveScene / confirmSceneSettlement / submitSceneSettlement / localSceneSettlement`、`add_zone_note / activate_lore_entry / curate_scene_context / settle_scene`、`src/koma-app/settlement.ts`、阅读层自由输入与散场整理面板、`--scene` 专项；2C 固化提交 `31c78a6` | `build:koma`（SHA-256 `a94c18cf...`）、`check:koma`（默认 / `--routes` / `--commission` / `--writer` / `--daily` / `--scene`）、`check:koma:surface` 全量、`compat.mjs`、四组 TS、1,644 文件边界、584 核心/137 构建/17 应用/29 前端单测、两条 r8 基线及 99/99 受保护文件全通过；多轮检查点最大 35.5 KiB，冷读 folio 4 ms / 加载 36 ms | 正式出征规划、战斗节点与委托拾取、回馆交付、次日记忆与 Live 供应商待验 | 2E |

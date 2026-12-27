@@ -229,20 +229,34 @@ async function daily() {
   await frame.locator('[data-hosted-offer]').waitFor();
   await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
 
-  // Read all 4 lines (revealing typewriter if needed), pick non-binding attitude, verify explicit decision prompt appears!
-  const attitudeBtn = frame.getByRole('button', {name: /问问药箱的模样/});
-  for (let i = 0; i < 12; i++) {
-    if (await attitudeBtn.isVisible()) break;
-    const nextBtn = frame.getByRole('button', {name: /^(下一句|显示全文)$/}).first();
-    if (await nextBtn.isVisible() && await nextBtn.isEnabled()) await nextBtn.click();
-    await page.waitForTimeout(150);
-  }
-  await attitudeBtn.waitFor();
-  await attitudeBtn.click();
-  const acceptBtn = frame.getByRole('button', {name: /接下委托/});
-  await acceptBtn.waitFor();
+  // Read Turn 1 completely (revealing typewriter if needed), verify free-text input & continuation choices appear!
+  const freeInput = frame.locator('[data-scene-free-input="true"]');
+  const readCurrentTurn = async () => {
+    for (let i = 0; i < 16; i++) {
+      if (await freeInput.isVisible()) break;
+      const nextBtn = frame.getByRole('button', {name: /^(下一句|显示全文)$/}).first();
+      if (await nextBtn.isVisible() && await nextBtn.isEnabled()) await nextBtn.click();
+      await page.waitForTimeout(150);
+    }
+    await freeInput.waitFor();
+  };
+  await readCurrentTurn();
 
-  // Pause & save post-read state to Slot 31 so we can verify both Accept and Decline forks!
+  // Turn 2: free-text input (routes through GM agent -> Writer, returns suggestClose hint!)
+  await freeInput.fill('那只药箱上有什么好认的记号吗？');
+  await button('发送').click();
+  await frame.locator('[data-hosted-offer][data-scene-turn="2"]').waitFor();
+  await frame.getByText(/艾洛拉顺着你的话停下手里的绷带/).waitFor();
+  await frame.locator('[data-suggest-close="true"]').waitFor();
+  await readCurrentTurn();
+
+  // Turn 3: refuse close suggestion & continue with deterministic option (direct_writer!)
+  await frame.getByRole('button', {name: /记下黄铜搭扣的特征/}).click();
+  await frame.locator('[data-hosted-offer][data-scene-turn="3"]').waitFor();
+  await frame.getByText(/艾洛拉微微颔首，眼底的紧绷松开了几分/).waitFor();
+  await readCurrentTurn();
+
+  // Pause & save post-3-turn state to Slot 31 so we can verify Accept (GM join) vs Decline (program-only)!
   await button('收起').click();
   await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
   await visit('menu');
@@ -253,18 +267,14 @@ async function daily() {
   await frame.getByText('已保存', {exact: true}).waitFor();
   await click('返回主菜单');
 
-  // Accept branch: resume offer -> click 接下委托 -> verify registered commission in Journal & Map!
+  // Accept branch: resume -> click 接下委托 -> authorize settlement -> GM joins & archives -> verify commission & Memory Journal!
   await enter('府邸', 'mansion');
   await elora.click();
-  for (let i = 0; i < 6; i++) {
-    if (await acceptBtn.isVisible()) break;
-    const revealBtn = frame.getByRole('button', {name: '显示全文'}).first();
-    if (await revealBtn.isVisible() && await revealBtn.isEnabled()) await revealBtn.click();
-    await page.waitForTimeout(150);
-  }
-  await acceptBtn.waitFor();
-  await acceptBtn.click();
-  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await frame.locator('[data-hosted-offer][data-scene-turn="3"]').waitFor();
+  await button('接下委托').click();
+  await frame.locator('[data-hosted-settlement]').waitFor();
+  await button('整理本次记忆并归档').click();
+  await frame.locator('[data-hosted-settlement]').waitFor({state: 'detached'});
   await click('日志');
   await frame.getByText('旧药箱的搭扣').first().click();
   await frame.getByText('可随队').first().waitFor();
@@ -272,16 +282,17 @@ async function daily() {
   await frame.getByRole('link', {name: '前往出征整备'}).waitFor();
   await page.keyboard.press('Escape');
 
-  // Verify Memory Journal records the read offer + replay expands on demand!
+  // Verify Memory Journal records all 3 turns + free-text input and expands on demand with zero model calls!
   await visit('menu');
   await click('记忆');
   await frame.locator('.memory-entry', {hasText: '旧药箱的搭扣'}).first().click();
   await click('展开原文');
   await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
+  await frame.getByText(/那只药箱上有什么好认的记号吗？/).waitFor();
   await page.reload();
   await ready('menu');
 
-  // Decline branch: fork from Slot 31 -> click 这次不接 -> verify no active commission target!
+  // Decline branch: fork from Slot 31 -> click 这次不接 -> choose 仅记程序事实 -> verify Archive tab shows 已婉拒!
   await click('读档');
   await frame.getByText('25—32', {exact: true}).click();
   await click('槽位 31 · 守望者之崖');
@@ -290,21 +301,17 @@ async function daily() {
   await ready('menu');
   await enter('府邸', 'mansion');
   await elora.click();
-  for (let i = 0; i < 6; i++) {
-    if (await acceptBtn.isVisible()) break;
-    const revealBtn = frame.getByRole('button', {name: '显示全文'}).first();
-    if (await revealBtn.isVisible() && await revealBtn.isEnabled()) await revealBtn.click();
-    await page.waitForTimeout(150);
-  }
-  await acceptBtn.waitFor();
+  await frame.locator('[data-hosted-offer][data-scene-turn="3"]').waitFor();
   await button('这次不接').click();
-  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await frame.locator('[data-hosted-settlement]').waitFor();
+  await button('仅记程序事实').click();
+  await frame.locator('[data-hosted-settlement]').waitFor({state: 'detached'});
   await click('日志');
   await frame.getByRole('tab', {name: /已归档/}).click();
   await frame.getByText('旧药箱的搭扣').first().click();
   await frame.getByText('已婉拒').first().waitFor();
   assert.equal(await frame.getByRole('link', {name: '前往出征整备'}).count(), 0);
-  console.log('2C browser flow: daily plan, 6 residents, plaza offer, pause/reload/resume, attitude, accept & decline forks, journal & memory replay passed');
+  console.log('2C/2D browser flow: daily plan, 6 residents, 3-turn dual-serial scene, suggestClose refusal, joined settlement, program-only fallback, forks & memory replay passed');
   await page.close();
 }
 

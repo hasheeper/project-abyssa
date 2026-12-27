@@ -12,8 +12,9 @@ export async function checkDaily(ctx) {
   await cp(resolve('dist-koma/abyssa.koma-app'), copy, { recursive: true });
   const { extension: app, samples, info } = await loadApp(copy, { dataDir: directory });
   assert.ok(app.internalActions.includes('commitDayPlan'));
-  assert.ok(app.internalActions.includes('deliverOffer'));
-  assert.ok(app.floorActions?.includes('deliverOffer'));
+  assert.ok(app.internalActions.includes('deliverSceneTurn'));
+  assert.ok(app.floorActions?.includes('enterScene'));
+  assert.ok(app.floorActions?.includes('deliverSceneTurn'));
   assert.ok(app.requiresModels?.includes('planDay'));
 
   let db = database(file);
@@ -220,7 +221,7 @@ export async function checkDaily(ctx) {
   assert.ok(privEloraEntrance, 'Expected Elora offer reachable on Day 2 dusk after Marietta aftermath expired');
   const privState = privLedger.readCheckpoint(privCur.checkpointId);
   const privVfs = [...app.agent.stateVfs(privState, {
-    action: 'performOffer', payload: { eventId: privEloraEntrance.eventId, locationId: 'plaza' }, clientRequestId: 'vfs-priv',
+    action: 'enterScene', payload: { eventId: privEloraEntrance.eventId, locationId: 'plaza' }, clientRequestId: 'vfs-priv',
   })];
   const gmMarietta = projectState(privVfs, { perspective: 'gm', lod: 2, paths: new Set(['/relations/marietta', '/gm/blacklist']) });
   assert.ok(JSON.stringify(gmMarietta).includes(SECRET_ABSENT), 'GM must see absent Marietta aftermath secret in /relations/marietta');
@@ -230,7 +231,8 @@ export async function checkDaily(ctx) {
   assert.ok(!JSON.stringify(writerVfs).includes(SECRET_GM_ONLY), 'Writer VFS must strip gm_only secret');
   assert.ok(!writerVfs.some(f => f.path === '/relations/marietta'), 'Absent actor relation must not project to Writer');
   // Execute real GM -> Writer offer for Elora on the privacy session and audit Writer prompt, View, and Memory Journal!
-  const privOfferOut = await privLedger.execute(pReq('performOffer', { eventId: privEloraEntrance.eventId, locationId: 'plaza' }));
+  privCur = (await privLedger.execute(pReq('enterScene', { eventId: privEloraEntrance.eventId, locationId: 'plaza' }))).snapshot;
+  const privOfferOut = await privLedger.execute(pReq('openScene', { eventId: privEloraEntrance.eventId }));
   const privWriterReq = privLedger.journal.events(privOfferOut.receipt.executionId).find(e => e.kind === 'writer_request').data;
   const privPrompt = privWriterReq.messages.map(m => m.content).join('\n');
   assert.ok(!privPrompt.includes(SECRET_ABSENT), 'Absent actor secret leaked into Writer messages');
@@ -243,48 +245,46 @@ export async function checkDaily(ctx) {
     assert.ok(!JSON.stringify(replay).includes(SECRET_GM_ONLY), 'GM-only secret leaked into Memory Journal replay');
   }
 
-  // Perform the offer on the primary Day 1 dusk session via real Stage GM -> Writer and inspect writer_request.messages!
-  const offerOut = await exec('performOffer', { eventId, locationId: 'plaza' });
+  // Enter & perform the offer on the primary Day 1 dusk session via real Stage GM -> Writer and inspect writer_request.messages!
+  await exec('enterScene', { eventId, locationId: 'plaza' });
+  const offerOut = await exec('openScene', { eventId });
   const offerEvents = ledger.journal.events(offerOut.receipt.executionId);
   const writerReq = offerEvents.find(e => e.kind === 'writer_request').data;
   const promptText = writerReq.messages.map(m => m.content).join('\n');
   assert.ok(!promptText.includes('slot:3:0:cleared'));
   assert.ok(!promptText.includes('/gm/'));
   assert.ok(offerOut.receipt.floorId);
-  assert.equal(current.view.offerState.cursor, 0);
-  assert.equal(current.view.offerState.readComplete, false);
-  assert.equal(current.view.offerState.paused, false);
+  assert.equal(current.view.scene.currentTurn.cursor, 0);
+  assert.equal(current.view.scene.readComplete, false);
+  assert.equal(current.view.scene.paused, false);
 
   // 5. Enforce reading contract: cannot accept or decline before reading completes!
-  await denied(req('decideOffer', { decision: 'accept', eventId, choiceId: 'participate' }));
-  await denied(req('decideOffer', { decision: 'decline', eventId }));
+  await rejected(req('leaveScene', { decision: 'accept', eventId, choiceId: 'participate' }), []);
+  await rejected(req('leaveScene', { decision: 'decline', eventId }), []);
   // Unpaused offer blocks play/dice.
   await rejected(req('play', { type: 'advance-phase' }), []);
 
   // Advance mid-read (0 -> 1 -> 2), pause, verify resume reuses stored prose with 0 model calls!
-  await exec('readOffer', { type: 'advance', eventId, cursor: 0 });
-  assert.equal(current.view.offerState.cursor, 1);
-  await exec('readOffer', { type: 'advance', eventId, cursor: 1 });
-  assert.equal(current.view.offerState.cursor, 2);
-  await exec('readOffer', { type: 'pause', eventId });
-  assert.equal(current.view.offerState.paused, true);
+  await exec('readScene', { type: 'advance', eventId, turn: 1, cursor: 0 });
+  assert.equal(current.view.scene.currentTurn.cursor, 1);
+  await exec('readScene', { type: 'advance', eventId, turn: 1, cursor: 1 });
+  assert.equal(current.view.scene.currentTurn.cursor, 2);
+  await exec('readScene', { type: 'pause', eventId });
+  assert.equal(current.view.scene.paused, true);
   assert.equal(current.view.mansion.entrances[0].hasSavedOffer, true);
-  await exec('readOffer', { type: 'resume', eventId });
-  assert.equal(current.view.offerState.paused, false);
-  assert.equal(current.view.offerState.cursor, 2);
+  await exec('readScene', { type: 'resume', eventId });
+  assert.equal(current.view.scene.paused, false);
+  assert.equal(current.view.scene.currentTurn.cursor, 2);
 
-  // Reach final line (cursor 3). Cannot finish without picking attitude first!
-  await exec('readOffer', { type: 'advance', eventId, cursor: 2 });
-  assert.equal(current.view.offerState.cursor, 3);
-  await rejected(req('readOffer', { type: 'advance', eventId, cursor: 3 }), []);
-  // Pick attitude (non-binding!), then complete reading -> commits D5 airp-director-stage-read!
-  await exec('readOffer', { type: 'attitude', eventId, index: 0 });
-  await exec('readOffer', { type: 'advance', eventId, cursor: 3 });
-  assert.equal(current.view.offerState.readComplete, true);
-  assert.equal(current.view.offerState.canDecline, true);
-  assert.equal(current.view.offerState.choices[0].id, 'participate');
+  // Complete reading Turn 1 -> commits D5 airp-director-stage-read!
+  await exec('readScene', { type: 'advance', eventId, turn: 1, cursor: 2 });
+  assert.equal(current.view.scene.currentTurn.cursor, 3);
+  await exec('readScene', { type: 'advance', eventId, turn: 1, cursor: 3 });
+  assert.equal(current.view.scene.readComplete, true);
+  assert.equal(current.view.scene.canDecline, true);
+  assert.equal(current.view.scene.choices[0].id, 'participate');
 
-  // Verify attitude does NOT accept the commission!
+  // Verify reading alone does NOT accept the commission!
   const afterReadRecord = unpack(ledger.readCheckpoint(current.checkpointId).game);
   const readEvent = afterReadRecord.airpDirector.events.find(e => e.id === eventId);
   assert.equal(readEvent.status, 'offered');
@@ -296,16 +296,18 @@ export async function checkDaily(ctx) {
   const offerJournalEntry = current.view.queries.memoryJournal.entries.find(e => e.title === '旧药箱的搭扣');
   assert.ok(offerJournalEntry, 'Read offer must appear in Memory Journal');
   const offerReplay = ledger.readReplay(current, current.checkpointId, offerJournalEntry.id);
-  assert.ok(offerReplay.blocks.length >= 5, 'Expected 4 lines + attitude block in replay');
+  assert.ok(offerReplay.blocks.length >= 4, 'Expected 4 read lines in replay');
   assert.ok(!JSON.stringify(offerReplay).includes(SECRET_ABSENT));
 
   // Save post-read state to Slot 32 for accept / decline / defer forks!
   const postReadSlot = slot('save', '32', null);
 
-  // 6A. Accept branch: actionPhase=2, registeredPatrol=true, map commission ready, persists across day & SQLite restart!
-  await exec('decideOffer', { decision: 'accept', eventId, choiceId: 'participate' });
-  assert.equal(current.view.offer, undefined);
-  assert.equal(current.view.offerState, undefined);
+  // 6A. Accept branch: leaveScene -> localSceneSettlement -> actionPhase=2, registeredPatrol=true, persists across day & SQLite restart!
+  const accOut = await exec('leaveScene', { decision: 'accept', eventId, choiceId: 'participate' });
+  assert.equal(current.view.scene, undefined);
+  assert.ok(current.view.pendingSettlement);
+  await exec('localSceneSettlement', { decisionId: accOut.receipt.result.decisionId });
+  assert.equal(current.view.pendingSettlement, undefined);
   const acceptedRecord = unpack(ledger.readCheckpoint(current.checkpointId).game);
   const acceptedEvent = acceptedRecord.airpDirector.events.find(e => e.id === eventId);
   assert.equal(acceptedEvent.status, 'accepted');
@@ -353,9 +355,10 @@ export async function checkDaily(ctx) {
 
   // 6B. Fork from Slot 32 -> Decline branch: no active commission, closed/declined, 64-day cooldown blocks re-proposing on Day 2!
   slot('load', '32', postReadSlot.version, { fork: true });
-  assert.equal(current.view.offerState.readComplete, true);
-  await exec('decideOffer', { decision: 'decline', eventId });
-  assert.equal(current.view.offer, undefined);
+  assert.equal(current.view.scene.readComplete, true);
+  const decOut = await exec('leaveScene', { decision: 'decline', eventId });
+  await exec('localSceneSettlement', { decisionId: decOut.receipt.result.decisionId });
+  assert.equal(current.view.scene, undefined);
   const declinedRecord = unpack(ledger.readCheckpoint(current.checkpointId).game);
   const declinedEvent = declinedRecord.airpDirector.events.find(e => e.id === eventId);
   assert.equal(declinedEvent.status, 'closed');
@@ -377,8 +380,9 @@ export async function checkDaily(ctx) {
 
   // 6C. Fork from Slot 32 -> Defer branch: deferredUntil = phase + 1, still offered!
   slot('load', '32', postReadSlot.version, { fork: true });
-  await exec('decideOffer', { decision: 'defer', eventId });
-  assert.equal(current.view.offer, undefined);
+  const defOut = await exec('leaveScene', { decision: 'defer', eventId });
+  await exec('localSceneSettlement', { decisionId: defOut.receipt.result.decisionId });
+  assert.equal(current.view.scene, undefined);
   const deferredRecord = unpack(ledger.readCheckpoint(current.checkpointId).game);
   const deferredEvent = deferredRecord.airpDirector.events.find(e => e.id === eventId);
   assert.equal(deferredEvent.status, 'offered');
