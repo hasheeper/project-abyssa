@@ -1,17 +1,20 @@
 import type { DirectorJob, DirectorEvent } from "../../game-application/airp-director/contracts";
 import type { AirpPoolScene } from "../../game-core/contracts";
+import { airpPhaseIndex } from "../../game-core/session";
 import type { NodeJob } from "../../game-application/airp-expedition-play/contracts";
 import { actorName, headKey, journalLocation, type JournalRecord, type JournalFact, type JournalBuilder } from "./common";
 import type { NarrativeMarker } from "../../content/presentation/narrative-layout";
 import { airpExpeditionBackground } from "../../content/presentation/airp-expedition";
 import { commissionRouteName } from "../airp-commission-view";
 
+type DirectorJournalScene = Pick<NonNullable<DirectorJob["scene"]>, "eventId" | "card" | "locationId" | "actorIds" | "phase" | "role" | "actionIndex" | "occurrence">;
+
 /** A public description of the recorded situation, never the GM's synopsis or intent. */
-const directorSummary = (scene: NonNullable<DirectorJob["scene"]>) =>
+const directorSummary = (scene: DirectorJournalScene) =>
   `${journalLocation(scene.locationId) ?? "洋馆"}里围绕「${scene.card.title}」的交谈。`;
 
 /** Saved program context supplies the boundaries; writing jobs never supply identities. */
-export function directorNarrative(scene: NonNullable<DirectorJob["scene"]>): NarrativeMarker {
+export function directorNarrative(scene: DirectorJournalScene): NarrativeMarker {
   const base = { eventDefinitionId: scene.card.id, surface: "adv" as const };
   if (scene.role === "offer" || scene.role === "acceptance") return { ...base, actId: "invitation", actTitle: "相遇与约定", sliceId: `invitation.${scene.role}` };
   if (scene.role === "action" || scene.role === "feedback") return { ...base, actId: `action.${scene.actionIndex}.${scene.occurrence}`,
@@ -28,10 +31,31 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
     for (const event of record.airpDirector?.events ?? []) events.set(event.id, event);
   }
   const cursors = new Map<string, number>(), latest = new Map<string, DirectorJob>();
+  const stageLatest = new Map<string, { sceneId: string; event: DirectorEvent; locationId: string; actorIds: string[]; phase: number }>();
   for (const item of facts) {
     if (item.fact.kind !== "airp-director") continue;
     const c = item.fact.payload.command;
-    if (c.type === "airp-director-read") {
+    if (c.type === "airp-director-stage-read") {
+      const event = events.get(c.eventId);
+      if (!event) { out.issue("洋馆对话", "部分对话缺少对应的事件记录，暂未完整收录。"); continue; }
+      const phase = airpPhaseIndex(item.fact.worldTime.day, item.fact.worldTime.phase);
+      const scene = { eventId: event.id, card: event.card, locationId: c.locationId, actorIds: c.actorIds, phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
+      stageLatest.set(event.id, { sceneId: c.sceneId, event, locationId: c.locationId, actorIds: c.actorIds, phase });
+      const narrative = directorNarrative(scene);
+      narrative.complete = false;
+      const base = { kind: "director" as const, occurrence: event.id, episode: true, narrative, sceneId: c.sceneId, title: event.card.title,
+        summary: directorSummary(scene), participantIds: c.actorIds, location: journalLocation(c.locationId) };
+      const background = { kind: "mansion" as const, locationId: c.locationId, phase };
+      const denom = c.lines.length + 2;
+      c.lines.forEach((line, i) => {
+        const stage = { background, actorId: line.speaker === "narrator" ? undefined : line.speaker, emotion: line.emotion, offstageActorId: "kael" };
+        out.add(item, { ...base, lineId: `line:${i}`, order: item.sequence + i / denom, blocks: [{ text: line.text, speaker: actorName(line.speaker, item), stage }] });
+      });
+      if (c.attitude) {
+        out.add(item, { ...base, lineId: "response", order: item.sequence + (c.lines.length + 1) / denom,
+          blocks: [{ text: c.attitude.text, kind: "choice", choice: { choiceId: `${c.sceneId}:attitude`, optionId: `attitude:${c.attitude.index}` }, stage: { background, offstageActorId: "kael" } }] });
+      }
+    } else if (c.type === "airp-director-read") {
       const job = jobs.get(c.jobId), scene = job?.scene, line = job?.text?.lines[c.cursor];
       if (!job || !scene || !line || c.cursor !== (cursors.get(job.id) ?? 0)) { out.issue("洋馆对话", "部分对话缺少连续的已读原文，暂未完整收录。"); continue; }
       cursors.set(job.id, c.cursor + 1); latest.set(scene.eventId, job);
@@ -53,16 +77,24 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
       }
     } else if (c.type === "airp-director-choose") {
       const job = latest.get(c.eventId), scene = job?.scene;
+      const staged = stageLatest.get(c.eventId);
       const choice = events.get(c.eventId)?.selected.find(s => s.sourceId === item.fact.id && s.id === c.choiceId);
-      const narrative = scene && directorNarrative(scene);
-      // A GM-covered acceptance has no additional prose. The actual player
-      // decision closes that act; a predicted skip by itself never does.
-      if (narrative && job && events.get(c.eventId)?.narrativeSkips?.some(skip => skip.decisionFactId === item.fact.id && skip.sourceJobId === job.id)
-        && cursors.get(job.id) === job.text?.lines.length) narrative.complete = true;
-      if (job && scene && choice && cursors.get(job.id) === job.text?.lines.length && job.lowPhase?.complete !== false) out.add(item, { kind: "director", occurrence: scene.eventId, episode: true, narrative: narrative!, sceneId: job.id, lineId: `choice:${item.fact.id}`, title: scene.card.title,
-        summary: directorSummary(scene), participantIds: scene.actorIds,
-        blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${scene.eventId}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: scene.locationId, phase: scene.phase }, offstageActorId: "kael" } }] });
-      else out.issue("洋馆对话", "部分行动选择缺少对应的对话来源，暂未收录。");
+      if (job && scene && choice && cursors.get(job.id) === job.text?.lines.length && job.lowPhase?.complete !== false) {
+        const narrative = directorNarrative(scene);
+        // A GM-covered acceptance has no additional prose. The actual player
+        // decision closes that act; a predicted skip by itself never does.
+        if (events.get(c.eventId)?.narrativeSkips?.some(skip => skip.decisionFactId === item.fact.id && skip.sourceJobId === job.id)
+          && cursors.get(job.id) === job.text?.lines.length) narrative.complete = true;
+        out.add(item, { kind: "director", occurrence: scene.eventId, episode: true, narrative, sceneId: job.id, lineId: `choice:${item.fact.id}`, title: scene.card.title,
+          summary: directorSummary(scene), participantIds: scene.actorIds,
+          blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${scene.eventId}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: scene.locationId, phase: scene.phase }, offstageActorId: "kael" } }] });
+      } else if (staged && choice) {
+        const stageScene = { eventId: staged.event.id, card: staged.event.card, locationId: staged.locationId, actorIds: staged.actorIds, phase: staged.phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
+        const narrative = directorNarrative(stageScene);
+        out.add(item, { kind: "director", occurrence: staged.event.id, episode: true, narrative, sceneId: staged.sceneId, lineId: `choice:${item.fact.id}`, title: staged.event.card.title,
+          summary: directorSummary(stageScene), participantIds: staged.actorIds, location: journalLocation(staged.locationId),
+          blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${staged.event.id}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: staged.locationId, phase: staged.phase }, offstageActorId: "kael" } }] });
+      } else out.issue("洋馆对话", "部分行动选择缺少对应的对话来源，暂未收录。");
     }
   }
 }

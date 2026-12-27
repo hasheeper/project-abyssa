@@ -12,6 +12,7 @@ import { admitMemoryCorrections, correctionJson } from "../airp-memory/effective
 import { sceneMemoryContext } from "../airp-memory/d5";
 import { coveredAcceptanceForChoice } from "./acceptance-coverage";
 import { registeredPatrol, singlePathPatrol } from "./commissions";
+import { withResidentCapabilities } from "./residents";
 
 function deny(message: string): never {return v.invalid("director", message, "command-not-available");}
 const terminal = (e: DirectorEvent, phase: number, reason: DirectorEvent["closeReason"]) => {e.status = "closed"; e.endedPhase = phase; e.closeReason = reason;};
@@ -78,6 +79,22 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     state.reading = {eventId: e.id, jobId: id, cursor: state.cursors[id] ?? 0, paused: false};
   };
 
+  const commitPlannedEntries = (planId: string, accepted: ReturnType<typeof validateDirectorPlan>, replaces?: string[]) => {
+    const today = state.days.find(d => d.day === day);
+    const ids: string[] = [];
+    for (const entry of accepted.entries) {
+      const id = `director-event:${directorHash([input.head.saveId, input.head.epoch, planId, entry.id]).slice(0, 32)}`; ids.push(id);
+      const card = structuredClone(entry.card);
+      if (entry.origin === "free") card.id = `director-free:${directorHash([planId, entry.id, card]).slice(0, 32)}`;
+      state.events.push({...entry, id, card, status: "planned", publishedPhase: null, expiresPhase: null, endedPhase: null,
+        exposed: false, deferredUntil: 0, role: entry.parentId ? "followup" : "offer", actionIndex: 0, occurrence: 0,
+        selected: [], evidenceIds: [fact.id], readSceneIds: [], actionPhase: null, actionOutcome: null, binding: null, closeReason: null, followupConsumed: false});
+    }
+    if (replaces) {
+      for (const id of replaces) requireEvent(id).status = "cancelled";
+      today!.entryIds = [...today!.entryIds.filter(id => !replaces.includes(id)), ...ids]; today!.jobId = planId;
+    } else state.days.push({day, jobId: planId, entryIds: ids});
+  };
   if (fact.kind === "airp-director") {
     if (input.group.length !== 1) deny("Director command needs an atomic fact group");
     const command = parseDirectorIntent(fact.payload).command;
@@ -158,19 +175,35 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       if (!job?.planning || !job.proposal || job.acceptedEntries === null || (job.replaces ? !today || today.jobId === job.id : !!today)) deny("No validated unaccepted plan for this day");
       if (job.replaces?.some(id => !today!.entryIds.includes(id) || requireEvent(id).publishedPhase !== null || !["planned", "cancelled"].includes(requireEvent(id).status))) deny("Replan cannot rewrite an already published or replaced entry");
       const accepted = validateDirectorPlan({...context(job.replaces), proposal: job.proposal, ...(job.review ? {review: job.review} : {})});
-      const ids: string[] = [];
-      for (const entry of accepted.entries) {
-        const id = `director-event:${directorHash([input.head.saveId, input.head.epoch, job.id, entry.id]).slice(0, 32)}`; ids.push(id);
-        const card = structuredClone(entry.card);
-        if (entry.origin === "free") card.id = `director-free:${directorHash([job.id, entry.id, card]).slice(0, 32)}`;
-        state.events.push({...entry, id, card, status: "planned", publishedPhase: null, expiresPhase: null, endedPhase: null,
-          exposed: false, deferredUntil: 0, role: entry.parentId ? "followup" : "offer", actionIndex: 0, occurrence: 0,
-          selected: [], evidenceIds: [fact.id], readSceneIds: [], actionPhase: null, actionOutcome: null, binding: null, closeReason: null, followupConsumed: false});
+      commitPlannedEntries(job.id, accepted, job.replaces);
+    } else if (command.type === "airp-director-stage-day") {
+      if (!airpEligible(input.after, catalog) || input.after.activeRunRef || state.reading && !state.reading.paused && !state.reading.completed)
+        deny("Daily arrangement requires an eligible mansion checkpoint");
+      if (state.days.some(d => d.day === day) || state.days.some(d => d.jobId === command.planId))
+        deny("Daily plan already committed for this day");
+      if (command.residentCast) {
+        if (catalog.ref.contentVersion !== 28) deny("Resident cast requires formal content 28");
+        if (state.residentCast && directorHash(state.residentCast) !== directorHash(command.residentCast))
+          deny("Resident cast cannot change once configured");
+        state.residentCast = structuredClone(command.residentCast);
       }
-      if (job.replaces) {
-        for (const id of job.replaces) requireEvent(id).status = "cancelled";
-        today!.entryIds = [...today!.entryIds.filter(id => !job.replaces!.includes(id)), ...ids]; today!.jobId = job.id;
-      } else state.days.push({day, jobId: job.id, entryIds: ids});
+      if (catalog.ref.contentVersion === 28) state.commissionVersion = 1;
+      const accepted = validateDirectorPlan({...context(), proposal: command.proposal, ...(command.review ? {review: command.review} : {})});
+      commitPlannedEntries(command.planId, accepted);
+    } else if (command.type === "airp-director-stage-read") {
+      const e = requireEvent(command.eventId); requireReadable(e);
+      if (directorEventSceneId(e) !== command.sceneId) deny("Scene no longer current");
+      if (e.readSceneIds.includes(command.sceneId)) deny("Scene was already read");
+      if (directorEntrance(e, context())?.locationId !== command.locationId) deny("Scene location differs from current entrance");
+      const caps = withResidentCapabilities(catalog.data.airpDirector!.capabilities, state.residentCast);
+      if (!command.actorIds.includes(e.card.giverId) || command.actorIds.some(id => !caps.actorIds.includes(id)))
+        deny("Scene actor list outside admitted cast");
+      e.exposed = true; e.evidenceIds.push(fact.id); e.readSceneIds.push(command.sceneId);
+      state.cursors[command.sceneId] = command.lines.length;
+      remember(`memory:${command.sceneId}`, command.lines.map(l => `${l.speaker}：${l.text}`).join("\n"), command.actorIds, [fact.id]);
+      if (command.attitude) {
+        remember(`attitude:${fact.id}`, `玩家对「${e.card.title}」选定的回应态度：${command.attitude.text}。此记录不是接受、拒绝、交付或任务执行。`, command.actorIds, [fact.id]);
+      }
     } else if (command.type === "airp-director-revalidate-low") {
       const job = state.jobs.find(j => j.id === command.jobId), attempt = job?.attempts.at(-1);
       if (command.readerVersion === 5) {

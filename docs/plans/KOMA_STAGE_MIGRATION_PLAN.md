@@ -14,7 +14,7 @@
 
 ## 1. 为什么要迁移 & 现有资产哪些能直接复用
 
-**当前范围**　Stage 0 完整基线和 Stage 1 确定性玩法已按第 5 节验收通过。作品包已通过真实宿主加载、账本、路线对照与 Surface 专项。已接入 `start / play / dice` 和模型中心。2A 同步事务及 2B 单轮邀约已通过离线验收。服务端通过 `performOffer` 读取已开放事件，GM 委派 Writer 交付演出。第 2、3 节还列有日度安排、VFS、正式阅读入口、多轮场景和分幕等后续目标。普通出征沿用内容 28 的计划准入。下文按 [Koma Stage 4b2aeaf](https://github.com/hasheeper/koma-stage/tree/4b2aeaf61ce88d93d601df1fef17911f8c746023) 的协议落地。
+**当前范围**　Stage 0 完整基线和 Stage 1 确定性玩法已按第 5 节验收通过。作品包已通过真实宿主加载、账本、路线对照与 Surface 专项。2A 同步事务、2B 世界书／r8／单轮邀约与 2C 正式日度安排、`agent.stateVfs` 视角隔离、洋馆邀约可恢复阅读／暂缓／拒绝／明确承接均已通过离线与真实浏览器 Mock 验收。服务端已接入 `start / play / dice / planDay / performOffer / readOffer / decideOffer` 与模型中心。第 2、3 节还列有单激活子区 `activeZone`、多轮双串行、事后分幕与正式出征规划等后续目标。普通出征沿用内容 28 的计划准入。下文按 [Koma Stage 4b2aeaf](https://github.com/hasheeper/koma-stage/tree/4b2aeaf61ce88d93d601df1fef17911f8c746023) 的协议落地。
 
 **准入决策（2026-12-27）**　按用户确认保留内容 28 的现行规则。统一新档完成或跳过教学后直接开放巡守，同时关闭庄园首通。巡守符合条件的返程仍可给予准备礼和普通队员 Lv.2。实际接管凭据是回忆战、玛丽埃塔归队和 Lv.3 成长的前置条件。Lv.3 还要求领取 Lv.2 后重新出征，并让该成员完成合格返程。验收使用同版本历史开局命令独立跑首通链，正式包只提供四个统一起点。详见[准入](../../src/game-core/session/ordinary-expeditions.ts)、[开局](../../src/game-core/session/game-start.ts)和[成长](../../src/game-core/session/d5-progress.ts)。
 
@@ -170,7 +170,7 @@ GM 自动提交进 floorActions 和 internalActions，玩家确认进 stateOnlyA
 
 ## 5. 分期实施与验收
 
-Stage 2 / 3 的执行顺序、首条委托、代码接点、验证用例与模型交接指令见[剩余实施交接](KOMA_STAGE_REMAINING_HANDOFF.md)。2A 的内容 28 对照、同步事务与宿主重读、2B 的世界书、预设与离线 GM 委派 Writer 已通过。下一项为 2C 日度、视角与委托入口。
+Stage 2 / 3 的执行顺序、首条委托、代码接点、验证用例与模型交接指令见[剩余实施交接](KOMA_STAGE_REMAINING_HANDOFF.md)。2A 的内容 28 对照、同步事务与宿主重读、2B 的世界书、预设与离线 GM 委派 Writer，以及 2C 的日度安排、`stateVfs` 视角隔离与洋馆邀约读写／承接／拒绝闭环均已通过。下一项为 2D 单场景、阅读与事后分幕。
 
 ### Stage 0 · 基线封口
 

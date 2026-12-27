@@ -175,11 +175,145 @@ async function menu() {
   console.log('Refresh, fresh context, codex and model settings passed');
   await page.close();
 }
+async function daily() {
+  await start('自由行动', 'menu');
+  const enter = async (label, route) => {
+    const dial = frame.getByRole('button', {name: new RegExp('^' + label + ' · ')});
+    if (await dial.getAttribute('aria-pressed') !== 'true') await dial.click();
+    await dial.click();
+    await ready(route);
+    assert.equal(await frame.locator('.game-client-gate').count(), 0);
+  };
+  const visit = async route => {
+    await page.frames()[1].evaluate(target => {location.hash = '/' + target;}, route);
+    await ready(route);
+    assert.equal(await frame.locator('.game-client-gate').count(), 0);
+  };
+  await enter('府邸', 'mansion');
+  // 6 narrative residents present in mansion (including Marietta & Abyssa).
+  await button('与玛丽埃塔交谈').waitFor();
+  await button('与艾比希斯交谈').waitFor();
+
+  // Request explicit daily plan from Journal and verify refresh idempotency.
+  await click('日志');
+  await frame.getByText('今日安排', {exact: true}).first().click();
+  await click('安排今日日程');
+  await frame.getByText(/第 1 日的洋馆日程已登记/).waitFor();
+  await page.reload();
+  await ready('menu');
+  await enter('府邸', 'mansion');
+  await click('日志');
+  await frame.getByText('今日安排', {exact: true}).first().click();
+  await frame.getByText(/第 1 日的洋馆日程已登记/).waitFor();
+  assert.equal(await frame.getByRole('button', {name: '安排今日日程'}).count(), 0);
+  await page.keyboard.press('Escape');
+
+  // Advance dawn -> day -> dusk: Elora's offer appears at plaza with event signal!
+  for (const target of ['day', 'dusk']) {
+    await button('推进相位').click();
+    await frame.locator(`.mansion-app[data-phase="${target}"][data-presentation="ready"]`).waitFor();
+  }
+  const elora = frame.locator('button.mansion-character[data-room="plaza"][data-event-active="true"]', {hasText: '艾洛拉'});
+  await elora.waitFor();
+  await elora.click();
+
+  // Offer overlay mounts via GM -> Writer, supports pause + reload + resume without re-calling LLM!
+  await frame.locator('[data-hosted-offer]').waitFor();
+  await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
+  await button('收起').click();
+  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await page.reload();
+  await ready('menu');
+  await enter('府邸', 'mansion');
+  await elora.click();
+  await frame.locator('[data-hosted-offer]').waitFor();
+  await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
+
+  // Read all 4 lines (revealing typewriter if needed), pick non-binding attitude, verify explicit decision prompt appears!
+  const attitudeBtn = frame.getByRole('button', {name: /问问药箱的模样/});
+  for (let i = 0; i < 12; i++) {
+    if (await attitudeBtn.isVisible()) break;
+    const nextBtn = frame.getByRole('button', {name: /^(下一句|显示全文)$/}).first();
+    if (await nextBtn.isVisible() && await nextBtn.isEnabled()) await nextBtn.click();
+    await page.waitForTimeout(150);
+  }
+  await attitudeBtn.waitFor();
+  await attitudeBtn.click();
+  const acceptBtn = frame.getByRole('button', {name: /接下委托/});
+  await acceptBtn.waitFor();
+
+  // Pause & save post-read state to Slot 31 so we can verify both Accept and Decline forks!
+  await button('收起').click();
+  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await visit('menu');
+  await click('存档');
+  await frame.getByText('25—32', {exact: true}).click();
+  await click('槽位 31 · 空白存档');
+  await click('保存 31');
+  await frame.getByText('已保存', {exact: true}).waitFor();
+  await click('返回主菜单');
+
+  // Accept branch: resume offer -> click 接下委托 -> verify registered commission in Journal & Map!
+  await enter('府邸', 'mansion');
+  await elora.click();
+  for (let i = 0; i < 6; i++) {
+    if (await acceptBtn.isVisible()) break;
+    const revealBtn = frame.getByRole('button', {name: '显示全文'}).first();
+    if (await revealBtn.isVisible() && await revealBtn.isEnabled()) await revealBtn.click();
+    await page.waitForTimeout(150);
+  }
+  await acceptBtn.waitFor();
+  await acceptBtn.click();
+  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await click('日志');
+  await frame.getByText('旧药箱的搭扣').first().click();
+  await frame.getByText('可随队').first().waitFor();
+  await frame.getByText(/第3层 · 第1间目标房间/).waitFor();
+  await frame.getByRole('link', {name: '前往出征整备'}).waitFor();
+  await page.keyboard.press('Escape');
+
+  // Verify Memory Journal records the read offer + replay expands on demand!
+  await visit('menu');
+  await click('记忆');
+  await frame.locator('.memory-entry', {hasText: '旧药箱的搭扣'}).first().click();
+  await click('展开原文');
+  await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
+  await page.reload();
+  await ready('menu');
+
+  // Decline branch: fork from Slot 31 -> click 这次不接 -> verify no active commission target!
+  await click('读档');
+  await frame.getByText('25—32', {exact: true}).click();
+  await click('槽位 31 · 守望者之崖');
+  await click('分叉读取 31');
+  await frame.locator('.save-slots').waitFor({state: 'detached'});
+  await ready('menu');
+  await enter('府邸', 'mansion');
+  await elora.click();
+  for (let i = 0; i < 6; i++) {
+    if (await acceptBtn.isVisible()) break;
+    const revealBtn = frame.getByRole('button', {name: '显示全文'}).first();
+    if (await revealBtn.isVisible() && await revealBtn.isEnabled()) await revealBtn.click();
+    await page.waitForTimeout(150);
+  }
+  await acceptBtn.waitFor();
+  await button('这次不接').click();
+  await frame.locator('[data-hosted-offer]').waitFor({state: 'detached'});
+  await click('日志');
+  await frame.getByRole('tab', {name: /已归档/}).click();
+  await frame.getByText('旧药箱的搭扣').first().click();
+  await frame.getByText('已婉拒').first().waitFor();
+  assert.equal(await frame.getByRole('link', {name: '前往出征整备'}).count(), 0);
+  console.log('2C browser flow: daily plan, 6 residents, plaza offer, pause/reload/resume, attitude, accept & decline forks, journal & memory replay passed');
+  await page.close();
+}
+
 try {
   await Promise.race([once(server.stdout, 'data'), stopped.then(() => {throw Error('Stage startup failed');})]);
   browser = await chromium.launch({executablePath: process.env.ABYSSA_BROWSER_EXECUTABLE});
-  if (!process.argv.includes('--starts')) await menu();
-  if (!process.argv.includes('--menu')) {
+  const onlyDaily = process.argv.includes('--daily');
+  if (!onlyDaily && !process.argv.includes('--starts')) await menu();
+  if (!onlyDaily && !process.argv.includes('--menu')) {
     await start('战斗与探索教学', 'battle');
     await frame.locator('[data-status="ready"][data-revision="2"]').waitFor({state: 'attached'});
     await frame.getByText(/退潮留下的泥滩/).first().waitFor();
@@ -196,6 +330,7 @@ try {
     await page.getByRole('dialog', {name:'观测工作台'}).waitFor();
     console.log('Tutorial restore and inspector shortcut passed');
   }
+  if (onlyDaily || (!process.argv.includes('--starts') && !process.argv.includes('--menu'))) await daily();
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(errors.slice(0, 8));

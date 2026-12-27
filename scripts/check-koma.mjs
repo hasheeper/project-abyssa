@@ -590,8 +590,15 @@ async function acceptance() {
   console.log('Starts, replay, guard, 32 slots, purchases, construction, day 9, fork and SQLite restart passed');
 }
 
+async function daily() {
+  const { checkDaily } = await import('./lib/check-koma-daily.mjs');
+  const { sampleModels } = await source('mock-models');
+  await checkDaily({ directory, file, loadApp, database, Ledger, sampleModels, load });
+}
+
 try {
   if (process.argv.includes('--writer')) await writer();
+  else if (process.argv.includes('--daily')) await daily();
   else if (process.argv.includes('--commission')) await commission();
   else if (process.argv.includes('--routes')) await routes();
   else {

@@ -1,0 +1,480 @@
+import type { StateNode } from "@koma/protocol/state-vfs";
+import { HOUSEHOLD_RESIDENT_CAST } from "../content/gameplay/airp-director/residents";
+import { airpPhaseIndex, directorActorLocation, directorDay } from "../game-core/session";
+import type { D5GameRecord } from "../game-application";
+import { airpEligible } from "../game-application/versions/airp-boundary";
+import { registeredPatrol } from "../game-application/airp-director/commissions";
+import { directorActorNames } from "../game-application/airp-director/scene";
+import { withResidentCapabilities } from "../game-application/airp-director/residents";
+import { gameAppraisal } from "../game-application/airp-game/appraisals";
+import { currentGamePlan } from "../game-application/airp-game/projection";
+import { ESTATE_AIRP_CATALOG as catalog } from "../game-runtime/estate-context";
+import { effectiveDirectorContext } from "./daily";
+
+const PHASE_LABELS: Record<string, string> = { dawn: "清晨", day: "白昼", dusk: "黄昏", night: "夜晚" };
+
+export type ActiveSceneScope = {
+  eventId: string;
+  locationId: string;
+  actorIds: string[];
+};
+
+/**
+ * Derive the entire Koma Stage state VFS from the single authoritative D5 record.
+ * - `gm_only`: daily budget, theme blacklist/cooldowns, appraisal reserve prices.
+ * - `masked`: roster (5 combat vs 6 narrative), growth, inventory, commissions,
+ *   expedition outcomes, and per-actor relations/memories (strictly scoped to present actors for Writer).
+ * - `ephemeral`: current stage place and present actors.
+ */
+export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope | null): StateNode[] {
+  const campaign = record.snapshot.campaign;
+  const clock = campaign.clock;
+  const phaseIndex = airpPhaseIndex(clock.day, clock.phase);
+  const day = directorDay(phaseIndex);
+  const eligible = airpEligible(campaign, catalog);
+  const director = record.airpDirector;
+  const directorCtx = effectiveDirectorContext(record);
+  const residentCast = director?.residentCast ?? (eligible ? HOUSEHOLD_RESIDENT_CAST : undefined);
+  const capabilities = withResidentCapabilities(catalog.data.airpDirector!.capabilities, residentCast);
+
+  const presentSet = new Set<string>(["kael", ...(scene?.actorIds ?? [])]);
+  const presentNpcs = scene?.actorIds ?? [];
+  const visibleToPresent = (knownBy: readonly string[]) =>
+    presentNpcs.length > 0 && presentNpcs.every(id => knownBy.includes(id));
+
+  const combatActorIds = [...campaign.availableCharacterIds];
+  const narrativeActorIds = [...capabilities.actorIds];
+  const actorLocations = Object.fromEntries(
+    narrativeActorIds.map(id => [
+      id,
+      directorCtx ? directorActorLocation(capabilities, directorCtx.world, id, phaseIndex) : null,
+    ]),
+  );
+
+  const facilities = campaign.facilities;
+  const facilityLevels = facilities ? { ...facilities.levels } : {};
+  const facilityConstruction = facilities?.construction
+    ? { roomId: facilities.construction.roomId, fromLevel: facilities.construction.fromLevel, toLevel: facilities.construction.toLevel, readyAt: facilities.construction.readyAt }
+    : null;
+
+  const events = director?.events ?? [];
+  const publicEvents = events.filter(e => !["planned", "cancelled", "reserve"].includes(e.status));
+  const questItems = (director?.questItems ?? []).map(q => ({
+    instanceId: q.item.instanceId,
+    eventId: q.item.eventId,
+    label: q.item.label,
+    status: q.status,
+  }));
+
+  const settlements = campaign.settlements;
+  const lastSettlement = settlements.at(-1) ?? null;
+  const activeRun = record.snapshot.run;
+
+  const gmAppraisals = (campaign.loot ?? []).flatMap(item => {
+    const appraisal = gameAppraisal(record, item);
+    if (!appraisal) return [];
+    const def = catalog.data.loot?.definitions[item.definitionId];
+    return [{
+      instanceId: item.instanceId,
+      definitionId: item.definitionId,
+      appraised: item.resultId !== null,
+      rarity: appraisal.slot.rarity,
+      basePrice: def?.salePrice ?? null,
+      appraisalFee: def?.appraisalFee ?? null,
+      prototypeId: item.resultId ?? null,
+    }];
+  });
+  const frozenPlanSlots = currentGamePlan(record)?.frames.at(-1)?.context.rules.appraisalSlots ?? [];
+
+  const settlementActors = record.airpGame?.settlement.state.actors ?? [];
+  const settlementAffinity = record.airpGame?.settlement.state.affinity ?? [];
+
+  const nodes: StateNode[] = [
+    {
+      path: "/world/calendar",
+      tier: "persistent",
+      visibility: "public",
+      focusable: true,
+      persist: () => ({ day: clock.day, phase: clock.phase, phaseIndex }),
+      read: {
+        0: () => `第 ${clock.day} 天 · ${PHASE_LABELS[clock.phase] ?? clock.phase}`,
+        1: () => ({ day: clock.day, phase: clock.phase, phaseIndex }),
+        2: () => ({ day: clock.day, phase: clock.phase, phaseIndex, eligible, playerName: campaign.playerName ?? "凯尔" }),
+      },
+    },
+    {
+      path: "/mansion/facilities",
+      tier: "persistent",
+      visibility: "public",
+      focusable: true,
+      persist: () => ({ levels: facilityLevels, construction: facilityConstruction }),
+      read: {
+        0: () => Object.entries(facilityLevels).map(([k, lvl]) => `${k}:Lv.${lvl}`).join(" / ") || "基础洋馆",
+        1: () => ({ levels: facilityLevels, construction: facilityConstruction }),
+        2: () => facilities ?? null,
+      },
+    },
+    {
+      path: "/party/roster",
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      persist: () => ({
+        combatActorIds,
+        narrativeActorIds,
+      }),
+      read: {
+        0: () => `战斗资格 ${combatActorIds.length} 人 / 洋馆剧情名单 ${narrativeActorIds.length} 人`,
+        1: () => ({ combatActorIds, narrativeActorIds, actorLocations }),
+        2: () => ({
+          combatActorIds,
+          narrativeActorIds,
+          actorLocations,
+          combatMembers: narrativeActorIds.map(id => ({
+            actorId: id,
+            name: directorActorNames[id] ?? id,
+            combatUnlocked: combatActorIds.includes(id),
+            locationId: actorLocations[id] ?? null,
+          })),
+        }),
+      },
+      writer: {
+        0: () => presentNpcs.map(id => directorActorNames[id] ?? id).join("、") || "无人同场",
+        1: () => ({
+          presentActors: presentNpcs.map(id => ({ id, name: directorActorNames[id] ?? id })),
+          locationId: scene?.locationId ?? null,
+        }),
+      },
+    },
+    {
+      path: "/party/growth",
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      persist: () => ({
+        appliedGrowthIds: [...campaign.progress.appliedGrowthIds],
+        giftGrantId: campaign.giftGrantId ?? null,
+        mariettaCombatUnlocked: combatActorIds.includes("marietta"),
+      }),
+      read: {
+        0: () => `已生效成长 ${campaign.progress.appliedGrowthIds.length} 项`,
+        1: () => ({
+          appliedGrowthIds: [...campaign.progress.appliedGrowthIds],
+          giftGrantId: campaign.giftGrantId ?? null,
+          mariettaCombatUnlocked: combatActorIds.includes("marietta"),
+        }),
+        2: () => ({
+          progress: campaign.progress,
+          giftGrantId: campaign.giftGrantId ?? null,
+          chapterCompletion: campaign.chapterCompletion ?? null,
+        }),
+      },
+      writer: {
+        0: () => undefined,
+        1: () => {
+          const relevant = campaign.progress.appliedGrowthIds.filter(id =>
+            presentNpcs.some(actorId => id.includes(actorId)),
+          );
+          return relevant.length ? { appliedGrowthIds: relevant } : undefined;
+        },
+      },
+    },
+    {
+      path: "/mansion/inventory",
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      persist: () => ({
+        partyFunds: campaign.funds.party,
+        publicFunds: campaign.funds.public,
+        equipmentCount: campaign.inventory.length,
+        lootCount: (campaign.loot ?? []).length,
+        questItems,
+      }),
+      read: {
+        0: () => `小队资金 ${campaign.funds.party} G / 公款 ${campaign.funds.public} G`,
+        1: () => ({
+          partyFunds: campaign.funds.party,
+          publicFunds: campaign.funds.public,
+          supplies: campaign.supplies,
+          questItems,
+        }),
+        2: () => ({
+          funds: campaign.funds,
+          supplies: campaign.supplies,
+          inventory: campaign.inventory,
+          loot: (campaign.loot ?? []).map(item => ({
+            instanceId: item.instanceId,
+            definitionId: item.definitionId,
+            appraised: item.resultId !== null,
+          })),
+          questItems,
+        }),
+      },
+      writer: {
+        0: () => undefined,
+        1: () => {
+          const ownedForPresent = questItems.filter(q => {
+            if (q.status !== "owned") return false;
+            const owner = events.find(e => e.id === q.eventId);
+            return !!owner && presentNpcs.includes(owner.card.giverId);
+          });
+          return ownedForPresent.length
+            ? { carryingQuestItems: ownedForPresent.map(q => q.label) }
+            : undefined;
+        },
+      },
+    },
+    {
+      path: "/expedition/active",
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      persist: () => ({
+        activeRunRef: campaign.activeRunRef,
+        settlementCount: settlements.length,
+        lastRunId: lastSettlement?.runId ?? null,
+        lastOutcome: lastSettlement?.outcome ?? null,
+      }),
+      read: {
+        0: () => activeRun ? `进行中 ${activeRun.kind}:${activeRun.id}` : lastSettlement ? `最近远征 ${lastSettlement.routeId} (${lastSettlement.outcome})` : "无活动远征",
+        1: () => ({
+          activeRunRef: campaign.activeRunRef,
+          lastSettlement: lastSettlement ? {
+            id: lastSettlement.id,
+            runId: lastSettlement.runId,
+            routeId: lastSettlement.routeId,
+            outcome: lastSettlement.outcome,
+            deepestLayer: lastSettlement.deepestLayer,
+          } : null,
+        }),
+        2: () => ({
+          activeRunRef: campaign.activeRunRef,
+          settlements: settlements.map(s => ({
+            id: s.id,
+            runId: s.runId,
+            routeId: s.routeId,
+            outcome: s.outcome,
+            deepestLayer: s.deepestLayer,
+            partyIds: s.partyIds,
+          })),
+        }),
+      },
+      writer: {
+        0: () => undefined,
+        1: () => {
+          // Only expose expedition outcomes that present actors actually participated in.
+          if (!lastSettlement || !presentNpcs.some(id => lastSettlement.partyIds?.includes(id))) return undefined;
+          return {
+            recentExpedition: {
+              routeId: lastSettlement.routeId,
+              outcome: lastSettlement.outcome,
+              deepestLayer: lastSettlement.deepestLayer,
+            },
+          };
+        },
+      },
+    },
+    {
+      path: "/commissions/active",
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      touched: !!scene,
+      persist: () => publicEvents.map(e => ({
+        id: e.id,
+        cardId: e.card.id,
+        status: e.status,
+        role: e.role,
+        giverId: e.card.giverId,
+        actionPhase: e.actionPhase,
+        closeReason: e.closeReason,
+      })),
+      read: {
+        0: () => `可见事项 ${publicEvents.length} 项`,
+        1: () => publicEvents.map(e => ({
+          id: e.id,
+          cardId: e.card.id,
+          title: e.card.title,
+          giverId: e.card.giverId,
+          status: e.status,
+          role: e.role,
+          actionPhase: e.actionPhase,
+          registeredPatrol: registeredPatrol(e),
+          closeReason: e.closeReason,
+        })),
+        2: () => events.map(e => ({
+          id: e.id,
+          cardId: e.card.id,
+          title: e.card.title,
+          giverId: e.card.giverId,
+          actorIds: e.card.actorIds,
+          status: e.status,
+          role: e.role,
+          fromPhase: e.fromPhase,
+          throughPhase: e.throughPhase,
+          publishedPhase: e.publishedPhase,
+          expiresPhase: e.expiresPhase,
+          deferredUntil: e.deferredUntil,
+          actionPhase: e.actionPhase,
+          registeredPatrol: registeredPatrol(e),
+          readSceneIds: e.readSceneIds,
+          delivery: e.delivery ?? null,
+          closeReason: e.closeReason,
+        })),
+      },
+      writer: {
+        0: () => undefined,
+        1: () => {
+          // Writer only sees visible events involving present actors — never internal slot IDs or absent NPCs' tasks.
+          const visible = publicEvents.filter(e =>
+            e.status !== "closed" &&
+            (presentNpcs.includes(e.card.giverId) || e.card.actorIds.some(id => presentNpcs.includes(id))),
+          );
+          if (!visible.length) return undefined;
+          return visible.map(e => ({
+            title: e.card.title,
+            giver: directorActorNames[e.card.giverId] ?? e.card.giverId,
+            status: e.status,
+          }));
+        },
+      },
+    },
+    // GM-only authoritative planner constraints (physically invisible to Writer).
+    {
+      path: "/gm/daily_budget",
+      tier: "persistent",
+      visibility: "gm_only",
+      persist: () => ({
+        day,
+        plannedDays: (director?.days ?? []).map(d => ({ day: d.day, jobId: d.jobId, entryCount: d.entryIds.length })),
+        budget: directorCtx?.budget ?? { day, publishedIds: [], focusIds: [], lightIds: [] },
+      }),
+      read: {
+        0: () => `第 ${day} 日预算：重点 ${(directorCtx?.budget.focusIds.length ?? 0)}/1 · 轻量 ${(directorCtx?.budget.lightIds.length ?? 0)}/1`,
+        1: () => ({
+          day,
+          plannedToday: (director?.days ?? []).some(d => d.day === day),
+          budget: directorCtx?.budget ?? { day, publishedIds: [], focusIds: [], lightIds: [] },
+        }),
+        2: () => ({
+          day,
+          days: director?.days ?? [],
+          budgets: director?.budgets ?? [],
+        }),
+      },
+    },
+    {
+      path: "/gm/blacklist",
+      tier: "persistent",
+      visibility: "gm_only",
+      persist: () => ({
+        themes: (directorCtx?.world.themes ?? []).map(t => ({ key: t.key, sourceId: t.sourceId, untilPhase: t.untilPhase })),
+        uniqueCompletedIds: directorCtx?.world.uniqueCompletedIds ?? [],
+      }),
+      read: {
+        0: () => `主题占用/冷却 ${(directorCtx?.world.themes ?? []).length} 项`,
+        1: () => ({
+          blockedThemes: (directorCtx?.world.themes ?? []).filter(t => t.untilPhase === null || phaseIndex < t.untilPhase),
+          uniqueCompletedIds: directorCtx?.world.uniqueCompletedIds ?? [],
+          reserves: (directorCtx?.world.reserves ?? []).map(r => ({ eventId: r.eventId, cardId: r.card.id, availableFromPhase: r.availableFromPhase })),
+        }),
+        2: () => ({
+          themes: directorCtx?.world.themes ?? [],
+          uniqueCompletedIds: directorCtx?.world.uniqueCompletedIds ?? [],
+          reserves: directorCtx?.world.reserves ?? [],
+        }),
+      },
+    },
+    {
+      path: "/gm/appraisal_slots",
+      tier: "persistent",
+      visibility: "gm_only",
+      persist: () => ({
+        lootAppraisals: gmAppraisals,
+        frozenSlotCount: frozenPlanSlots.length,
+      }),
+      read: {
+        0: () => `已冻结奇物底价 ${gmAppraisals.length} 件`,
+        1: () => ({ lootAppraisals: gmAppraisals, frozenPlanSlots }),
+        2: () => ({ lootAppraisals: gmAppraisals, frozenPlanSlots }),
+      },
+    },
+  ];
+
+  // Per-actor relation & memory nodes (6-person narrative cast, strictly masked by presence).
+  for (const actorId of narrativeActorIds) {
+    const actorState = settlementActors.find(a => a.actorId === actorId) ?? null;
+    const affinity = settlementAffinity.find(a => a.actorId === actorId)?.value ?? 0;
+    const memories = (director?.memories ?? []).filter(m => m.knownBy.includes(actorId));
+    const isPresent = presentSet.has(actorId);
+    nodes.push({
+      path: `/relations/${actorId}`,
+      tier: "persistent",
+      visibility: "masked",
+      focusable: true,
+      touched: isPresent,
+      persist: () => ({
+        actorId,
+        affinity,
+        activity: actorState?.activity?.id ?? null,
+        conditions: (actorState?.conditions ?? []).map(c => c.id),
+        memoryIds: memories.map(m => m.id),
+      }),
+      read: {
+        0: () => `${directorActorNames[actorId] ?? actorId}（好感 ${affinity}，记忆 ${memories.length} 条）`,
+        1: () => ({
+          actorId,
+          name: directorActorNames[actorId] ?? actorId,
+          affinity,
+          locationId: actorLocations[actorId] ?? null,
+          memories: memories.map(m => ({ id: m.id, phase: m.phase, knownBy: m.knownBy, text: m.text })),
+        }),
+        2: () => ({
+          actorId,
+          name: directorActorNames[actorId] ?? actorId,
+          affinity,
+          state: actorState,
+          memories,
+        }),
+      },
+      writer: {
+        0: () => isPresent ? `${directorActorNames[actorId] ?? actorId}` : undefined,
+        1: () => {
+          if (!isPresent) return undefined;
+          const shared = memories.filter(m => visibleToPresent(m.knownBy));
+          if (!shared.length) return undefined;
+          return {
+            actorId,
+            name: directorActorNames[actorId] ?? actorId,
+            sharedMemories: shared.map(m => m.text),
+          };
+        },
+      },
+    });
+  }
+
+  // Ephemeral stage nodes (never diffed into persistent episode_mutations).
+  nodes.push(
+    {
+      path: "/scene/current_place",
+      tier: "ephemeral",
+      visibility: "public",
+      read: {
+        0: () => scene?.locationId ?? "mansion",
+        1: () => ({ locationId: scene?.locationId ?? null, phase: clock.phase, day: clock.day }),
+      },
+    },
+    {
+      path: "/scene/present_actors",
+      tier: "ephemeral",
+      visibility: "public",
+      read: {
+        0: () => presentNpcs.join(",") || "none",
+        1: () => presentNpcs.map(id => ({ actorId: id, name: directorActorNames[id] ?? id })),
+      },
+    },
+  );
+
+  return nodes;
+}

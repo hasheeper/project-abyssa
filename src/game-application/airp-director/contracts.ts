@@ -153,6 +153,8 @@ export type DirectorCommand = DirectorJobCommand
   | {type: "airp-director-reconnect"; jobId: string; config: import("../airp-generation/contracts").ModelConfiguration}
   | {type: "airp-director-accept-day"; jobId: string}
   | {type: "airp-director-open"; eventId: string}
+  | {type: "airp-director-stage-day"; planId: string; proposal: DirectorPlanProposal; review?: DirectorThemeReview; residentCast?: import("../../game-core/contracts").DirectorResidentCast}
+  | {type: "airp-director-stage-read"; eventId: string; sceneId: string; floorId: string; locationId: string; actorIds: string[]; lines: {speaker: string; emotion: string; text: string}[]; attitude?: {index: number; text: string}}
   | {type: "airp-director-pause"}
   | {type: "airp-director-show"; jobId: string}
   | {type: "airp-director-prepare-memory"; jobId: string}

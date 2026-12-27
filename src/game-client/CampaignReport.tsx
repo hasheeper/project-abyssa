@@ -74,9 +74,9 @@ export function CampaignReport({record, view, onViewChange, onPresentChange, ret
     onReviewGrowth ? id => {onViewChange(null); onReviewGrowth(id);} : undefined));
   if (import.meta.env.MODE !== "koma") {
     entries.push(...airpJournalEntries(narrative, session, busy));
-    if (!tutorial || !["pending", "active"].includes(tutorial.progress.status))
-      entries.push(...directorJournalEntries(record, session, busy, () => onViewChange(null)));
   }
+  if (!tutorial || !["pending", "active"].includes(tutorial.progress.status))
+    entries.push(...directorJournalEntries(record, session, busy, () => onViewChange(null)));
   if (memory) entries.push({id: memory.chapterId, title: memoryTitle, source: "玛丽埃塔", category: "memory", place: "旧日回廊",
     status: !memory.available ? JOURNAL_STATUS.locked : memory.claim ? JOURNAL_STATUS.done : memory.runRef?.kind === "memory" ? JOURNAL_STATUS.resume : JOURNAL_STATUS.available,
     group: !memory.available ? "locked" : memory.claim ? "archive" : "current",

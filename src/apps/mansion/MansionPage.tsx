@@ -49,8 +49,7 @@ import { useMansionEstate } from "./useMansionEstate";
 import { GameProvider, GameGate, useGameSession, useGameState } from "../../game-client/react";
 import { AirpStory } from "../../game-client/AirpStory";
 import { DirectorScene } from "../../game-client/airp-director/DirectorScene";
-import { dispatchDirector } from "../../game-client/airp-director/dispatch";
-import { directorView } from "../../game-runtime/airp-director-view";
+import { useMansionDirector, useMansionOverlayState } from "../../game-client/airp-director/mansion-port";
 import { gameHref, recordLocator } from "../../game-client/navigation";
 import { CampaignPanel } from "../../game-client/CampaignPanel";
 import { GrowthStory } from "../../game-client/GrowthStory";
@@ -90,12 +89,11 @@ function MansionEntry() {
   // Keep the outgoing opening mounted while its cinematic handoff completes.
   const opening=useRef(record?.schemaVersion===4 && record.snapshot.campaign.opening?.status==="playing");
   if (opening.current) return <FirstMorningStory/>;
-  const directorReading = record?.schemaVersion === 4 ? record.airpDirector?.reading : null;
-  const directorLocked = !!directorReading && !directorReading.paused && !directorReading.completed;
+  const { overlayOpen, locked: directorLocked } = useMansionOverlayState(record);
   const locked = !!narrative?.locked || directorLocked;
   return <>
     <div className="mansion-scene-resident" data-suspended={locked}><MansionScene suspended={locked}/></div>
-    {import.meta.env.MODE !== "koma" && (directorReading ? <DirectorScene/> : locked && <AirpStory/>)}
+    {overlayOpen ? <DirectorScene/> : import.meta.env.MODE !== "koma" && locked && <AirpStory/>}
   </>;
 }
 function MansionScene({suspended = false}: {suspended?: boolean}) {
@@ -164,7 +162,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
     }
   });
   const {day, phase} = presentation.clock;
-  const director = useMemo(() => directorView(game.record), [game.record]);
+  const director = useMansionDirector(game.record, session);
   const intro = useMansionIntro(presentation.step === "ready", suspended, viewportRef);
   const stockButtonRef = useRef<HTMLButtonElement>(null);
   const journalButtonRef = useRef<HTMLButtonElement>(null);
@@ -179,8 +177,8 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
 
   const characterPlacements = useMemo<CharacterPlacement[]>(() => {
     const active = MANSION_CHARACTERS
-      .map((character) => ({ character, roomId: director?.context.capabilities.locations[character.id]?.[phase] ?? character.schedule[phase] }))
-      .filter(item => !director || director.context.world.availableActorIds.includes(item.character.id))
+      .map((character) => ({ character, roomId: director.actorLocation(character.id, phase) ?? character.schedule[phase] }))
+      .filter(item => !director.availableActorIds || director.availableActorIds.includes(item.character.id))
       .filter((item): item is { character: MansionCharacter; roomId: string } => Boolean(item.roomId));
     const roomTotals = new Map<string, number>();
     const roomIndexes = new Map<string, number>();
@@ -202,11 +200,11 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
       const bounds = regionBounds(region);
       const usable = bounds.right - bounds.left - CHARACTER_AVATAR;
       const step = total > 1 ? Math.min(126, usable / (total - 1)) : 0;
-      const twoRows = !!director && total > 2 && usable < (total - 1) * (CHARACTER_AVATAR + 20);
+      const twoRows = !!director.availableActorIds && total > 2 && usable < (total - 1) * (CHARACTER_AVATAR + 20);
       return [{
         character,
         roomId,
-        eventSignal: director?.entrances.find(e => e.actorId === character.id)?.event,
+        eventSignal: director.eventSignal(character.id),
         x: anchor.x + (twoRows ? (index % 2 - .5) * Math.min(126, usable) : (index - (total - 1) / 2) * step),
         y: anchor.y - (twoRows ? Math.floor(index / 2) * 158 : 0)
       }];
@@ -350,8 +348,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
 
   const activateCharacter = useCallback((character: MansionCharacter) => {
     if (isClickSuppressed()) return;
-    const entry = director?.entrances.find(e => e.actorId === character.id && !(e.event.actionPhase !== null && e.event.role === "action"));
-    if (entry) {void dispatchDirector(session, {type: "airp-director-open", eventId: entry.event.id}); return;}
+    if (director.openCharacterEvent(character.id)) return;
     lastFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;

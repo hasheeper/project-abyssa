@@ -1,4 +1,5 @@
 import { z, type Json, type LoreCatalog, type NativePreset, type ReadingBlock, type WriterPreset } from "@koma/protocol";
+import { projectState, type StateNode } from "@koma/protocol/state-vfs";
 import { directorActorNames } from "../game-application/airp-director/scene";
 import { chineseDialogue } from "../game-application/airp-generation/creative-output";
 import { CHARACTER_EMOTION_PROFILES } from "../content/presentation/character-emotions";
@@ -11,12 +12,14 @@ const preset = __ABYSSA_R8__;
 export type Offer = {
   cardId: string;
   eventId: string;
+  sceneId: string;
   locationId: string;
   playerName: string;
   actorIds: string[];
   title: string;
   intent: string;
   situation: string;
+  choices: { id: string; label: string }[];
 };
 
 const sentence = z.string().trim().min(1).max(12000).regex(/^[^<>\r\n\u3040-\u30ff]+$/u).regex(/\p{Script=Han}/u);
@@ -76,13 +79,19 @@ export function displayReading(presetId: string, value: Json): ReadingBlock[] {
   }));
 }
 
-export function offerWriter(scene: Offer, focus: string, catalog: LoreCatalog): WriterPreset {
+export function offerWriter(scene: Offer, focus: string, catalog: LoreCatalog, vfsNodes: readonly StateNode[] = []): WriterPreset {
   const {actorIds, playerName, locationId, eventId} = scene;
   const loreBooks = sceneLore(catalog, {
     task: "offer", locationId, actorIds, playerName, context: scene.title + "\n" + scene.situation,
   });
   const actors = actorIds.map(id => ({id, name: directorActorNames[id], emotions: emotions(id)}));
   const slot = (id: string, title: string, text: string) => ({id, title, text, role: "system" as const});
+  // Strictly project Writer-perspective facts only (gm_only & absent private memories are physically stripped).
+  const writerFacts = vfsNodes.length
+    ? projectState(vfsNodes, { perspective: "writer", lod: 1 })
+      .filter(f => f.path !== "/mansion/facilities")
+      .map(f => ({ path: f.path, value: f.value }))
+    : [];
   let original: string | undefined;
   return {
     preset, loreBooks, history: [], input: scene.intent, format,
@@ -90,6 +99,7 @@ export function offerWriter(scene: Offer, focus: string, catalog: LoreCatalog): 
       character_and_scene: [
         slot("cast", "在场角色与差分", JSON.stringify({playerName, locationId, actors})),
         slot("offer", scene.title, scene.situation),
+        ...(writerFacts.length ? [slot("visible_state", "在场已知现况", JSON.stringify(writerFacts))] : []),
       ],
       gm_notes: [slot("focus", "本次演出", focus)],
     },
