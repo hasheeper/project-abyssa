@@ -48,7 +48,7 @@
 - [content README](../../src/content/README.md:11)、[core README](../../src/game-core/README.md:3)、[application README](../../src/game-application/README.md:20)：顶部当前入口还是旧分流。其规则、事务与兼容章节仍有用途。
 - [client README](../../src/game-client/README.md:68)：刚补充的设置／RP清理说明有效，但末尾“当前内容边界”还保留普通27／正式28的旧开局说明；需要一起同步。
 - [内容28 README](../../src/content/gameplay/demo-v28/README.md:5)：新角色说明只写新日程前配置，未覆盖教程后自动初始化和安全恢复。
-- [AIRP 兼容入口](../plans/AIRP_4_IMPLEMENTATION.md:3)、[叙事入口](../plans/AIRP_NARRATIVE_DEMO_PLAN.md:5)：仍把26称为当前内容。
+- AIRP 兼容入口（已移除旧重定向壳，原路径 `docs/plans/AIRP_4_IMPLEMENTATION.md:3`）、叙事入口（已移除旧重定向壳，原路径 `docs/plans/AIRP_NARRATIVE_DEMO_PLAN.md:5`）：仍把26称为当前内容。
 - [旧庄园设计](../design/OLD_MANOR_DESIGN.md:5)：导语仍写“当前默认内容3”。应改为历史适用范围，保留作者设计与裁决。
 
 ### 2.2 发布状态有三种不同的“当前”
@@ -130,7 +130,7 @@
 ## 5. 三处失效链接
 
 1. [AIRP 阅读恢复](../architecture/AIRP_FLOW_AND_RECOVERY.md:45) → 已不存在的 `src/game-client/JournalAppraisal.tsx`。应指向当前 JournalEntries／JournalBrowser 的实际职责，不能只机械改文件名。
-2. [设施实施](2026-09-25-mansion-facilities-implementation.md:49) → 已不存在的 `MansionFacilityPanel.tsx`。现由 MansionRoomDrawer／MansionFacilitySections 承载。
+2. [设施实施](../archive/audits/2026-09-25-mansion-facilities-implementation.md:49) → 已不存在的 `MansionFacilityPanel.tsx`。现由 MansionRoomDrawer／MansionFacilitySections 承载。
 3. 同一设施记录第70行 → 已不存在的 `MansionFacilityPanel.test.tsx`。标明历史测试，提供当前测试入口或改为非链接历史记录。
 
 最新代码清理审计中提到已删模块的文字属于明确标记的原始审计证据，不应当作悬空运行引用删除。
@@ -151,7 +151,7 @@
 
 ### 7.1 备份与收敛
 
-清理前原件保存在 `/Users/liuhang/Documents/abyssa-docs-20261002-0hlyytk3/originals`；同级 `cleanup-manifest.json` 记录每个文件的原SHA-256、处理状态、迁移目标及整理后的摘要。备份覆盖496个文件，包括未跟踪稿件、附件和受保护资料；移出前逐文件核对原件与备份相同。
+清理前原件保存在仓外备份 `abyssa-docs-20261002-0hlyytk3/originals`；同级 `cleanup-manifest.json` 记录每个文件的原SHA-256、处理状态、迁移目标及整理后的摘要。备份覆盖496个文件，包括未跟踪稿件、附件和受保护资料；移出前逐文件核对原件与备份相同。
 
 | 范围 | 执行前 | 执行后 |
 | --- | --- | --- |

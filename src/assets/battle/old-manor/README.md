@@ -8,7 +8,7 @@
 
 ## 来源与正式文件
 
-来源目录为用户提供的 `/Users/liuhang/Downloads/`；下表保留原编号用于核对，正式文件采用英文语义名与 kebab-case。原文件保持不变。
+来源目录为用户提供的本地下载素材目录；下表保留原编号用于核对，正式文件采用英文语义名与 kebab-case。原文件保持不变。
 
 | 原文件 | 身份与用途 | 仓库文件 | 尺寸 | 处理 |
 | --- | --- | --- | --- | --- |
@@ -41,7 +41,7 @@
 
 ## 透明处理与保留原则
 
-使用本机 [ToonOut](/Users/liuhang/Documents/ToonOut) 的 `run_toonout.py`，模型为 `birefnet_finetuned_toonout.pth`，对 a1–a5、c1 共六张图执行去白底。处理使用本地已有权重，以 `--device auto` 运行；未调用图像生成服务。
+使用本机 ToonOut 工具的 `run_toonout.py`，模型为 `birefnet_finetuned_toonout.pth`，对 a1–a5、c1 共六张图执行去白底。处理使用本地已有权重，以 `--device auto` 运行；未调用图像生成服务。
 
 ToonOut 原始遮罩对执盘侍者和缝补女佣的部分细红线有遗漏。五张敌人图在模型遮罩基础上，按原图的红色差值恢复红线透明度，并对恢复的半透明红色边缘去除白底污染。恢复仅使用原图像素，不重画线、不改变线的走向。地图地标沿用 ToonOut 输出，不套用红线修复。
 

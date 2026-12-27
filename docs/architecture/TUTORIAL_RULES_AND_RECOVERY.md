@@ -18,7 +18,7 @@
 
 ## 2. 权威状态与操作
 
-当前四层依次为T1、T2＋E1、T3、T4；E1留在第二层。层内房间下标不等于教学遭遇序号，检查点和证明必须同时对应正确楼层与房间。每层完成后正式结算，再允许继续前进；结构与回归见[四层修正记录](../audits/2026-09-20-tutorial-four-layers.md)。
+当前四层依次为T1、T2＋E1、T3、T4；E1留在第二层。层内房间下标不等于教学遭遇序号，检查点和证明必须同时对应正确楼层与房间。每层完成后正式结算，再允许继续前进；结构与回归见[四层修正记录](../archive/audits/2026-09-20-tutorial-four-layers.md)。
 
 教学由core状态机执行，UI不计算奖励、掷骰或凭动画授予进度。定义见[状态类型](../../src/game-core/session/tutorial-types.ts)、[执行器](../../src/game-core/session/tutorial-engine.ts)、[带做门禁](../../src/game-core/session/tutorial-guide.ts)和[重放校验](../../src/game-core/session/tutorial-validation.ts)。
 
@@ -64,6 +64,6 @@ S4-1读完只到claimable；玩家手动领取后一次入账、一次相位推�
 
 - 版本／规则：[内容11](../../src/content/gameplay/demo-v11/content.ts)、[内容12](../../src/content/gameplay/demo-v12/content.ts)、[tutorial测试](../../src/game-core/session/tutorial.test.ts)、[G2测试](../../src/game-core/session/tide-guided-g2.test.ts)。
 - 原文与阅读：[章一逐句测试](../../src/content/presentation/chapter-one.test.ts)、[首晨原文测试](../../src/content/presentation/first-morning-json.test.ts)。
-- 教学结构证据：[四层修正](../audits/2026-09-20-tutorial-four-layers.md)。现行流程见[第一章与教学](../design/CHAPTER_ONE_AND_TUTORIAL.md)；历史测试数字不作为后续商店功能的验证证据。
+- 教学结构证据：[四层修正](../archive/audits/2026-09-20-tutorial-four-layers.md)。现行流程见[第一章与教学](../design/CHAPTER_ONE_AND_TUTORIAL.md)；历史测试数字不作为后续商店功能的验证证据。
 
 变更演员、事件seed、业务场景序列或领取条件须核对版本化契约，不能改旧包假装兼容。修改显示文案须区分运行时JSON、正式原稿与待审编辑副本；本次整理不回填或润色任何剧情。

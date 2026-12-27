@@ -4,7 +4,7 @@
 
 ## 原稿与产物
 
-- 原 PSD：`/Users/liuhang/Downloads/abs素材/map.psd`，未修改。
+- 原 PSD：作者本地下载源 `abs素材/map.psd`，未修改。
 - 原始导出：`public/mansion-map/manifest.json`、`layers/layer-XX.png`、`composite-reference.png`，全部保留。
 - 当前游戏：`manifest-materials-v1.json` 引用 10 张局部处理的 `*-materials-v1.png`，其余图层仍用原文件。图层尺寸、坐标、顺序、显隐不变。
 - 备用合成图及房间缩略图：`composite-materials-v1.png`，避免降级时又出现白昼玻璃。

@@ -6,7 +6,7 @@
 
 庄园前的CG、洋馆首晨和四层教学已接入，详见[第一章与教学](CHAPTER_ONE_AND_TUTORIAL.md)；本页保留09-07作者设计，当前入口版本由机制总览维护。它仍是首个完整主题地牢，但不再是Demo唯一当下副本。
 
-素材：[交付清单与处理说明](../../src/assets/battle/old-manor/README.md) · [11张素材总览](old-manor/asset-overview.jpg)。来源为用户《克雷格旧庄园副本·设计现状总结（美术定调后修订版）》、a1–a7／b1–b3／c图及后续修改。历史过程见[归档](../archive/README.md)，[原始讨论](/Users/liuhang/Downloads/勇者魔王同居治愈设定.md:2686)不覆盖后续用户裁决。
+素材：[交付清单与处理说明](../../src/assets/battle/old-manor/README.md) · [11张素材总览](old-manor/asset-overview.jpg)。来源为用户《克雷格旧庄园副本·设计现状总结（美术定调后修订版）》、a1–a7／b1–b3／c图及后续修改。历史过程见[归档](../archive/README.md)，本地原始讨论稿 `勇者魔王同居治愈设定.md:2686` 不覆盖后续用户裁决。
 
 ## 1. 副本要表达什么
 

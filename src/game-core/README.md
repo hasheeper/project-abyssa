@@ -4,7 +4,7 @@
 
 ## 正式入口
 
-- [contracts](/Users/liuhang/Documents/project-abyssa/src/game-core/contracts/index.ts)：Catalog、版本摘要、JSON/内容校验。
+- [contracts](contracts/index.ts)：Catalog、版本摘要、JSON/内容校验。
 - [battle](battle/index.ts)：当前v4使用 `createD5BattleEngine`／`createD5MemoryEngine` 和对应严格reader；规则2／3使用 `createDemoBattleEngine`；`createBattleEngine` 保留规则1兼容。同一已验证Catalog贯穿执行与恢复。
 - [session](session/index.ts)：Campaign / Expedition / Encounter 的字段归属、出征保管与结算；当前普通远征入口为 `createD5ExpeditionEngine`，成长／装备／经济在相应 `d5-*` 模块。
 
@@ -19,11 +19,11 @@ if (!rolled.error) state = rolled.state;
 const restored = engine.restore(JSON.parse(JSON.stringify(state)));
 ```
 
-以上只计算规则，不表示已保存。页面应消费 [game-application](/Users/liuhang/Documents/project-abyssa/src/game-application/README.md)，由该层执行命令、CAS、回执、Fact 与事务提交。临时平坦 BattleState 只用于执行；新应用存档保存三层快照。
+以上只计算规则，不表示已保存。页面应消费 [game-application](../game-application/README.md)，由该层执行命令、CAS、回执、Fact 与事务提交。临时平坦 BattleState 只用于执行；新应用存档保存三层快照。
 
 ## 兼容边界
 
-具体旧数据在 [content/gameplay/legacy-v1](/Users/liuhang/Documents/project-abyssa/src/content/gameplay/legacy-v1/README.md)，124 个旧运行时导出在 [game-runtime/legacy-battle.ts](/Users/liuhang/Documents/project-abyssa/src/game-runtime/legacy-battle.ts)。显式旧 Battle 原型可经 engine.ts 使用兼容装配；正式玩家页经应用／运行时接线，core 不反向导入页面。
+具体旧数据在 [content/gameplay/legacy-v1](../content/gameplay/legacy-v1/README.md)，124 个旧运行时导出在 [game-runtime/legacy-battle.ts](../game-runtime/legacy-battle.ts)。显式旧 Battle 原型可经 engine.ts 使用兼容装配；正式玩家页经应用／运行时接线，core 不反向导入页面。
 
 旧 Battle schema 4 / rules 1 / content 1 的迁移与序列化保持。正式应用 schema 从 1 开始，并检查 Catalog ID 和 SHA-256 摘要。旧 wrappers 的局部 eventSequence 和 raw 外部 RNG 限制仅留在兼容面；不能当作应用 Commit 身份或正式创建接口。
 

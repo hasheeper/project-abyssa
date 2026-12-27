@@ -12,7 +12,7 @@
 
 ## 2. 剧情与教学分工
 
-四层分布为：第1层T1，第2层T2与E1，第3层T3，第4层T4。按层独立结算，层数、房间与遭遇序号各有含义；旧7～13存档仍使用单层旧结构。修正依据与验证见[四层教学记录](../audits/2026-09-20-tutorial-four-layers.md)。
+四层分布为：第1层T1，第2层T2与E1，第3层T3，第4层T4。按层独立结算，层数、房间与遭遇序号各有含义；旧7～13存档仍使用单层旧结构。修正依据与验证见[四层教学记录](../archive/audits/2026-09-20-tutorial-four-layers.md)。
 
 | 段落 | 内容与教学任务 |
 | --- | --- |
@@ -60,4 +60,4 @@ G1～G4与章一定稿已有工程证据；G5／O4-T真人试教仍未完成。�
 固定剧情的模型辅助制作归rp开发Session，但固定章节不会因AIRP接入而自动生成或写回。新章节作者任务须另定义并人工审稿，不存在自动批量写回游戏的承诺。
 
 
-旧G4原稿及验收保留在[历史证据](../audits/2026-09-13-tide-guided-g4.md)，四层结构见[修正记录](../audits/2026-09-20-tutorial-four-layers.md)；当前首访见[SHOP接线](../audits/2026-09-25-shop-first-visit-alignment.md)。
+旧G4原稿及验收保留在[历史证据](../audits/2026-09-13-tide-guided-g4.md)，四层结构见[修正记录](../archive/audits/2026-09-20-tutorial-four-layers.md)；当前首访见[SHOP接线](../archive/audits/2026-09-25-shop-first-visit-alignment.md)。

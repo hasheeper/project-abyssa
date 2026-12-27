@@ -2,7 +2,7 @@
 
 应用层以唯一三层快照执行命令，在同一事务中提交新 head、状态、Fact、结算 ledger 和请求回执。仅事务完成后返回成功；回执不是最新状态缓存。
 
-依赖仅限自身与 core 公共入口。Storage 和 AI 都是注入 Port；此目录不读浏览器、不调用网络、不加载具体 Catalog。实际页面从 [browser runtime](/Users/liuhang/Documents/project-abyssa/src/game-runtime/browser.ts) 装配。
+依赖仅限自身与 core 公共入口。Storage 和 AI 都是注入 Port；此目录不读浏览器、不调用网络、不加载具体 Catalog。实际页面从 [browser runtime](../game-runtime/browser.ts) 装配。
 
 ## 正式AIRP服务
 

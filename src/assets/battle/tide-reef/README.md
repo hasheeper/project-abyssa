@@ -43,7 +43,7 @@ AVG 按正文地点单独接线：`S3-1` 与 `S3-2` 开场为雾滩洞口；定�
 
 ## 来源与处理
 
-来源为用户提供的 `/Users/liuhang/Downloads/`。三张正式背景按原字节复制；敌人源图原样保存在 [`sources/`](sources/)，地图立牌源图保存在 [`map/landmarks/sources/map.tide-reef.png`](../../map/landmarks/sources/map.tide-reef.png)。
+来源为用户提供的本地下载素材目录。三张正式背景按原字节复制；敌人源图原样保存在 [`sources/`](sources/)，地图立牌源图保存在 [`map/landmarks/sources/map.tide-reef.png`](../../map/landmarks/sources/map.tide-reef.png)。
 
 | 下载文件 | 正式资产 | 尺寸 | 处理 |
 | --- | --- | ---: | --- |
@@ -59,6 +59,6 @@ AVG 按正文地点单独接线：`S3-1` 与 `S3-2` 开场为雾滩洞口；定�
 | `bg3.jpeg` | `bg.tide-reef.boardwalk.jpg` | 1376×768 | 原样复制 |
 | `map.tide-reef.png` | `map.tide-reef.png` | 1376×768 | 源文件 alpha 全不透明；ToonOut 去除外圈白底 |
 
-八张抠图（七敌人与一张地图立牌）使用本机 `/Users/liuhang/Documents/ToonOut/run_toonout.py`、官方 `birefnet_finetuned_toonout.pth` 权重和原始 1024×1024 推理预处理。macOS MPS 对 `torchvision::deform_conv2d` 无原生实现，本批设置 `PYTORCH_ENABLE_MPS_FALLBACK=1`，仅该算子回退 CPU；没有更换模型、重采样正式画布或调用外部图像生成服务。
+八张抠图（七敌人与一张地图立牌）使用本机 ToonOut 的 `run_toonout.py`、官方 `birefnet_finetuned_toonout.pth` 权重和原始 1024×1024 推理预处理。macOS MPS 对 `torchvision::deform_conv2d` 无原生实现，本批设置 `PYTORCH_ENABLE_MPS_FALLBACK=1`，仅该算子回退 CPU；没有更换模型、重采样正式画布或调用外部图像生成服务。
 
 ToonOut 遮罩、透明原输出与前后对照保存在可再生成的 `dist/reports/tide-reef-art/`，不作为运行依赖。正式 PNG 保留源图尺寸、透明通道和画布锚点；本批不紧裁、不统一身高、不删除小连通区域。

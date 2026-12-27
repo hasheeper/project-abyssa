@@ -17,8 +17,8 @@
 使用 Pillow 和 `cwebp`，从仓库根目录执行：
 
 ```sh
-/usr/bin/python3 scripts/prepare-mansion-avg-art.py --source /Users/liuhang/Documents/nai5-image-studio/outputs/abyssa-mansion-avg
-/usr/bin/python3 scripts/prepare-mansion-avg-art.py --source /Users/liuhang/Documents/nai5-image-studio/outputs/abyssa-mansion-avg --check
+/usr/bin/python3 scripts/prepare-mansion-avg-art.py --source <path/to/nai5-image-studio>/outputs/abyssa-mansion-avg
+/usr/bin/python3 scripts/prepare-mansion-avg-art.py --source <path/to/nai5-image-studio>/outputs/abyssa-mansion-avg --check
 ```
 
 脚本先校验完整批次、生成状态、来源哈希、尺寸、透明度及重复图，再写资源。
@@ -40,4 +40,4 @@
 
 ## 接线校验记录
 
-09-25素材接线检查核对30张场景、31张预览和已有商店背景的覆盖与哈希；局部抽查仅包括大厅、禁书库、露台，不代表整批美术定稿。地点映射、冻结场景、旧来源兼容及按需准备已有定向测试。阶段原件与检查范围已外部归档，当前来源仍以manifest和本页处理规则为准；10-01线上UI验证见[发布审查](../../../../docs/audits/2026-10-01-mansion-ui-pages-release.md)。
+09-25素材接线检查核对30张场景、31张预览和已有商店背景的覆盖与哈希；局部抽查仅包括大厅、禁书库、露台，不代表整批美术定稿。地点映射、冻结场景、旧来源兼容及按需准备已有定向测试。阶段原件与检查范围已外部归档，当前来源仍以manifest和本页处理规则为准；10-01线上UI验证见[发布审查](../../../../docs/archive/audits/2026-10-01-mansion-ui-pages-release.md)。

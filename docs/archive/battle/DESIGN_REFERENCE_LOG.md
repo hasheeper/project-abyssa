@@ -12,7 +12,7 @@
 
 - 本文回答“为什么这样设计、未来可能走向哪里”。
 - 当前已经落地的接口、模块位置和开发约束，以 [`DEVELOPMENT_GUIDE.md`](../../../src/apps/battle/DEVELOPMENT_GUIDE.md) 为准。
-- 当前 canonical state 与实际规则，以 [`domain/CANONICAL_STATE.md`](/Users/liuhang/Documents/project-abyssa/src/game-core/battle/domain/CANONICAL_STATE.md) 和代码测试为准。
+- 当前 canonical state 与实际规则，以 [`domain/CANONICAL_STATE.md`](../../../src/game-core/battle/domain/CANONICAL_STATE.md) 和代码测试为准。
 - 本文与当前实现出现差异时，不得据此直接改玩法、数值、UI 或存档；应先把差异转成独立需求并确认优先级、验收标准和迁移策略。
 - 后续讨论可引用具体章节，例如“参考日志 §四·命数：花色”或“§五·词条”。
 
@@ -187,6 +187,6 @@
 
 - 当前开发接口与位置：[`DEVELOPMENT_GUIDE.md`](../../../src/apps/battle/DEVELOPMENT_GUIDE.md)
 - 当前架构总览：[`README.md`](../../../src/apps/battle/README.md)
-- 当前 canonical state：[`domain/CANONICAL_STATE.md`](/Users/liuhang/Documents/project-abyssa/src/game-core/battle/domain/CANONICAL_STATE.md)
+- 当前 canonical state：[`domain/CANONICAL_STATE.md`](../../../src/game-core/battle/domain/CANONICAL_STATE.md)
 - 引擎重构计划与验收：[ABYSSA 当前机制与游戏闭环总览](../../GAME_SYSTEMS_AND_CONTENT_SPEC.md)
 - 内容扩展维护指南：[`docs/README.md`](../../../src/apps/battle/docs/README.md)

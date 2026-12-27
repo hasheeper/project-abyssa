@@ -66,7 +66,7 @@
 - 原键盘、菜单、UNDO、关闭／重开提示走完四战＋E1。领取前钱包0G／dawn；领取后44G／day、唯一结算、食物3／药水2；再次刷新不重复领取。
 - `/abyssa/`下退出带做后绕行E1，不消耗事件随机流，UNDO后仍保持free。
 
-机器报告：[smoke.json](../../dist/reports/smoke.json)。实屏目录：`dist/reports/browser/tide-guided-G4-authored-re-09dc4-ls-recovery-and-exact-claim-game/`；已人工查看固定提示、事件选人、牌型说明、Boss开场及两段S4截图，文字未裁切，未改变战场主题或整体布局。测试中先修正了Node22下JSON测试导入的类型属性，随后整组通过。`git diff --check`通过。
+机器报告：`dist/reports/smoke.json`。实屏目录：`dist/reports/browser/tide-guided-G4-authored-re-09dc4-ls-recovery-and-exact-claim-game/`；已人工查看固定提示、事件选人、牌型说明、Boss开场及两段S4截图，文字未裁切，未改变战场主题或整体布局。测试中先修正了Node22下JSON测试导入的类型属性，随后整组通过。`git diff --check`通过。
 
 ### 倍率补充复验
 

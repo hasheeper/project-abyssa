@@ -8,4 +8,4 @@
 - 铜环鉴定 300 G，鉴定后出售 600 G，废料出售 2 G；没有教程免费鉴定资格。
 - 普通结果需确认返馆；不触发庄园落幕、接管奖励、成长或回忆资格。
 
-美术定义见 [tide-reef.ts](../../presentation/tide-reef.ts)，规则与验收见[实施记录](../../../../docs/audits/2026-09-24-tide-reef-implementation.md)。
+美术定义见 [tide-reef.ts](../../presentation/tide-reef.ts)，规则与验收见[实施记录](../../../../docs/archive/audits/2026-09-24-tide-reef-implementation.md)。

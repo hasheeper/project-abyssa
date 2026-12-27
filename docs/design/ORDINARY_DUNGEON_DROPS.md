@@ -62,7 +62,7 @@
 
 普通模式的首次鉴定使用作者台词、打字机和表情差分；重复物件使用较短的固定辨认文本。是否为同种物品与该实例是否已付费鉴定分开记录。普通模式只保证同趟不重复模板，不保证每趟全新身份。
 
-正式AIRP新出征计划显式启用 `appraisalPlanVersion: 1`，程序预演本表的同一掉落结果、价格与品质，副本GM在该范围内预写独立外观、身份和缇比台词。实际完成房间才发物，鉴定成功才揭示真名；商店使用已有小对话框，不启动AVG或新增模型请求。不同实例不因共用经济模板而合并出售或免鉴定。历史计划与普通／教学作者物品保持原样，见[奇物合同](../plans/2026-09-25-gm-special-appraisal.md)。
+正式AIRP新出征计划显式启用 `appraisalPlanVersion: 1`，程序预演本表的同一掉落结果、价格与品质，副本GM在该范围内预写独立外观、身份和缇比台词。实际完成房间才发物，鉴定成功才揭示真名；商店使用已有小对话框，不启动AVG或新增模型请求。不同实例不因共用经济模板而合并出售或免鉴定。历史计划与普通／教学作者物品保持原样，见[奇物合同](../archive/plans/2026-09-25-gm-special-appraisal.md)。
 
 ## 5. 正式表的抽取与发放规则
 
@@ -125,4 +125,4 @@
 
 战备随机拾获概率仍为0，须先接携带转换与溢出协议；不把九件商店装备投进普通表。固定战利品已补入同源图标，见[来源授权](../../src/assets/icons/items/loot/ATTRIBUTION.md)；AIRP实例复用现有关键词图标匹配，未命中用杂物袋，未鉴定时不根据隐藏身份选图。
 
-[实施与每情境一万种子采样](../audits/2026-09-24-ordinary-drops-implementation.md)区分掉落分布和完整战斗胜率；[规则表](../../src/game-core/contracts/loot-tables.ts)、[普通抽取](../../src/game-core/session/ordinary-expeditions.ts)、[损失规则](../../src/game-core/session/expedition-loot.ts)为维护入口。
+[实施与每情境一万种子采样](../archive/audits/2026-09-24-ordinary-drops-implementation.md)区分掉落分布和完整战斗胜率；[规则表](../../src/game-core/contracts/loot-tables.ts)、[普通抽取](../../src/game-core/session/ordinary-expeditions.ts)、[损失规则](../../src/game-core/session/expedition-loot.ts)为维护入口。

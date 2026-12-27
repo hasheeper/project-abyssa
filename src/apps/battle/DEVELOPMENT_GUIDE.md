@@ -48,7 +48,7 @@ const rolled = engine.dispatch(state, { type: "roll-dice" });
 if (!rolled.error) state = rolled.state;
 ```
 
-该调用只计算规则。正式存档、请求回执、Fact 和页面接线见 [应用层说明](/Users/liuhang/Documents/project-abyssa/src/game-application/README.md)。
+该调用只计算规则。正式存档、请求回执、Fact 和页面接线见 [应用层说明](../../game-application/README.md)。
 
 ## 2. 架构与依赖方向
 

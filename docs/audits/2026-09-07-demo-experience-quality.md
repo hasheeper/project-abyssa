@@ -33,7 +33,7 @@ D4 实施记录（历史稿已清理）早已记录：旧版默认四类配给�
 
 例如柯萝萝一半骰面为4–5伤，保留两次重掷连续追这些面，理论命中率为87.5%。这不是要求削掉她的定位，而是说明敌人预算必须面对玩家可获得的稳定爆发。只拿单次随机骰的平均值判断难度，会低估实际队伍强度。
 
-代码依据：[正式敌人／前三层](/Users/liuhang/Documents/project-abyssa/src/content/gameplay/demo-v1/manor.ts)、[千金与五层](/Users/liuhang/Documents/project-abyssa/src/content/gameplay/demo-v1/manor-full.ts)、[当前刻仪兽与补给](/Users/liuhang/Documents/project-abyssa/src/content/gameplay/demo-v3/content.ts)、[回忆配置](/Users/liuhang/Documents/project-abyssa/src/content/gameplay/demo-v2/foundation.ts)、[敌方循环](/Users/liuhang/Documents/project-abyssa/src/game-core/battle/rules/v2/lifecycle.ts)、[回合结算](/Users/liuhang/Documents/project-abyssa/src/game-core/battle/demo-engine.ts)。
+代码依据：[正式敌人／前三层](../../src/content/gameplay/demo-v1/manor.ts)、[千金与五层](../../src/content/gameplay/demo-v1/manor-full.ts)、[当前刻仪兽与补给](../../src/content/gameplay/demo-v3/content.ts)、[回忆配置](../../src/content/gameplay/demo-v2/foundation.ts)、[敌方循环](../../src/game-core/battle/rules/v2/lifecycle.ts)、[回合结算](../../src/game-core/battle/demo-engine.ts)。
 
 ### 2.3 当前版本对照模拟
 
@@ -70,7 +70,7 @@ D4 实施记录（历史稿已清理）早已记录：旧版默认四类配给�
 
 ### 3.1 人物被同一种照料语气覆盖
 
-[原始玛丽埃塔档案](/Users/liuhang/Documents/project-abyssa/st/setting/char/1-marietta.txt)包含古典教养、边界感、居高临下、严苛与无声妥协；[柯萝萝档案](/Users/liuhang/Documents/project-abyssa/st/setting/char/2-kororo.txt)包含狡黠依赖、歪理、天才直觉与危机时的冷硬；[艾洛拉档案](/Users/liuhang/Documents/project-abyssa/st/setting/char/2-elora.txt)的核心矛盾是珍惜物资与不计代价救人。
+[原始玛丽埃塔档案](../../st/setting/char/1-marietta.txt)包含古典教养、边界感、居高临下、严苛与无声妥协；[柯萝萝档案](../../st/setting/char/2-kororo.txt)包含狡黠依赖、歪理、天才直觉与危机时的冷硬；[艾洛拉档案](../../st/setting/char/2-elora.txt)的核心矛盾是珍惜物资与不计代价救人。
 
 实际文本取到了“休息、照顾、困、温柔”等表面元素，却很少让这些矛盾推动事情发展。旧稿中的玩家主角频繁负责叫人坐下、吃东西、休息和兜底；伙伴频繁负责接受照料。人物各自的主动性、棱角与相处摩擦被削弱。
 
@@ -84,7 +84,7 @@ D4 实施记录（历史稿已清理）早已记录：旧版默认四类配给�
 | 玛丽埃塔回忆 | 历史段落是勇者队打钟、互相叮嘱、休息；回来后邀她同行便接受 | 战斗替换已经完成，但人物章节的因果未补齐：玩家新理解了她什么，她现在为什么愿意以不同方式参与，仍缺少戏剧支点 |
 | 战斗短句 | 多人不断说“跟紧”“别勉强”“先休息”“别受伤” | 高频重复会把一次性的温柔磨成机械应答；有称呼和口癖，也不等于存在鲜明人物声音 |
 
-脚本：[成长](/Users/liuhang/Documents/project-abyssa/src/content/presentation/growth-stories.ts)、[庄园事件](/Users/liuhang/Documents/project-abyssa/src/content/presentation/manor-journey-dialogue.ts)、[回忆](/Users/liuhang/Documents/project-abyssa/src/content/presentation/clockwork-memory.ts)、[战斗短句](/Users/liuhang/Documents/project-abyssa/src/content/presentation/battle-reactions.ts)。
+脚本：[成长](../../src/content/presentation/growth-stories.ts)、[庄园事件](../../src/content/presentation/manor-journey-dialogue.ts)、[回忆](../../src/content/presentation/clockwork-memory.ts)、[战斗短句](../../src/content/presentation/battle-reactions.ts)。
 
 “勇者小队对刻仪兽”、首通后开放回忆／维护、完成回忆后玛亲征，均继续遵守用户定稿。需要补的是这条结构内的人物因果，而非擅自恢复已经被替换的本尊战。
 

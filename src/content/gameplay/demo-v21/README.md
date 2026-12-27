@@ -6,4 +6,4 @@
 
 本包同时开放已知单件物品的数量出售，按实例核验并原子入账。未鉴定品、附带废料、拒收物和教程整批物不混入数量出售。
 
-概率、价格与来源见[普通副本正式掉落表](../../../../docs/design/ORDINARY_DUNGEON_DROPS.md)，执行状态和非视觉证据见[实施记录](../../../../docs/audits/2026-09-24-ordinary-drops-implementation.md)。战备拾获暂不启用，五种专用小图仍为开发占位。
+概率、价格与来源见[普通副本正式掉落表](../../../../docs/design/ORDINARY_DUNGEON_DROPS.md)，执行状态和非视觉证据见[实施记录](../../../../docs/archive/audits/2026-09-24-ordinary-drops-implementation.md)。战备拾获暂不启用，五种专用小图仍为开发占位。

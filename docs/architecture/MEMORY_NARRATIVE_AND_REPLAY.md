@@ -84,6 +84,6 @@
 
 - [查询测试](../../src/game-runtime/memory-journal-view.test.ts)、[结构测试](../../src/game-runtime/memory-narrative.test.ts)：真实来源、分支、跳过与兼容投影。
 - [分幕界面测试](../../src/game-client/memory/MemoryActs.test.tsx)、[回想测试](../../src/game-client/memory/MemoryReplay.test.tsx)：选择、只读能力与退出恢复。
-- [浏览器流程](../../tests/smoke/memory-journal.spec.ts)：正式查询与回想接线；发布证据见[10-01审查](../audits/2026-10-01-airp-memory-release.md)。
+- [浏览器流程](../../tests/smoke/memory-journal.spec.ts)：正式查询与回想接线；发布证据见[10-01审查](../archive/audits/2026-10-01-airp-memory-release.md)。
 
 旧四层叙事讨论、多轮咨询和实施采样已保存到[文档审计](../audits/2026-10-02-documentation-audit.md)列出的外部备份，现行合同只维护此三层结构。

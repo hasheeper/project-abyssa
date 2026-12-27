@@ -51,8 +51,8 @@
 
 初次接入时遗留的tooling类型错误已于09-25收口：补充原生工具函数契约、空值检查与Vite原始文本导入类型，core／application／app／tooling四层类型检查均通过。未重跑全套旧入场编排测试，当前主流程顺序由绑定测试验证。
 
-内容20溶洞新增的真实房间、损失、鉴定与恢复验证见[退潮黑礁实施记录](../../../../docs/audits/2026-09-24-tide-reef-implementation.md)。
+内容20溶洞新增的真实房间、损失、鉴定与恢复验证见[退潮黑礁实施记录](../../../../docs/archive/audits/2026-09-24-tide-reef-implementation.md)。
 
-内容21的三路线实玩、随机隔离、交易故障恢复、主SHOP真实库存与概率采样，见[普通掉落与出售实施记录](../../../../docs/audits/2026-09-24-ordinary-drops-implementation.md)。初次接入的测试数量为历史记录，当前检查状态见[项目状态](../../../../docs/DESIGN_DECISIONS_AND_CURRENT_STATUS.md)。
+内容21的三路线实玩、随机隔离、交易故障恢复、主SHOP真实库存与概率采样，见[普通掉落与出售实施记录](../../../../docs/archive/audits/2026-09-24-ordinary-drops-implementation.md)。初次接入的测试数量为历史记录，当前检查状态见[项目状态](../../../../docs/DESIGN_DECISIONS_AND_CURRENT_STATUS.md)。
 
 内容23教学关的统一通知、详情、领奖和故障恢复，见[第一章与教学：当前内容说明](../../../../docs/design/CHAPTER_ONE_AND_TUTORIAL.md)。

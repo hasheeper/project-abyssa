@@ -1,7 +1,6 @@
 /** Read-only Markdown file/heading checks; no network or report regeneration. */
-import {readFileSync, existsSync} from "node:fs";
-import {execFileSync} from "node:child_process";
-import {dirname, resolve, relative, isAbsolute} from "node:path";
+import {readFileSync, existsSync, readdirSync} from "node:fs";
+import {dirname, resolve, relative, isAbsolute, join} from "node:path";
 import {fileURLToPath} from "node:url";
 import {projectRoot} from "../config/paths.mjs";
 
@@ -137,8 +136,22 @@ export function headingAnchors(source) {
   return anchors;
 }
 
+const IGNORED_DIRS = new Set([".git", "node_modules", "dist", "storybook-static", "coverage", "playwright-report", "test-results", "__pycache__"]);
+
+function listMarkdownFiles(root, dir = root, out = []) {
+  for (const entry of readdirSync(dir, {withFileTypes: true})) {
+    if (entry.isDirectory()) {
+      if (IGNORED_DIRS.has(entry.name) || entry.name.endsWith("-dist")) continue;
+      listMarkdownFiles(root, join(dir, entry.name), out);
+    } else if (entry.isFile() && /\.md$/i.test(entry.name)) {
+      out.push(relative(root, join(dir, entry.name)).replace(/\\/g, "/"));
+    }
+  }
+  return out.sort();
+}
+
 export function checkDocLinks(root = projectRoot) {
-  const files = execFileSync("rg", ["--files", "-g", "*.md"], {cwd: root, encoding: "utf8"}).trim().split("\n").filter(Boolean).sort();
+  const files = listMarkdownFiles(root);
   const anchors = new Map(), errors = [];
   let checked = 0;
   for (const file of files) {

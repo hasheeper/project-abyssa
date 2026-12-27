@@ -190,4 +190,4 @@ queryShop(state)
 
 ## 7. 实现与验证
 
-[shop-schedule](../../src/game-core/session/shop-schedule.ts)负责日期规则，[实施记录](../audits/2026-09-24-shop-wave-implementation.md)保留实际规则／交易／实战采样。原P0—P4流水与实施前缺口已清理；价格仍需长期平衡，当前不开放装备转售。
+[shop-schedule](../../src/game-core/session/shop-schedule.ts)负责日期规则，[实施记录](../archive/audits/2026-09-24-shop-wave-implementation.md)保留实际规则／交易／实战采样。原P0—P4流水与实施前缺口已清理；价格仍需长期平衡，当前不开放装备转售。

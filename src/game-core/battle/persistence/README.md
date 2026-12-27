@@ -61,7 +61,7 @@ v3 → v4 的 HP 规范化会改变旧版非 canonical 指纹，但不会改变�
 
 正式 UI 启动时只用外部随机生成一次 seed，随后全部规则随机来自状态。`BattleDispatchContext.rng` 仅保留给旧 API 和确定性测试夹具；不可追踪的函数无法在存档中保存未来输出，不得用于正式持久化流程。
 
-S2 正式入口是 `createBattleEngine(validatedCatalog, routeId)` 的 create/restore/dispatch；此处旧 JSON 序列化继续服务兼容页面。正式应用存档及深层导入校验见 [应用层说明](/Users/liuhang/Documents/project-abyssa/src/game-application/README.md)。legacy 的 raw FromInput 仍不能替代正式 seed 构造器。
+S2 正式入口是 `createBattleEngine(validatedCatalog, routeId)` 的 create/restore/dispatch；此处旧 JSON 序列化继续服务兼容页面。正式应用存档及深层导入校验见 [应用层说明](../../../game-application/README.md)。legacy 的 raw FromInput 仍不能替代正式 seed 构造器。
 
 视觉随机（骰子额外旋转圈数、动画时长等）不属于规则 RNG，也不进入存档。
 

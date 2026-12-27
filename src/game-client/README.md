@@ -34,7 +34,7 @@ Menu 直接挂载同一个 `SaveSlotsPanel`，SAVE／LOAD 切换只改 mode，�
 
 游戏侧栏不再提供 TITLE；设置底部的「返回菜单」前往标题菜单，「返回」关闭设置并回到当前场景，标题内打开设置时两者均就地关闭。
 
-SettingsPanel／SystemPanel 只保留现行布局；Menu 正文与全屏 SettingsScene 共用控件，后者通过 `fullScene` 控制标题和编排。`#/settings`／`settings.html` 是同一新版场景的兼容入口。清理依据与验证见[设置、系统面板与 RP 样式审计](../../docs/audits/2026-10-02-settings-rp-style-audit.md)。
+SettingsPanel／SystemPanel 只保留现行布局；Menu 正文与全屏 SettingsScene 共用控件，后者通过 `fullScene` 控制标题和编排。`#/settings`／`settings.html` 是同一新版场景的兼容入口。清理依据与验证见[设置、系统面板与 RP 样式审计](../../docs/archive/audits/2026-10-02-settings-rp-style-audit.md)。
 
 初始扫描可取消，实际提交期间通过同步忙锁禁止切换栏目。先选槽再确认保存，已有槽需再次确认；空槽不能读取。`manual-save.ts` 通过 runtime 的验证导出／复制接口产生独立身份，当前档案继续自动保存，不直接 patch 存储。显示的 source head 与读盘结果必须相同，同一尝试的并发调用和失败重试复用目标与请求身份；槽位目录提交失败重试复用已生成副本，不反复建档。验证复制成功后，再由 `game-runtime/save-slots.ts` 用原子 CAS 更新槽位目录和真实保存日期。首次使用按 saveId 稳定排序映射已有可读档（仅显示，不写入目录），不足 32 槽显示空位，历史时间不伪造。替换只改槽位绑定，不删除原档；目录冲突要求刷新后重新选择。整页刷新不恢复未完成的槽位操作；未绑定、溢出与替换下来的底层档案保留在标题的完整列表中。正式 AIRP 可保存快照副本，保留已验证来源、原始生成帧与已读游标；存读档不会自动重发模型调用，旧在线绑定与旧 AIRP 的安全边界仍有效。读入副本后它成为可自动保存的活动旅程，不承诺不可变快照；槽位日期记录手动保存时间，不是后续自动保存时间。
 
@@ -67,7 +67,7 @@ JournalButton / JournalActionLink 复用 RpgNotchedPillArt 原始 SVG，默认40
 
 ## 当前内容边界
 
-正常新档统一为规则／应用4、内容28，教学完成／跳过后接正式AIRP；无LLM与商店初见调试使用27。标题先选姓名与起点，确认后建档。当前已接开场与四层教学、普通溶洞／庄园、回忆／成长、九件商店装备、日期货单、出售／鉴定、完整商店首访与[记忆手记／分幕回想](../../docs/architecture/MEMORY_NARRATIVE_AND_REPLAY.md)；阅读与交易消费同一正式档案。
+正常新档统一为规则／应用4、内容28，教学完成／跳过后接正式AIRP；无LLM与商店初见调试使用27。标题先选姓名与起点，确认后建档。当前已接开场与四层教学、普通溶洞／庄园、回忆／成长、九件商店装备、日期货单、出售／鉴定、完整商店首访、[记忆手记／分幕回想](../../docs/architecture/MEMORY_NARRATIVE_AND_REPLAY.md)、[三阶段图鉴收录](../../docs/design/CODEX_PANEL_UI.md)与显示全屏／手机横屏门禁；阅读与交易消费同一正式档案。
 
 洋馆厨房、温室、工坊与真实库存已经接入，每周公款、首次修缮和升级入口已接入，到账／开工／完工使用通用侧上提示。当前出征按数量扣库存，剩余返还，不再每趟免费补满；正式AIRP的生成反馈、侧栏、阅读锁定与恢复见[生命周期合同](../../docs/architecture/AIRP_FLOW_AND_RECOVERY.md)。完整机制以[总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md)为准。
 

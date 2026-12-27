@@ -17,7 +17,7 @@
 | 风化圣堂 | [landmarks/weathered-sanctum.png](landmarks/weathered-sanctum.png) | [orgrb3.png](https://files.catbox.moe/orgrb3.png) |
 | 废弃哨塔 | [landmarks/abandoned-watchtower.png](landmarks/abandoned-watchtower.png) | [im16jb.png](https://files.catbox.moe/im16jb.png) |
 | 潮声溶洞 | [landmarks/tidecall-grotto.png](landmarks/tidecall-grotto.png) | [vn7j2p.png](https://files.catbox.moe/vn7j2p.png) |
-| 退潮黑礁（待正常副本接线） | [landmarks/map.tide-reef.png](landmarks/map.tide-reef.png) | 用户提供的 `/Users/liuhang/Downloads/map.tide-reef.png` |
+| 退潮黑礁（待正常副本接线） | [landmarks/map.tide-reef.png](landmarks/map.tide-reef.png) | 用户提供的原图 `map.tide-reef.png` |
 
 2026-09-05 将这四张外链 PNG 原样纳入仓库，均为 1408×768；已与 S3 浏览器验收保存的原始响应核对，字节一致。以上来源链接不参与开发、构建或运行时加载。
 

@@ -27,4 +27,4 @@
 7. 同一命令的主效果、消耗、耐久和 reaction 必须共用一个原子 undo checkpoint。
 8. 至少增加内容级成功/失败测试、输入不可变测试，并运行完整 Battle 回归。
 
-测试夹具可参考 [effect-fixtures.ts](/Users/liuhang/Documents/project-abyssa/src/game-runtime/testing/battle/testing/effect-fixtures.ts) 和 [effect-compatibility.test.ts](/Users/liuhang/Documents/project-abyssa/src/game-runtime/testing/battle/rules/effect-compatibility.test.ts)。夹具展示的是扩展缝，不应被直接导入正式内容。
+测试夹具可参考 [effect-fixtures.ts](../../../game-runtime/testing/battle/testing/effect-fixtures.ts) 和 [effect-compatibility.test.ts](../../../game-runtime/testing/battle/rules/effect-compatibility.test.ts)。夹具展示的是扩展缝，不应被直接导入正式内容。

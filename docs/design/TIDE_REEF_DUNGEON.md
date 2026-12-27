@@ -45,4 +45,4 @@
 
 普通场景只放残骸／空容器，不画可捡的完整箱袋；完整货物仅用于有剧情依据的教学货台。藏壳海蛭使用缩壳讨嫌方向，首层不透支人体／内脏恐怖元素。红布只作视觉伏笔，不据此新增走私团剧情。
 
-[战斗素材](../../src/assets/battle/tide-reef/README.md)、[内容20](../../src/content/gameplay/demo-v20/content.ts)和[首次接入验证](../audits/2026-09-24-tide-reef-implementation.md)保留资源与初版证据。该报告的固定掉落只代表内容20；当前收益见正式掉落表。随机地图、潮汐倒计时、战备拾获、晶石产出和新阵营故事尚未开放。
+[战斗素材](../../src/assets/battle/tide-reef/README.md)、[内容20](../../src/content/gameplay/demo-v20/content.ts)和[首次接入验证](../archive/audits/2026-09-24-tide-reef-implementation.md)保留资源与初版证据。该报告的固定掉落只代表内容20；当前收益见正式掉落表。随机地图、潮汐倒计时、战备拾获、晶石产出和新阵营故事尚未开放。

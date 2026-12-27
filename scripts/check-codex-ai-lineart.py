@@ -11,7 +11,7 @@ from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "src/assets/codex/ai-observations"
-REVIEW = ROOT / "docs/design/codex-concept-2026-10-02/ai-lineart-batch-2026-10-02"
+REVIEW = ROOT / "dist/reports/codex-review"
 
 
 def digest(path):

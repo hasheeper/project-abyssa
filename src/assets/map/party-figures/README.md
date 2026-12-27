@@ -19,7 +19,7 @@
 
 ## 处理基线
 
-- 使用本地 `/Users/liuhang/Documents/ToonOut/run_toonout.py` 与 `weights/birefnet_finetuned_toonout.pth` 批量去除白底，保留 RGBA 透明通道；
+- 使用本地 ToonOut 的 `run_toonout.py` 与 `weights/birefnet_finetuned_toonout.pth` 批量去除白底，保留 RGBA 透明通道；
 - 半透明边缘做白底去污染；十张成品从 ToonOut 原始透明输出统一重跑 V2 轻暖棕色调，收窄色差并保留角色固有强调色；
 - V2 验收口径为 sRGB、`512 × 512` RGBA；以 alpha `>= 16` 统计时，主体高 440–444 px、顶部 y=48–49、底部 y=488–492，以此统一视觉高度、脚底基线和透明安全边；
 - PNG 像素层仅对 `eustice` 烘焙水平翻转；`kael` 原图已经向右，其余 PNG 保留 ToonOut 后的原始朝向；
