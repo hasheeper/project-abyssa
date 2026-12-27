@@ -1,5 +1,5 @@
 /** Document-level selection, not semantic retrieval or a Tavern lorebook engine. */
-const keywords: Record<string, string[]> = {
+export const worldKeywords: Record<string, string[]> = {
   history: ["历史", "纪元", "诸神", "创世", "末日战争", "总体战争", "伪典圣战"],
   prequel: ["前传", "伪典", "圣战", "雨夜", "断粮", "督军", "肃清指令", "灭口", "寝殿", "政治筹码", "小队结成", "结盟"],
   "human-realms": ["人类诸国", "人类王国", "王都", "教廷", "军校", "贵族", "摄政", "王冠", "商盟", "人类高层"],
@@ -13,8 +13,8 @@ export function withSourceActivation<T extends {id: string; kind: string; text: 
   return sources.map(s => {
     if (s.kind === "world") {
       const always = s.id === "world" || s.id === "current" || s.id === "household-guidance";
-      if (!always && !keywords[s.id]) throw Error(`Missing world activation: ${s.id}`);
-      return {...s, activation: {always, keywords: keywords[s.id] ?? []}};
+      if (!always && !worldKeywords[s.id]) throw Error(`Missing world activation: ${s.id}`);
+      return {...s, activation: {always, keywords: worldKeywords[s.id] ?? []}};
     }
     if (s.kind === "character") {
       // Verbatim identity/core-color fields, not a rewritten substitute for the full card.

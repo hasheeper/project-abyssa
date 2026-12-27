@@ -120,11 +120,12 @@ describe("sortie roster", () => {
     });
   });
 
-  it("keeps party-stage figures out of the poster and dossier renderers", () => {
+  it("shares calibrated standees while keeping poster portraits and dossier art separate", () => {
     const stageSource = readFileSync(
       resolve(import.meta.dirname, "./SortiePartyStage.tsx"),
       "utf8"
     );
+    const figureSource = readFileSync(resolve(import.meta.dirname, "./party-figure.ts"), "utf8");
     const posterSource = readFileSync(
       resolve(import.meta.dirname, "./SortieRosterPanel.tsx"),
       "utf8"
@@ -135,17 +136,22 @@ describe("sortie roster", () => {
     );
 
     expect(stageSource).toContain("member.figureUrl ?? member.portraitUrl");
-    expect(stageSource).toContain("partyFigureCalibrations[characterId as PartyFigureId]");
-    expect(stageSource).toContain('"--sortie-figure-scale"');
-    expect(stageSource).toContain('"--sortie-figure-x"');
-    expect(stageSource).toContain('"--sortie-figure-y"');
-    expect(stageSource).toContain('"--sortie-figure-flip-x"');
+    expect(stageSource).toContain('import { partyFigureStyle } from "./party-figure"');
+    expect(figureSource).toContain("partyFigureCalibrations[characterId as PartyFigureId]");
+    expect(figureSource).toContain('"--sortie-figure-scale"');
+    expect(figureSource).toContain('"--sortie-figure-x"');
+    expect(figureSource).toContain('"--sortie-figure-y"');
+    expect(figureSource).toContain('"--sortie-figure-flip-x"');
     expect(stageSource).toContain("partyFigureStyle(member.id)");
     expect(stageSource).toContain('data-art={leader.figureUrl ? "figure" : "portrait"}');
     expect(stageSource).toContain("leader.figureUrl ?? leader.portraitUrl");
     expect(stageSource).toContain("partyFigureStyle(leader.id)");
-    expect(posterSource).toContain("<img src={member.portraitUrl}");
-    expect(posterSource).not.toContain("member.figureUrl");
+    const [standee, sheet] = posterSource.split('className="abyssa-sortie-poster__sheet"');
+    expect(standee).toContain('className="abyssa-sortie-poster__standee"');
+    expect(standee).toContain("<img src={member.figureUrl}");
+    expect(standee).toContain("partyFigureStyle(member.id)");
+    expect(sheet).toContain("<img src={member.portraitUrl}");
+    expect(sheet).not.toContain("member.figureUrl");
     expect(dossierSource).toContain("<img src={leader.portraitUrl}");
     /* 委托书的队伍格用 member?.thumbnailUrl，可选链也不许借道取立绘。 */
     expect(dossierSource).not.toMatch(/(?:leader|member)\??\.figureUrl/);

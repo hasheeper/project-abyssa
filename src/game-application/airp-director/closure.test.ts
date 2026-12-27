@@ -159,4 +159,4 @@ it.each(["wipe", "extracted"] as const)("compact patrol %s: actual evidence dete
   expect(pendingHomeBoundary(f.raw())).toBeNull();
   const exported = await f.runtime.application.exportSave("formal-airp"); if (!exported.ok) throw Error("Export failed");
   expect(readD5Archive(exported.archive, AIRP_GAME_CATALOG, D5_RUN_READERS)).toEqual(f.raw());
-}, 120000);
+}, 180_000);

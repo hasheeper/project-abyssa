@@ -1,3 +1,4 @@
+import { host } from "../../shared/host";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { animate, useMotionValue } from "motion/react";
 import { useUiMotion } from "../../shared/ui/motion/UiMotionProvider";
@@ -40,7 +41,26 @@ export function useMemoryJournal(scope: string, data: MemoryJournalData, nowDay:
   const anchors = useRef(new Map<string, Anchor>()), readingOffsets = useRef(new Map<string, number>());
   const resetAnchor = useRef<string | null>(null);
   const focusIntent = useRef<"reader" | "entry" | "replay" | null>(null);
-  const entries = data.status === "ready" ? data.entries : [];
+  const [detail, setDetail] = useState<{ data: MemoryJournalData; entry: MemoryEntry }>();
+  const [failure, setFailure] = useState<string>();
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const id = view.selectedId;
+    if (import.meta.env.MODE !== "koma" || view.mode !== "reading" || !id) return;
+    let active = true;
+    setFailure(undefined);
+    void host.readReplay(id).then(value => {
+      const entry = value as MemoryEntry;
+      if (entry?.id !== id || !Array.isArray(entry.blocks)) throw Error();
+      if (active) setDetail({data, entry});
+    }).catch(() => { if (active) setFailure(id); });
+    return () => { active = false; };
+  }, [data, view.selectedId, view.mode, retry]);
+  const entries = useMemo(() => {
+    if (data.status !== "ready") return [];
+    if (detail?.data !== data) return data.entries;
+    return data.entries.map(entry => entry.id === detail.entry.id ? detail.entry : entry);
+  }, [data, detail]);
   const visible = useMemo(() => orderedMemories(entries, view.range, view.order), [entries, view.range, view.order]);
   const selected = visible.find(entry => entry.id === view.selectedId) ?? null;
   const acts = selected?.narrative?.acts ?? [];
@@ -221,6 +241,8 @@ export function useMemoryJournal(scope: string, data: MemoryJournalData, nowDay:
     changing, changeKind, reduced, opacity, rootRef, catalogueRef, readerRef, focusIntent, remember, restore, settle,
     acts, selectedAct, transcript,
     selectAct: (id: string) => { if (!selected || inFlight.current || !acts.some(a => a.id === id)) return; setActSelection({ scope, entryId: selected.id, actId: id }); },
+    pendingDetail: import.meta.env.MODE === "koma" && !!selected && selected !== detail?.entry,
+    detailFailed: !!failure && failure === selected?.id, retryDetail: () => setRetry(n => n + 1),
     replayEntry, replayActId: replayEntry ? replay?.actId : undefined, replayLeaving, stopReplay, finishReplay,
     transcriptExpanded: !!selected && expanded.scope === scope && expanded.ids.has(selected.id),
     toggleTranscript: () => { if (!selected) return; const ids = new Set(expanded.scope === scope ? expanded.ids : []); if (ids.has(selected.id)) ids.delete(selected.id); else ids.add(selected.id); setExpanded({ scope, ids }); },

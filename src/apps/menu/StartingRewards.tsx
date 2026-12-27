@@ -1,3 +1,4 @@
+import { preferences } from "../../shared/host";
 import { useEffect, useMemo, useState } from "react";
 import type { createVersionedQueries } from "../../game-runtime/versioned-views";
 import { shopLootPresentation } from "../../content/presentation/shop-loot";
@@ -13,14 +14,14 @@ type Props = {reward: Reward; saveId: string; epoch: string; paused: boolean};
 export function StartingRewards({reward, saveId, epoch, paused}: Props) {
   const storageKey = `abyssa:start-reward:${saveId}:${epoch}:${reward.id}`;
   const [seen] = useState(() => {
-    try { return window.localStorage.getItem(storageKey) !== null; } catch { return false; }
+    try { return preferences().getItem(storageKey) !== null; } catch { return false; }
   });
   const [started, setStarted] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     if (seen || started || paused) return;
     setStarted(true);
-    try { window.localStorage.setItem(storageKey, JSON.stringify({saveId, epoch, rewardId: reward.id})); } catch { /* Optional display hint. */ }
+    try { preferences().setItem(storageKey, JSON.stringify({saveId, epoch, rewardId: reward.id})); } catch { /* Optional display hint. */ }
   }, [seen, started, paused, storageKey, saveId, epoch, reward.id]);
   const entry = useMemo<SceneFeedbackEntry>(() => {
     const rewards: FeedbackReward[] = [

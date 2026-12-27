@@ -72,14 +72,14 @@ export class GameSession {
       this.publish({ record, status: "ready", generation: this.state.generation + (background && previous && !unchanged ? 1 : 0) });
       // Sidecar services commit to this same save; broadcast only their new head.
       if (notify && !unchanged) this.notifyCommit(record);
-      const pending = readPending(this.storage, record);
+      const pending = import.meta.env.MODE === "koma" ? null : readPending(this.storage, record);
       // A stale battle URL must not consume an intent belonging to another run.
       const matchesRun = locatorMatchesRun(record, this.locator);
       const pendingStoryId = pending?.command.type === "acknowledge-story" ? pending.command.terminalId : null;
       const pendingStoryMatches = pendingStoryId !== null && (record.schemaVersion === 3 || record.schemaVersion === 4) && record.snapshot.campaign.settlements.some(t => t.id === pendingStoryId && t.runId === this.locator.expeditionId);
       const memory = record.schemaVersion === 4 ? record.snapshot.campaign.memory : null;
       const returnCommand = pending?.command;
-      const committedReturn = pending && record.schemaVersion === 4 && record.commits.some(c => c.requestId === pending.clientRequestId && ["story-started", "story-advanced", "story-completed"].includes(c.kind));
+      const committedReturn = import.meta.env.MODE !== "koma" && pending && record.schemaVersion === 4 && record.commits.some(c => c.requestId === pending.clientRequestId && ["story-started", "story-advanced", "story-completed"].includes(c.kind));
       const pendingMemoryStoryMatches = !!(returnCommand && record.schemaVersion === 4 && memory && this.locator.memory?.id === memory.id && this.locator.memory.attempt === memory.attempt && (
         committedReturn || (returnCommand.type === "begin-story" ? returnCommand.eventId === "story.marietta.return" && returnCommand.basisId === record.snapshot.campaign.chapterCompletion?.id
           : (returnCommand.type === "advance-story" || returnCommand.type === "complete-story") && record.snapshot.campaign.stories.some(s => s.id === returnCommand.sessionId && s.eventId === "story.marietta.return"))
@@ -115,7 +115,7 @@ export class GameSession {
           if (this.disposed) return null;
           // Yield between bounded batches; every automatic step must advance the committed head.
           if (steps && steps % 8 === 0 && typeof MessageChannel !== "undefined") await new Promise<void>(resolve => { const channel = new MessageChannel(); channel.port1.onmessage = () => {channel.port1.close(); channel.port2.close(); resolve();}; channel.port2.postMessage(null); });
-          writePending(this.storage, next);
+          if (import.meta.env.MODE !== "koma") writePending(this.storage, next);
           const result = ["resume-enemy-turn", "resume-run"].includes(next.command.type) ? await this.runtime.application.resumeEnemyTurn(next) : await this.runtime.application.dispatch(next);
           if (result.ok || "receipt" in result && result.receipt) clearPending(this.storage, current);
           if (!result.ok) {

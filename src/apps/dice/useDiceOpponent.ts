@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { chooseOpponentBet, getBetOptions } from "./game";
+import { chooseOpponentBet, getBetOptions, normalizeOpponentAction } from "./game";
 import type { BetAction, GameState } from "./game";
 import type {
   RealtimeDecision,
@@ -28,26 +28,6 @@ function getAllowedBetActions(
   if (options.canRaiseBig) actions.push("raise-big");
   actions.push("fold");
   return actions;
-}
-
-function normalizeOpponentAction(
-  action: BetAction,
-  options: ReturnType<typeof getBetOptions>,
-): BetAction {
-  if (action === "call" && !options.canCall) return "fold";
-  if (action === "raise-small" && !options.canRaiseSmall) {
-    return options.canCheck ? "check" : options.canCall ? "call" : "fold";
-  }
-  if (action === "raise-big" && !options.canRaiseBig) {
-    return options.canRaiseSmall
-      ? "raise-small"
-      : options.canCheck
-        ? "check"
-        : options.canCall
-          ? "call"
-          : "fold";
-  }
-  return action;
 }
 
 export function useDiceOpponent({

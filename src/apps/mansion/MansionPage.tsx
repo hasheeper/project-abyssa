@@ -95,7 +95,7 @@ function MansionEntry() {
   const locked = !!narrative?.locked || directorLocked;
   return <>
     <div className="mansion-scene-resident" data-suspended={locked}><MansionScene suspended={locked}/></div>
-    {directorReading ? <DirectorScene/> : locked && <AirpStory/>}
+    {import.meta.env.MODE !== "koma" && (directorReading ? <DirectorScene/> : locked && <AirpStory/>)}
   </>;
 }
 function MansionScene({suspended = false}: {suspended?: boolean}) {
@@ -370,7 +370,10 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   const railCovered = Boolean(selectedRegion) && selectedDrawerSide === "right";
 
   const navigateTo = (href: string) => {
-    if (href.includes("dice")) return;
+    if (href.includes("dice")) {
+      if (import.meta.env.MODE === "koma") navigateGame("#/dice");
+      return;
+    }
     navigateGame(gameHref(href.includes("shop") ? "shop" : "map", recordLocator(game.record!)));
   };
 

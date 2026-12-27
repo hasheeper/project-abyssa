@@ -1,4 +1,4 @@
-import type { AnyGameRecord } from "../game-application";
+import type { AnyGameRecord, D5GameRecord } from "../game-application";
 
 /** Read-only directory metadata. No wall-clock values or screenshots are invented. */
 export type SavePresentation = {
@@ -6,7 +6,7 @@ export type SavePresentation = {
   scene: "prologue" | "morning" | "tutorial" | "memory" | "expedition" | "manor";
 };
 
-export function savePresentation(record: AnyGameRecord): SavePresentation {
+export function savePresentation(record: AnyGameRecord | Pick<D5GameRecord, "schemaVersion" | "snapshot">): SavePresentation {
   if (record.schemaVersion === 4) {
     const campaign = record.snapshot.campaign;
     const identity = campaign.playerName ? { playerName: campaign.playerName } : {};

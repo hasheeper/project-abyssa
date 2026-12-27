@@ -122,7 +122,7 @@ export function ReadGameGate({ children }: { children: ReactNode }) {
   const recovery = (
     <>
       <button onClick={() => void session.refresh()}>重试读取</button>
-      <button onClick={() => void diagnostic()}>导出诊断</button>
+      {import.meta.env.MODE !== "koma" && <button onClick={() => void diagnostic()}>导出诊断</button>}
       <a href={gameHref("title")}>选择档案</a>
     </>
   );

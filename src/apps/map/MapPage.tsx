@@ -77,6 +77,10 @@ function MapPageBody() {
       if (record.schemaVersion !== 1 && manor) {
         const destination = departureDestination(manor, nodeId);
         if (!destination) return;
+        if (import.meta.env.MODE === "koma") {
+          setAirpError("普通出征需要 GM 安排副本。当前版本可从标题进入岩窟教学。");
+          return;
+        }
         if (record.schemaVersion === 4 && [22, 24, 26, 28].includes(record.contentRef.contentVersion ?? 0) && "airpGame" in session.runtime) {
           setAirpError("");
           airpPreparing.current = true;

@@ -68,11 +68,11 @@ function OperationDialog({current, open, onClose}: {current: Report | null; open
       onConfirm={() => void work(() => session.refresh())} onCancel={onClose} onPresentChange={setPresent}>
       <div className="game-operation-details">
         <ErrorDetails key={error.message} details={{id: error.code, code: error.code, raw: error.message}}>
-          <JournalButton disabled={busy} onClick={() => void work(async () => {
+          {import.meta.env.MODE !== "koma" && <JournalButton disabled={busy} onClick={() => void work(async () => {
             const result = await session.runtime.application.exportDiagnostic(session.locator.saveId);
             if (!result.ok) throw new Error("Diagnostic export failed");
             downloadJson(withReleaseIdentity(result.archive), `abyssa-diagnostic-${session.locator.saveId}.json`);
-          })}>导出诊断</JournalButton>
+          })}>导出诊断</JournalButton>}
         </ErrorDetails>
         {exportError && <p role="alert">{exportError}</p>}
       </div>

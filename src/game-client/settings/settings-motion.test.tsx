@@ -80,25 +80,26 @@ describe("individual settings choreography", () => {
     expect(screen.getByRole("tabpanel")).toHaveAttribute("inert");
     act(() => flights[0].value.set(.6));
     expect(tabs.map(presence)).toEqual([1, 1, 1, 1]);
-    expect(footer.map(presence)).toEqual([1, 1]);
+    expect(footer.map(presence)).toEqual([1, 1, 1]);
     expect(container.querySelector<HTMLElement>("main")!.style.getPropertyValue("--settings-surface-opacity")).toBe("1");
     await finish(flights[0]);
     expect(screen.getByRole("heading", { name: "服务连接" })).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: "打字速度" })).toBeNull();
     expect(Array.from(container.querySelectorAll(".airp-model"), presence)).toEqual([0, 0, 0]);
     expect(tabs.map(presence)).toEqual([1, 1, 1, 1]);
-    expect(footer.map(presence)).toEqual([1, 1]);
+    expect(footer.map(presence)).toEqual([1, 1, 1]);
     act(() => flights[1].value.set(.4));
     expect(tabs.map(presence)).toEqual([1, 1, 1, 1]);
-    expect(footer.map(presence)).toEqual([1, 1]);
+    expect(footer.map(presence)).toEqual([1, 1, 1]);
     await finish(flights[1]);
     expect(screen.getByRole("tabpanel")).not.toHaveAttribute("inert");
     expect(Array.from(container.querySelectorAll(".airp-model"), presence)).toEqual([1, 1, 1]);
     expect(screen.getAllByRole("tab")).toEqual(tabs);
     expect(container.querySelector(".settings-reset")).toBe(footer[0]);
-    expect(screen.getByRole("button", { name: "返回" })).toBe(footer[1]);
+    expect(screen.getByRole("button", { name: "返回菜单" })).toBe(footer[1]);
+    expect(screen.getByRole("button", { name: "返回" })).toBe(footer[2]);
     expect(container.querySelector(".airp-settings-save")).not.toBeNull();
-    expect(footer.map(presence)).toEqual([1, 1]);
+    expect(footer.map(presence)).toEqual([1, 1, 1]);
   });
 
   it("does not replay for value edits and settles reduced/interrupted transitions safely", async () => {

@@ -1,3 +1,4 @@
+import { sessionHints } from "../../../shared/host";
 import { committedDemoEvents } from "../../../game-runtime/d5-views";
 import { demoBattleReaction, useBattleReaction } from "../presentation/battle-reactions";
 import { tideCueMemory, tideImpactCue, tideOpeningCue } from "../presentation/tide-tactical-cues";
@@ -76,8 +77,8 @@ export function useManorBattlePresentation({coordinateRoomAssets = false, onEven
   useEffect(()=>()=>{roomGate.current?.resolve(false);roomGate.current=null;},[]);
   const [eventRoll, setEventRoll] = useState<ManorEventRoll | null>(null);
   const cueMemory = useMemo(() => {
-    let storage: Storage | undefined;
-    try { storage = window.sessionStorage; } catch { /* Optional tab-local reading state. */ }
+    let storage: ReturnType<typeof sessionHints> | undefined;
+    try { storage = sessionHints(); } catch { /* Optional tab-local reading state. */ }
     return tideCueMemory(`${committed.head.saveId}:${committed.head.epoch}`, storage);
   }, [committed.head.saveId, committed.head.epoch]);
   const observeTide = useCallback((next: ReturnType<typeof tideOpeningCue>) => reactions.observe(cueMemory.take(next)), [cueMemory, reactions.observe]);

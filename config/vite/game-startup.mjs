@@ -11,7 +11,7 @@ const digest = (/** @type {string | Buffer} */ bytes) => createHash('sha256').up
 
 /** Keep editor/reference layers on disk, but not in the game's download/offline inventory.
  * @param {string} [root] */
-async function mansionRuntimeFiles(root = resolve(projectRoot, 'public')) {
+export async function mansionRuntimeFiles(root = resolve(projectRoot, 'public')) {
   const path = resolve(root, 'mansion-map/manifest-materials-v1.json');
   if (!existsSync(path)) return new Set();
   const manifest = JSON.parse(await readFile(path, 'utf8'));

@@ -13,7 +13,7 @@ const common = {
   bundle: true,
   format: /** @type {const} */ ("esm"),
   platform: /** @type {const} */ ("node"),
-  target: "node22",
+  target: "node26",
   packages: /** @type {const} */ ("external"),
   treeShaking: false,
   metafile: /** @type {const} */ (true),

@@ -67,7 +67,14 @@ export function validateD5Record(raw: unknown, catalog: ValidatedD5Catalog, read
   const commits = v.list(r.commits, "commits"), facts = v.list(r.facts, "facts");
   if (!commits.length || commits.length !== head.revision + 1) v.invalid("commits", "Broken evidence chain");
   const cached = prefix && verifiedReplays.get(prefix);
-  const reuse = cached && cached.catalog === catalog && cached.memory === readers.memory && cached.expedition === readers.expedition && cached.requireJourneyHistory === readers.requireJourneyHistory && prefix.head.saveId === head.saveId && prefix.head.epoch === head.epoch && prefix.head.revision < head.revision && same(r.originRef, prefix.originRef) && same(commits.slice(0, prefix.commits.length), prefix.commits) && same(facts.slice(0, prefix.facts.length), prefix.facts) ? cached : null;
+  // Both records have passed poolSaveJson. Replaying a reordered prefix is safe
+  // and avoids canonicalizing the entire history twice on every append.
+  const reuse = cached && cached.catalog === catalog && cached.memory === readers.memory &&
+    cached.expedition === readers.expedition && cached.requireJourneyHistory === readers.requireJourneyHistory &&
+    prefix.head.saveId === head.saveId && prefix.head.epoch === head.epoch && prefix.head.revision < head.revision &&
+    same(r.originRef, prefix.originRef) &&
+    JSON.stringify(commits.slice(0, prefix.commits.length)) === JSON.stringify(prefix.commits) &&
+    JSON.stringify(facts.slice(0, prefix.facts.length)) === JSON.stringify(prefix.facts) ? cached : null;
   const enemies: EnemyEvidence[] = reuse ? [...reuse.enemies] : [];
   const retracted = reuse ? [...reuse.retracted] : [], anchors = reuse ? [...reuse.anchors] : [...(baseline?.anchors ?? [])];
   let lastCombat = reuse?.lastCombat ?? null, lastJourney = reuse ? reuse.lastJourney : baseline?.run?.kind === "expedition" ? baseline.run.state : null;

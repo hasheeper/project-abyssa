@@ -5,17 +5,18 @@ permissions:
 jobs:
   baseline:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm install --global npm@10.9.8
+      - run: npm install --global npm@11.19.1
       - run: npm ci
       # Includes no-DOM core/application types, AST boundaries, Node tests and isolated imports.
       - run: npm run check:baseline
+      - run: npm run build:koma
       - run: npm run build:all
       - run: node scripts/check-package-release.mjs
       - run: node scripts/prepare-airp-pages.mjs && npm run check:pages -- --release
@@ -42,7 +43,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm install --global npm@10.9.8
+      - run: npm install --global npm@11.19.1
       - run: npm ci
       - run: npm run build:entries
       - run: npm run check:auxiliary

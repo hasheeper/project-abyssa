@@ -75,8 +75,12 @@ export function useModalPresentation(
         // Nested confirmation returning to the still-open LOAD scene is valid.
         // Never hand focus to the game behind an unrelated/new modal.
         if (remaining && (!target || !remaining.contains(target))) {
-          const next = modalFocusables(remaining)[0] ?? remaining.querySelector<HTMLElement>('[role="dialog"]');
-          next?.focus({preventScroll: true}); source.current = null; return;
+          if (!remaining.contains(document.activeElement)) {
+            const next = modalFocusables(remaining)[0] ?? remaining.querySelector<HTMLElement>('[role="dialog"]');
+            next?.focus({preventScroll: true});
+          }
+          source.current = null;
+          return;
         }
         if (target?.isConnected && !target.closest("[inert],[hidden]") && !target.matches(":disabled") &&
           (target.checkVisibility?.({ visibilityProperty: true }) ?? getComputedStyle(target).display !== "none")) {

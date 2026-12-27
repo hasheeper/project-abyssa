@@ -26,7 +26,8 @@ it("advances exactly one phase, rolls the day, and preserves economy across rest
   expect(after.snapshot.campaign.clock).toEqual({day: 2, phase: "dawn"});
   const {clock: _old, ...oldWorld} = before.snapshot.campaign;
   const {clock: _new, ...newWorld} = after.snapshot.campaign;
-  expect(newWorld).toEqual(oldWorld);
+  expect(oldWorld.shop?.day).toBe(1);
+  expect(newWorld).toEqual({...oldWorld, shop: {...oldWorld.shop, day: 2}});
   expect(after.facts.at(-1)).toMatchObject({origin: "present", runRef: null, payload: {type: "phase-advanced"}, worldTime: {day: 1, phase: "night"}});
   const exported = await f.runtime.application.exportSave("time");
   if (!exported.ok) throw Error("export");

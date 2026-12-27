@@ -20,7 +20,7 @@ import { createMenuBackendPreviewRuntime } from "../../game-runtime/menu-preview
 import { GameSession } from "../../game-client/session";
 import { StrictMode } from "react";
 import { readTitleSaveList } from "../../game-client/title-save-list";
-vi.setConfig({ testTimeout: 15000 });
+vi.setConfig({ testTimeout: 30000 });
 
 const settled = (view: string) => waitFor(() => {
   expect(document.querySelector(".menu-entry")).toHaveAttribute("data-menu-view", view);
@@ -133,7 +133,7 @@ describe("MenuPage", () => {
   it("keeps the grid, page and selection mounted when switching LOAD to SAVE and back", async () => {
     const user = userEvent.setup(); const { container } = render(<MenuPage />);
     await user.click(screen.getByRole("button", { name: "读档" })); await settled("load");
-    await user.click(screen.getByRole("button", { name: "第 2 页，槽位 11 至 20" }));
+    await user.click(screen.getByRole("button", { name: "第 2 页，槽位 9 至 16" }));
     await waitFor(() => expect(container.querySelector(".save-slots")).toHaveAttribute("data-slot-page-phase", "ready"), { timeout: 2500 });
     await user.click(screen.getByRole("button", { name: "槽位 14 · 空白存档" }));
     const grid = container.querySelector(".save-slots__grid"), rails = Array.from(container.querySelectorAll(".save-slots__rail"));

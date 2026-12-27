@@ -10,7 +10,7 @@ export function AboutSection({saveIdentity}: {saveIdentity?: SaveReleaseIdentity
     {term: "SOURCE · 源码提交", value: GAME_RELEASE.revision?.slice(0, 12) ?? "未知"},
     {term: "BUILD · 构建时间（UTC）", value: GAME_RELEASE.builtAt ?? "未知"},
     {term: "CANVAS", value: "固定画布 16:9 · 1600 × 900"},
-    {term: "RUNTIME", value: "本地存档 · AIRP 浏览器直连"}
+    {term: "RUNTIME", value: import.meta.env.MODE === "koma" ? "Koma Stage · 宿主存档" : "本地存档 · AIRP 浏览器直连"}
   ];
   const copy = async () => {
     setCopyState("copying");

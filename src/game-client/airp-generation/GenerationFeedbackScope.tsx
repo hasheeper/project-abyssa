@@ -13,6 +13,8 @@ import { navigateTo, readRoute } from "../../shared/routing/location";
 type TaskNotice = { view: FlowTaskView; visible: boolean; open: () => void };
 const Tasks = createContext<((key: string, entry: TaskNotice | null) => void) | null>(null);
 const emptySubscribe=()=>()=>{}, emptySnapshot=()=>null;
+const noTasks: BackgroundTask[] = [];
+const taskStore = import.meta.env.MODE === "koma" ? {subscribe: emptySubscribe, getSnapshot: () => noTasks} : backgroundTasks;
 const blockingSurface="[data-ui-modal-present],.story-reading,.flow-reader[data-reader-locked]";
 export function useGenerationNotice(view: FlowTaskView, visible: boolean, open: () => void) {
   const report = useContext(Tasks), openRef = useRef(open);
@@ -35,8 +37,8 @@ export function GenerationFeedbackScope({children,session}: {children: ReactNode
   const [blocked, setBlocked] = useState(false), [inbox, setInbox] = useState(false), [inboxPresent, setInboxPresent] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const pageState=useSyncExternalStore(session?.subscribe??emptySubscribe,session?.getSnapshot??emptySnapshot);
-  const remote=useSyncExternalStore(backgroundTasks.subscribe,backgroundTasks.getSnapshot);
-  const remoteTasks=useMemo(()=>remote.filter(t=>t.saveId===session?.locator.saveId&&t.epoch===session.locator.epoch&&!tasks.has(t.view.key)&&backgroundTaskIsCurrent(t,pageState?.record??null)),[remote,tasks,session,pageState?.record]);
+  const remote=useSyncExternalStore(taskStore.subscribe, taskStore.getSnapshot);
+  const remoteTasks=useMemo(()=>import.meta.env.MODE === "koma" ? noTasks : remote.filter(t=>t.saveId===session?.locator.saveId&&t.epoch===session.locator.epoch&&!tasks.has(t.view.key)&&backgroundTaskIsCurrent(t,pageState?.record??null)),[remote,tasks,session,pageState?.record]);
   const canVisit=(task:BackgroundTask)=>!pageState?.record || !activeRunId(pageState.record) || task.page==="battle";
   const lastPhases = useRef(new Map<string, string>()), selected = useRef<string | null>(null);
   useEffect(() => {
@@ -63,7 +65,7 @@ export function GenerationFeedbackScope({children,session}: {children: ReactNode
     if(document.querySelector(".story-reading,.flow-reader[data-reader-locked]"))return;
     const local=tasks.get(key);if(local){local.open();return;}
     const task=remoteTasks.find(t=>t.view.key===key), record=session?.getSnapshot().record;
-    if(task&&session){
+    if(import.meta.env.MODE !== "koma" && task && session){
       // A fading notice may still receive a click after the current save advances.
       if(!backgroundTaskIsCurrent(task,record??null) || record&&activeRunId(record)&&task.page!=="battle")return;
       requestBackgroundTaskOpen(session,key);

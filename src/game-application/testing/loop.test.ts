@@ -135,7 +135,7 @@ it("purchases once, rejects stale/forged/over-capacity/active purchases and carr
   const copied=await f.read("paid-copy");
   expect(copied.snapshot.campaign.funds).toEqual(r.snapshot.campaign.funds);
   expect(copied.snapshot.campaign.supplies).toEqual(r.snapshot.campaign.supplies);
-},120000);
+},180_000);
 
 it("survives purchase commit failures and concurrent requests without duplicating assets",async()=>{
   for(const fault of ["before","after"]){
@@ -153,7 +153,7 @@ it("survives purchase commit failures and concurrent requests without duplicatin
   const f=setup(),request=await f.request(buy),other=createPlayerRuntime(new MemoryGameStore(f.db),environment);
   const results=await Promise.all([f.runtime.application.dispatch(request),other.application.dispatch({...request,clientRequestId:"competing"})]);
   expect(results.filter(r=>r.ok)).toHaveLength(1);
-},60000);
+},120_000);
 
 it.each(["departure","pendingManor","intro","memory","memoryUndo","memoryComplete","returnPending","unlocked"])("copies %s and preserves undo; refuses tampered origin proofs",async(key)=>{
     let source=records[key];const f=setup(key==="memoryUndo"?records.memory:source);

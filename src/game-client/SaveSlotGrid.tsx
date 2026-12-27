@@ -16,7 +16,7 @@ function SlotImage({ src }: { src: string }) {
 
 export function SaveSlotGrid({ index, saves, selected, onSelect, disabled, onActivate, onExport, onDelete, protectedSaveId, page, changing, loading = false }: {
   index: SaveSlotIndex | null; saves: PlayerSaveListEntry[]; selected: number; onSelect: (index: number) => void;
-  disabled: boolean; onActivate: () => void; onExport: (save: PlayerSaveListEntry) => void;
+  disabled: boolean; onActivate: () => void; onExport?: (save: PlayerSaveListEntry) => void;
   onDelete?: (position: number) => void; protectedSaveId?: string;
   page: number; changing: boolean; loading?: boolean;
 }) {
@@ -40,7 +40,7 @@ export function SaveSlotGrid({ index, saves, selected, onSelect, disabled, onAct
   const [settledSelection, setSettledSelection] = useState(selected);
   useLayoutEffect(() => { if (!changing) setSettledSelection(selected); }, [selected, changing]);
   const visualSelection = changing && page === Math.floor(settledSelection / SAVE_SLOTS_PER_PAGE) ? settledSelection : selected;
-  return <div className="save-slots__grid" ref={grid} role="group" inert={changing || loading} aria-busy={changing || loading} data-loading={loading || undefined} aria-label={`本机存档 · 第 ${page + 1} 页`}>
+  return <div className="save-slots__grid" ref={grid} role="group" inert={changing || loading} aria-busy={changing || loading} data-loading={loading || undefined} aria-label={`${import.meta.env.MODE === "koma" ? "旅程存档" : "本机存档"} · 第 ${page + 1} 页`}>
     {Array.from({ length: SAVE_SLOT_ROWS }, (_, row) => <div className="save-slots__rail" key={row} style={{ gridTemplateColumns: slotSelectionTracks(
       Math.floor(visualSelection / SAVE_SLOT_COLUMNS) === page * SAVE_SLOT_ROWS + row ? visualSelection % SAVE_SLOT_COLUMNS : null) }}>
       {Array.from({ length: SAVE_SLOT_COLUMNS }, (_, column) => {
@@ -67,7 +67,7 @@ export function SaveSlotGrid({ index, saves, selected, onSelect, disabled, onAct
             </span>}
             <span className="save-slots__anchor" aria-hidden="true" />
           </button>
-          {!loading && save && <button type="button" className="save-slots__export" disabled={disabled} aria-label={`导出槽位 ${slotNumber(position)}`}
+          {!loading && save && onExport && <button type="button" className="save-slots__export" disabled={disabled} aria-label={`导出槽位 ${slotNumber(position)}`}
             title={`导出槽位 ${slotNumber(position)}`} onClick={() => onExport(save)}><SaveFileIcon direction="export" /></button>}
           {!loading && binding && onDelete && <button type="button" className="save-slots__export save-slots__delete"
             disabled={disabled || binding.saveId === protectedSaveId} aria-label={`删除槽位 ${slotNumber(position)}`}

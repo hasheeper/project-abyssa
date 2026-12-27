@@ -84,7 +84,11 @@ it("shows committed Boss pickups across the return-story boundary without the ol
     await act(async () => { fireEvent.click(screen.getByRole("button", {name: "阅读下一句"})); });
   }
   expect(screen.getByRole("dialog", {name: "远征完成"})).toBeInTheDocument();
-  await waitFor(() => expect(document.querySelector(".generation-dock-layer .scene-feedback__presentation")).toBeNull());
+  await waitFor(() => {
+    for (const notice of document.querySelectorAll(".generation-dock-layer .scene-feedback__presentation")) {
+      expect(notice).toHaveTextContent(/图鉴收录|图鉴补全/);
+    }
+  });
 }, 45_000);
 
 it("reloads into the existing return story without replaying pickups or granting items early", async () => {

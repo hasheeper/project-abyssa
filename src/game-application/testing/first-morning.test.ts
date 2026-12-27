@@ -65,7 +65,13 @@ describe("the first morning",()=> {
         expect(target).toMatchObject({ok:true,record:{contentRef:FIRST_MORNING_CATALOG.ref,snapshot:{campaign:{opening:before.snapshot.campaign.opening}}}});
         expect(await f.read()).toEqual(before);
         const listing=await f.runtime.application.list();
-        expect(listing).toMatchObject({ok:true,saves:expect.arrayContaining([{status:"ready",saveId:result.receipt.after!.saveId,summary:expect.objectContaining({supersedes:before.head}),clock:expect.any(Object)}])});
+        expect(listing).toMatchObject({ok: true, saves: expect.arrayContaining([{
+          status: "ready",
+          saveId: result.receipt.after!.saveId,
+          summary: expect.objectContaining({supersedes: before.head}),
+          clock: before.snapshot.campaign.clock,
+          presentation: {scene: "morning"},
+        }])});
       }
     }
     const before=await f.read(),commit=f.store.commit.bind(f.store);

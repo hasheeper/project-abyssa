@@ -15,6 +15,24 @@ import { emptyAirpOnline, reduceAirpApplicationCommit } from "../airp/gameplay";
 type Result = { ok: true; receipt: D5Receipt; replayed: boolean } | { ok: false; error: ReceiptError; receipt?: D5Receipt };
 const result = (receipt: D5Receipt, replayed: boolean): Result => receipt.status === "committed" ? { ok: true, receipt, replayed } : { ok: false, error: receipt.error!, receipt };
 
+export function initialD5Record(catalog: ValidatedD5Catalog, saveId: string, epoch: string, requestId: string): D5GameRecord {
+  const profileId = catalog.data.journey!.defaultProfileId;
+  const head = { saveId, epoch, revision: 0 }, factId = d5FactId(saveId, epoch, 0, 0), campaign = initialD5Projection(catalog);
+  const record: D5GameRecord = {
+    schemaVersion: 4, head, contentRef: catalog.ref, profileId,
+    snapshot: { campaign, run: null },
+    commits: [{ ref: head, previous: null, requestId, kind: "create", factIds: [factId] }],
+    facts: [{ version: 4, id: factId, source: head, origin: "present", runRef: null, originRef: null, worldTime: campaign.clock, visibility: "party", kind: "save-created", payload: { profileId } }],
+    retractedFactIds: [], undoAnchors: [], originRef: null,
+    ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? { airpGame: null } : {}),
+  };
+  if (catalog.data.airp) {
+    const reduced = reduceAirpApplicationCommit(catalog, emptyAirp(catalog), catalog.data.airpOnline ? emptyAirpOnline() : undefined, { head, before: campaign, after: campaign, run: null, facts: record.facts, group: record.facts, retracted: [] });
+    record.narrative = reduced.narrative; if (reduced.online) record.airpOnline = reduced.online; if (reduced.direct) record.airpDirect = reduced.direct; if (reduced.director) record.airpDirector = reduced.director;
+  }
+  return record;
+}
+
 /** B's durable version boundary. No partial gameplay handler is exposed as a successful command. */
 export function createD5FoundationApplication(catalog: ValidatedD5Catalog, store: D5Store, readers: D5RunReaders = {}) {
   async function read(saveId: string) {
@@ -40,20 +58,9 @@ export function createD5FoundationApplication(catalog: ValidatedD5Catalog, store
           if (receipt.fingerprint !== fingerprint) v.invalid("clientRequestId", "Request ID reused", "request-id-reused");
           return result(receipt, true);
         }
-        const head = { saveId, epoch, revision: 0 }, factId = d5FactId(saveId, epoch, 0, 0), campaign = initialD5Projection(catalog);
-        const record: D5GameRecord = {
-          schemaVersion: 4, head, contentRef: catalog.ref, profileId,
-          snapshot: { campaign, run: null },
-          commits: [{ ref: head, previous: null, requestId, kind: "create", factIds: [factId] }],
-          facts: [{ version: 4, id: factId, source: head, origin: "present", runRef: null, originRef: null, worldTime: campaign.clock, visibility: "party", kind: "save-created", payload: { profileId } }],
-          retractedFactIds: [], undoAnchors: [], originRef: null,
-          ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? { airpGame: null } : {}),
-        };
+        const record = initialD5Record(catalog, saveId, epoch, requestId);
+        const head = record.head, factId = record.facts[0].id;
         const receipt: D5Receipt = { version: 4, contentRef: catalog.ref, saveId, epoch, requestId, fingerprint, status: "committed", before: null, after: head, error: null, events: [], factIds: [factId] };
-        if (catalog.data.airp) {
-          const reduced = reduceAirpApplicationCommit(catalog, emptyAirp(catalog), catalog.data.airpOnline ? emptyAirpOnline() : undefined, { head, before: campaign, after: campaign, run: null, facts: record.facts, group: record.facts, retracted: [] });
-          record.narrative = reduced.narrative; if (reduced.online) record.airpOnline = reduced.online; if (reduced.direct) record.airpDirect = reduced.direct; if (reduced.director) record.airpDirector = reduced.director;
-        }
         const committed = await store.commit({ saveId, epoch, requestId, fingerprint, expectedHead: null, candidate: validateD5Record(record, catalog), receipt: validateD5Receipt(receipt, catalog) });
         return result(validateD5Receipt(committed.receipt, catalog), committed.replayed);
       } catch (error) { return { ok: false, error: applicationError(error) }; }

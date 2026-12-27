@@ -34,22 +34,29 @@ async function record(page: Page) {
       if (!root || seen.has(root)) return;
       seen.add(root);
       const nodes = [root, ...[".abyssa-map-scene", ".abyssa-sortie-stage__slots"].map(selector => root.querySelector(selector)!)];
-      (window as MapWindow).mapEntrance = new Promise(resolve => {
-        const frames: IntroFrame[] = [], start = performance.now();
-        const tick = (time: number) => {
-          const css = nodes.map(node => getComputedStyle(node));
-          const veil = document.querySelector(".scene-transition__veil");
-          frames.push({ time: time - start, wood: Number(css[0].opacity), y: parseFloat(css[0].translate.split(" ")[1]) || 0,
-            map: Number(css[1].opacity), party: Number(css[2].opacity), veil: veil ? Number(getComputedStyle(veil).opacity) : 0 });
-          if (time - start < 1560) requestAnimationFrame(tick); else resolve(frames);
-        };
-        requestAnimationFrame(tick);
-      });
+      // Inspect the live CSS timeline at 60 Hz. A cold WebGL compile can block
+      // the main thread for longer than the entrance on software renderers.
+      const animations = nodes.flatMap(node => node.getAnimations());
+      const veil = document.querySelector(".scene-transition__veil");
+      const frames: IntroFrame[] = [];
+      for (const animation of animations) animation.pause();
+      for (let sample = 0; sample <= 93; sample++) {
+        const time = sample * 1000 / 60;
+        for (const animation of animations) animation.currentTime = time;
+        const css = nodes.map(node => getComputedStyle(node));
+        frames.push({ time, wood: Number(css[0].opacity), y: parseFloat(css[0].translate.split(" ")[1]) || 0,
+          map: Number(css[1].opacity), party: Number(css[2].opacity), veil: veil ? Number(getComputedStyle(veil).opacity) : 0 });
+      }
+      for (const animation of animations) {
+        animation.currentTime = 0;
+        animation.play();
+      }
+      (window as MapWindow).mapEntrance = Promise.resolve(frames);
     }).observe(document, { subtree: true, attributes: true, childList: true, attributeFilter: ["data-map-intro"] });
   });
 }
 
-test("map paper stage has visible layered frames on arrival, refresh and return", async ({ page }, info) => {
+test("map paper stage has layered animation timelines on arrival, refresh and return", async ({ page }, info) => {
   test.setTimeout(90_000);
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await record(page); await menu(page); await map(page);
@@ -59,7 +66,7 @@ test("map paper stage has visible layered frames on arrival, refresh and return"
     await settled(page);
     const frames = (await page.evaluate(() => (window as MapWindow).mapEntrance))!;
     await info.attach(label, { body: JSON.stringify(frames), contentType: "application/json" });
-    expect(frames.length).toBeGreaterThan(20);
+    expect(frames[0].wood).toBeLessThan(.01);
     expect(frames.filter(frame => frame.y > -33 && frame.y < -1).length).toBeGreaterThan(8);
     expect(frames.find(frame => frame.y >= -17)!.time).toBeGreaterThan(220);
     expect(frames.find(frame => frame.y >= -3.4)!.time).toBeGreaterThan(450);

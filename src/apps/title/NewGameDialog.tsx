@@ -171,13 +171,13 @@ function Opening({busy, message, onClose, onStart, pending, onPresentChange}: Pr
                   </button>)}
                 </div>
                 <p id="new-game-start-description" className="new-game-opening__description">{selected.description}</p>
-                <details className="new-game-opening__debug" open={debugOpen} onToggle={event => setDebugOpen(event.currentTarget.open)}>
+                {import.meta.env.MODE !== "koma" && <details className="new-game-opening__debug" open={debugOpen} onToggle={event => setDebugOpen(event.currentTarget.open)}>
                   <summary>调试入口</summary>
                   <div className="new-game-opening__debug-starts">
                     {DEBUG_STARTS.map(start => <button key={start.id} type="button" disabled={locked}
                       onClick={() => {setStartAt(start.id); setStep("confirm");}}>{start.label}</button>)}
                   </div>
-                </details>
+                </details>}
               </> : <>
                 <dl className="new-game-opening__summary">
                   <div className="new-game-opening__identity"><dt>角色姓名</dt><dd>{name}</dd></div>

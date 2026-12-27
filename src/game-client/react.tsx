@@ -1,3 +1,4 @@
+import { sessionHints } from "../shared/host";
 import { navigateTo, routeSearch } from "../shared/routing/location";
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createBrowserGameRuntime } from "../game-runtime/browser";
@@ -34,8 +35,8 @@ export function GameProvider({ children, factory = createBrowserGameRuntime }: {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        active = new GameSession(factory(), locator, window.sessionStorage, record => observer?.notify(record.head));
-        activateBackgroundIdentity(locator); registerBackgroundFactory(active, factory);
+        active = new GameSession(factory(), locator, sessionHints(), record => observer?.notify(record.head));
+        if (import.meta.env.MODE !== "koma") { activateBackgroundIdentity(locator); registerBackgroundFactory(active, factory); }
         const instance = active;
         observer = observeCommits(locator, () => instance.refresh({background:true}));
         setSession(instance); void instance.refresh();
@@ -69,12 +70,12 @@ export function GameGate({ children, allowPrologue = false, allowOpening = false
   if (!state.record && !state.error || !entered.current && ["loading", "recovering"].includes(state.status)) return <GameLoading/>;
   if (!state.record) return <div className="game-client-gate" role="alert">
     <p>{state.error && gameErrorText(state.error.code)}</p>
-    {state.error && <><button onClick={() => void session.refresh()}>重试读取</button><button onClick={() => void downloadDiagnostic(session)}>导出诊断</button><a href={gameHref("title")}>选择档案</a></>}
+    {state.error && <><button onClick={() => void session.refresh()}>重试读取</button>{import.meta.env.MODE !== "koma" && <button onClick={() => void downloadDiagnostic(session)}>导出诊断</button>}<a href={gameHref("title")}>选择档案</a></>}
   </div>;
   return <><div className="game-client-status" data-save-id={state.record.head.saveId} data-revision={state.record.head.revision} data-status={state.status}>
     {state.status === "recovering" ? <InlineFeedback tone="info" message="正在恢复进度…"/> : null}
     <GameOperationFeedback session={session} state={state}/>
-  </div><AirpGameGate>{children}</AirpGameGate></>;
+  </div>{import.meta.env.MODE === "koma" ? children : <AirpGameGate>{children}</AirpGameGate>}</>;
 }
 async function downloadDiagnostic(session: GameSession) {
   const result = await session.runtime.application.exportDiagnostic(session.locator.saveId);

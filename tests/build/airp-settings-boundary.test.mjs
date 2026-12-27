@@ -17,7 +17,7 @@ test('current AIRP windows use the shared Settings instead of embedding API form
 
 test('connection Save reuses the Settings footer and shared button instead of a new opaque panel', () => {
   const settings = read('game-client/settings/SettingsPanel.tsx');
-  assert.match(settings, /footer=\{<>\{shownTab === "ai" && <AiConnectionStorage\//);
+  assert.match(settings, /footer=\{<>\{import\.meta\.env\.MODE !== "koma" && shownTab === "ai" && <AiConnectionStorage\//);
   assert.match(read('game-client/settings/sections/AiServiceSection.tsx'), /fixedR8 saveInFooter/);
   const storage = read('game-client/airp-generation/AiConnectionStorage.tsx');
   assert.match(storage, /<RpgHexButton className="airp-settings-save"/);

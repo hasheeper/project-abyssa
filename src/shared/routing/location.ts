@@ -20,7 +20,10 @@ export function isGameTarget(url: URL) {
   // Only this installation's shell/legacy entry points; never capture external pages or SVG anchors.
   const base = new URL("./", window.location.href).pathname;
   const file = url.pathname.slice(base.length);
-  return url.pathname.startsWith(base) && (file === "" || file === "index.html" || gameRoutes.some(page => file === `${page}.html`));
+  if (!url.pathname.startsWith(base)) return false;
+  if (!file) return true;
+  const name = /^([^/]+)\.html$/.exec(file)?.[1];
+  return name === "index" || gameRoutes.some(page => name === page);
 }
 type Navigator = (target: string, options?: SceneNavigationOptions) => boolean;
 let navigator: Navigator | undefined;

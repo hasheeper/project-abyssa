@@ -42,6 +42,7 @@ function owner(path) {
   if (first === 'game-runtime') return { kind: 'runtime', name: first };
   if (first === 'game-client') return { kind: 'client', name: first };
   if (first === 'game-shell') return { kind: 'shell', name: first };
+  if (first === 'koma-app' && second.endsWith('.tsx')) return { kind: 'app', name: 'koma' };
   if (first === 'apps') return { kind: 'app', name: second };
   if (first === 'tools') return { kind: 'tool', name: second };
   if (['shared', 'content', 'assets'].includes(first)) return { kind: first, name: first };

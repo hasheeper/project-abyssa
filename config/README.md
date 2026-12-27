@@ -1,11 +1,12 @@
 # 工程基线
 
-环境固定为 Node 22.23.2、npm 10.9.8。先使用 `.nvmrc` 指定的 Node，再执行 `npm ci`。本目录只管理入口、构建与检查，不持有游戏规则或存档，也不导入相邻 rp-style-lab 仓库。
+环境固定为 Node 26.8.2、npm 11.19.1。先使用 `.nvmrc` 指定的 Node，再执行 `npm ci`。本目录只管理入口、构建与检查，不持有游戏规则或存档，也不导入相邻 rp-style-lab 仓库。
 
 ## 启动与产物
 
 | 命令 | 页面／用途 | 输出 |
 | --- | --- | --- |
+| `npm run build:koma` | Node ESM 规则入口与 React Surface | `dist-koma/abyssa.koma-app` |
 | `npm run dev` | 组件目录，5173 | — |
 | `npm run dev:game` | 单入口＋十个懒加载路由，5190 | `npm run build:game` → `dist/game` |
 | `npm run dev:lab` | catalog／loading／novel／rp／new-shop／airp等实验页，5191 | `npm run build:lab` → `dist/lab` |
@@ -15,6 +16,30 @@
 | 旧 `dev:<name>`／`build:<name>`／`preview:<name>` | 对应页面／默认路由，保留已登记端口 | `dist/entries/<name>` |
 
 `build:all` 构建 ui、game、lab、tools。目标只能清空自己的目录，UI 包 `files` 只包含 `dist/ui`；包导出键保持不变，旧 `dist/index.js` 物理路径已迁移。
+
+### Koma Stage 作品与验收
+
+`npm ci` 通过锁文件安装随仓的 `@koma/protocol` 0.5.22。用 `npm run build:koma` 打包，Vite 在 koma 模式下替换平台入口，服务端 SSR 内联依赖，清单只公开 web，按实际服务端字节写入 SHA-256。运行与验收依赖已安装依赖、已构建的 Koma Stage 0.5.0。验收脚本默认读取相邻的 `../koma-stage`，可通过 `KOMA_STAGE_ROOT` 指向其他检出目录。
+
+```sh
+node ../koma-stage/packages/server/dist/main.js --app dist-koma/abyssa.koma-app --data ../abyssa-stage-data
+```
+
+打开终端打印的大厅地址。专项测试各用独立临时目录，退出时清理。修改生产代码后先重新构建，以下命令都读取磁盘上的作品包。
+
+```sh
+npm run check:koma
+npm run check:koma -- --routes
+npm run check:koma:surface
+npm run check:koma -- --commission
+npm run check:koma -- --writer
+```
+
+第一条验证宿主账本、存读和 32 个不同进度下的目录响应。第二条用正式规则接纳测试计划，对照统一开局的两条路线与历史开局的首通、回忆和成长。第三条启动真实大厅和 Chromium，端口默认 45771、45772，`ABYSSA_STAGE_TEST_PORT` 可调整首个端口。浏览器可用 `npx playwright install --only-shell chromium` 安装，或用 `ABYSSA_BROWSER_EXECUTABLE` 指向现有可执行文件。第四条使用内容 28 离线委托票据，验证同步提交、真实 SQLite 重启、分叉与第三层目标绑定。
+
+`--writer` 在临时目录装载独立包，用已开放的内容 28 邀约验证宿主离线 GM → Writer、原稿与阅读块、错误回滚、修复和读档。另用临时设置检查 Fast 绑定与回落。核对主书来源和预设顺序可查看构建生成的 `dist-koma/assembly.json`。正式新档的日度安排与邀约入口见 2C。[执行交接](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md) · [验收记录](../docs/audits/2026-12-27-koma-stage-acceptance.md)
+
+### 静态版对照与工具
 
 所有目标默认关闭远程骰局接口。`--ai` 仅显式开启仍待迁移的旧实验适配器，不是当前 rp-style-lab 的正式接入方案。启动与构建不会自动执行 setup 或创建外部应用。
 

@@ -15,6 +15,8 @@ export function MemoryReader({ journal }: { journal: MemoryJournalController }) 
         <MemoryParticipants entry={entry} />
       </div>
       <div className="memory-reader__prose memory-reader__summary" data-memory-reader-item="summary"><p>{entry.summary ?? entry.preview}</p></div>
+      {journal.pendingDetail && (journal.detailFailed
+        ? <button onClick={journal.retryDetail}>重新读取手记</button> : <p role="status">正在读取手记…</p>)}
       <div className="memory-reader__recollection" data-memory-reader-item="recollection" role="group" aria-label="记录阅读操作">
         {(journal.selectedAct || canReplay) && <div className="memory-reader__act-actions">
           <svg className="memory-reader__act-frame" viewBox="0 0 244 44" preserveAspectRatio="none" aria-hidden="true">

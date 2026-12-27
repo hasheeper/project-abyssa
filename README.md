@@ -1,8 +1,10 @@
 # ABYSSA
 
-幻想 JRPG 的前端与规则仓库：洋馆生活、角色 AVG、骰子远征、商店与补给生产共用一个本地存档；同时提供 `@abyssa/ui` 组件库、独立演出预览和制作工具。
+幻想 JRPG 的前端与规则仓库：洋馆生活、角色 AVG、骰子远征、商店与补给生产共享一条旅程进度；同时提供 `@abyssa/ui` 组件库、独立演出预览和制作工具。
 
-正常新档统一为 **内容28／规则4**，起点为序章、清晨、教学、自由行动；完成或跳过教程后在同一存档进入正式 AIRP。无 LLM 和商店初见属于调试入口，使用内容27。AIRP 使用玩家在设置中保存的连接，由浏览器直连模型 API。内容质量、平衡与完整玩家体验仍需验收。
+开发主线转向 **Koma Stage 0.5.0**。作品包使用内容 28、规则 4 和新的宿主存档线。当前已接入确定性玩法、手记和宿主槽位。普通出征依赖的 GM 计划与日度场景将在 Stage 2 接入。详见[迁移计划](docs/plans/KOMA_STAGE_MIGRATION_PLAN.md)和[阶段验收记录](docs/audits/2026-12-27-koma-stage-acceptance.md)。
+
+旧静态版正常新档统一为 **内容28／规则4**，起点为序章、清晨、教学、自由行动；完成或跳过教程后在同一存档进入正式 AIRP。无 LLM 和商店初见属于调试入口，使用内容27。AIRP 使用玩家在设置中保存的连接，由浏览器直连模型 API。内容质量、平衡与完整玩家体验仍需验收。
 
 当前发布阶段为 **Alpha**，试玩地址为 **[abyssa-airp-alpha.pages.dev](https://abyssa-airp-alpha.pages.dev/)**。源码仓库为 [GitHub](https://github.com/hasheeper/project-abyssa)，游戏 ABOUT 提供同一链接。当前线上版本为 `v0.1.0-alpha.5`，对应源码 `6b52618573562525a59ccb38cba8d87e1ca098fa`。Cloudflare 采用独立 Direct Upload，Git 推送不会自动更新站点；部署版本、检查结果与限制见[发布记录](docs/deployment/AIRP_STATIC_HTTPS.md)。
 
@@ -24,7 +26,7 @@
 | AIRP 当前调用链、权限与恢复 | [LLM 与 AIRP](docs/architecture/LLM_AND_AIRP.md) |
 | 启动、构建、入口和目录约束 | [工程配置](config/README.md) |
 
-## 当前可玩内容
+## 现有玩法与静态版内容
 
 - 序幕15张 CG → 洋馆首晨 → 四层五房教学 → 一次领奖 → 洋馆自由行动；快捷起点有对应的初始奖励。
 - 潮声溶洞三层五战、第二层撤离；克雷格旧庄园五层，区分初战、维护和玛丽埃塔回忆。生活洋馆与旧庄园副本是两个地点。
@@ -39,11 +41,20 @@
 
 ## 本地运行
 
-使用 [.nvmrc](.nvmrc) 指定的 Node 22.23.2，npm 10.9.8。
+使用 [.nvmrc](.nvmrc) 指定的 Node 26.8.2，npm 11.19.1。
 
 ```sh
 npm ci
-npm run dev:game   # 正式主应用，http://127.0.0.1:5190/
+npm run build:koma
+node ../koma-stage/packages/server/dist/main.js --app dist-koma/abyssa.koma-app --data ../abyssa-stage-data
+```
+
+以上启动示例使用已构建的相邻 Koma Stage 和独立数据目录。构建作品本身只需本仓库。运行专项验收见[工程配置](config/README.md)。
+
+原版对照、演出与制作工具沿用 Vite。
+
+```sh
+npm run dev:game   # 旧静态版对照，http://127.0.0.1:5190/
 npm run dev:lab    # 组件与演出实验，5191
 npm run dev:tools  # 制作工具，5192
 ```

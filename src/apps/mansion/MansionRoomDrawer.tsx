@@ -198,7 +198,7 @@ export function MansionRoomDrawer({
               className="mansion-room-card__action"
               variant="teal"
               label={detail.actionLabel}
-              disabled={detail.href.includes("dice")}
+              disabled={import.meta.env.MODE !== "koma" && detail.href.includes("dice")}
               onClick={() => onNavigate(detail.href!)}
             />
           </footer>

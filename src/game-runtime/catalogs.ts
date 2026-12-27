@@ -94,9 +94,20 @@ export function createCatalogRegistry(input: CatalogRegistration[]) {
     const envelope = v.record(raw, "record");
     if (envelope.schemaVersion === 4) poolSaveJson(raw); else v.assertJson(raw);
     const entry = resolve(envelope.schemaVersion, envelope.contentRef);
-    const snapshot = entry.version === 1
-      ? validateRecord(raw, entry.catalog)
-      : entry.version === 4 ? (() => { const id = v.id(v.record(envelope.head, "head").saveId, "saveId"); const prior = latestD5.get(id); const checked = prior && canonicalSaveJson(prior) === canonicalSaveJson(raw) ? prior : validateD5Record(raw, entry.catalog, readers, prior); latestD5.set(id, checked); return checked; })() : validateDemoRecord(raw, entry.catalog);
+    let snapshot: AnyGameRecord;
+    if (entry.version === 4) {
+      const head = v.record(envelope.head, "head");
+      const id = v.id(head.saveId, "saveId");
+      const prior = latestD5.get(id);
+      // Stage sorts keys on disk. A reordered copy of the same checkpoint
+      // should not have to replay a whole campaign at every read.
+      snapshot = prior && prior.head.revision === head.revision &&
+        (JSON.stringify(prior) === JSON.stringify(raw) || canonicalSaveJson(prior) === canonicalSaveJson(raw))
+        ? prior : validateD5Record(raw, entry.catalog, readers, prior);
+      latestD5.set(id, snapshot);
+    } else {
+      snapshot = entry.version === 1 ? validateRecord(raw, entry.catalog) : validateDemoRecord(raw, entry.catalog);
+    }
     v.freezeData(snapshot);
     snapshots.add(snapshot);
     return snapshot;

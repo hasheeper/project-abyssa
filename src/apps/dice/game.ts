@@ -234,7 +234,7 @@ export function otherSide(side: Side): Side {
   return side === "player" ? "opponent" : "player";
 }
 
-function createSide(dice: number[]): SideState {
+export function createSide(dice: number[]): SideState {
   return {
     dice,
     publicLocked: [false, false, false, false, false],
@@ -502,4 +502,24 @@ export function chooseOpponentBet(context: AiBetContext): BetAction {
   if (strength >= 3) return context.canRaiseSmall && roll > 0.25 ? "raise-small" : "check";
   if (strength >= 1) return context.canRaiseSmall && roll > 0.62 ? "raise-small" : "check";
   return context.canRaiseSmall && roll < (context.street === 2 ? 0.18 : 0.12) ? "raise-small" : "check";
+}
+
+export function normalizeOpponentAction(
+  action: BetAction,
+  options: ReturnType<typeof getBetOptions>,
+): BetAction {
+  if (action === "call" && !options.canCall) return "fold";
+  if (action === "raise-small" && !options.canRaiseSmall) {
+    return options.canCheck ? "check" : options.canCall ? "call" : "fold";
+  }
+  if (action === "raise-big" && !options.canRaiseBig) {
+    return options.canRaiseSmall
+      ? "raise-small"
+      : options.canCheck
+        ? "check"
+        : options.canCall
+          ? "call"
+          : "fold";
+  }
+  return action;
 }

@@ -28,6 +28,16 @@ it("starts on cancel, describes the consequence and keeps both choices in the fo
   expect(confirm).not.toHaveBeenCalled();
 });
 
+it("keeps the selected action when the previous dialog restores focus on the next frame", async () => {
+  const dialog = <ConfirmationDialog open {...copy} onCancel={vi.fn()} onConfirm={vi.fn()} />;
+  render(dialog).unmount();
+  render(dialog);
+  const confirm = screen.getByRole("button", { name: "确认" });
+  confirm.focus();
+  await new Promise<number>(resolve => requestAnimationFrame(resolve));
+  expect(confirm).toHaveFocus();
+});
+
 it("only explicit confirmation executes, with no backdrop dismissal or host keyboard leak", async () => {
   const cancel = vi.fn(), confirm = vi.fn(), background = vi.fn(), user = userEvent.setup();
   render(<div onKeyDown={background}>

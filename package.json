@@ -114,6 +114,9 @@
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build --output-dir dist/storybook",
     "dev:game": "node scripts/run-target.mjs dev game",
+    "check:koma:surface": "node scripts/check-koma-surface.mjs",
+    "check:koma": "node scripts/check-koma.mjs",
+    "build:koma": "node scripts/build-koma.mjs",
     "build:game": "node scripts/run-target.mjs build game",
     "prepare:pages": "npm run build:game && node scripts/prepare-airp-pages.mjs",
     "check:pages": "node scripts/prepare-airp-pages.mjs --check",
@@ -155,6 +158,7 @@
     "react-dom": ">=18.2.0"
   },
   "devDependencies": {
+    "@koma/protocol": "file:vendor/koma-protocol-0.5.22.tgz",
     "@babel/parser": "7.29.7",
     "@playwright/test": "1.63.0",
     "@storybook/addon-a11y": "^10.4.6",
@@ -162,7 +166,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/node": "22.19.15",
+    "@types/node": "26.6.11",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.128.0",
@@ -181,10 +185,10 @@
     "vitest": "^3.2.7"
   },
   "engines": {
-    "node": ">=22.12.0 <23",
-    "npm": "10.9.8"
+    "node": "26.x",
+    "npm": "11.19.1"
   },
-  "packageManager": "npm@10.9.8",
+  "packageManager": "npm@11.19.1",
   "dependencies": {
     "motion": "13.3.0"
   }

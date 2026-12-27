@@ -72,9 +72,11 @@ export function CampaignReport({record, view, onViewChange, onPresentChange, ret
   entries.push(...growthJournalEntries(growth, session, busy,
     gameHref("character-status",locator,{characterId:"eustice",tab:"dice",from:"menu"}),
     onReviewGrowth ? id => {onViewChange(null); onReviewGrowth(id);} : undefined));
-  entries.push(...airpJournalEntries(narrative, session, busy));
-  if (!tutorial || !["pending", "active"].includes(tutorial.progress.status))
-    entries.push(...directorJournalEntries(record, session, busy, () => onViewChange(null)));
+  if (import.meta.env.MODE !== "koma") {
+    entries.push(...airpJournalEntries(narrative, session, busy));
+    if (!tutorial || !["pending", "active"].includes(tutorial.progress.status))
+      entries.push(...directorJournalEntries(record, session, busy, () => onViewChange(null)));
+  }
   if (memory) entries.push({id: memory.chapterId, title: memoryTitle, source: "玛丽埃塔", category: "memory", place: "旧日回廊",
     status: !memory.available ? JOURNAL_STATUS.locked : memory.claim ? JOURNAL_STATUS.done : memory.runRef?.kind === "memory" ? JOURNAL_STATUS.resume : JOURNAL_STATUS.available,
     group: !memory.available ? "locked" : memory.claim ? "archive" : "current",
@@ -90,7 +92,7 @@ export function CampaignReport({record, view, onViewChange, onPresentChange, ret
         empty={<section className="campaign-journal__empty"><h3>旅途尚未留下足迹</h3><p>完成远征后，带回的收获与归来记录会留在这里。</p><JournalLink href={gameHref("map",locator)} label="前往出征编队"/></section>}
         tools={narrative?.version === 2 && <>
           {!!narrative.memories.length && <JournalDisclosure label="共同记忆">{narrative.memories.map(m => <p key={m.id}>{m.summary}</p>)}</JournalDisclosure>}
-          {narrative.online && <JournalDisclosure label="叙事连接"><AirpOnlineControls allowConnect/></JournalDisclosure>}
+          {import.meta.env.MODE !== "koma" && narrative.online && <JournalDisclosure label="叙事连接"><AirpOnlineControls allowConnect/></JournalDisclosure>}
           {narrative.capacityStopped && <p role="status">叙事档案容量已满，暂停补充新事件。已有记录仍会保留。</p>}
         </>}/>
     </CampaignJournal>

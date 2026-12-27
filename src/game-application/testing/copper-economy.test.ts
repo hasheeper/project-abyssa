@@ -25,6 +25,7 @@ it("settles the full four-layer copper tutorial into the same starting assets as
 
 it("commits free appraisal, batch sale and paid supplies with exact recovery and no duplicate effects", async () => {
   const f = await start();
+  expect(f.read().snapshot.campaign.funds.public).toBe(500_000);
   const appraisal = await f.commit(trade(f, "barrier-nail", "appraise-loot"));
   expect(f.read().snapshot.campaign.funds.party).toBe(4400);
   expect(await f.runtime.application.dispatch(appraisal.input)).toMatchObject({ok: true, replayed: true});
@@ -41,7 +42,7 @@ it("commits free appraisal, batch sale and paid supplies with exact recovery and
   expect(f.read()).toEqual(before);
   for (const [definitionId, quantity] of [["item.ward", 2], ["item.holy-water", 2], ["item.maintenance-kit", 1], ["item.lucky-charm", 1], ["item.divination-slip", 2]] as const)
     await f.commit({type: "purchase-product", shopId: "shop.mansion", quoteVersion: 1, scheduleVersion: 1, productId: `product.${definitionId}`, day: 1, quantity});
-  expect(f.read().snapshot.campaign.funds).toEqual({party: 3302, public: 0, crystals: 0});
+  expect(f.read().snapshot.campaign.funds).toEqual({party: 3302, public: 500_000, crystals: 0});
   const exported = await f.runtime.application.exportSave(f.saveId);
   if (!exported.ok) throw Error("export");
   expect(await f.runtime.application.importSave({saveId: "copper-copy", epoch: "copy", clientRequestId: "copy", archive: exported.archive})).toMatchObject({ok: true});

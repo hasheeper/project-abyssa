@@ -12,7 +12,13 @@ import { validateAirpPoolContent } from "./airp-pool-validation";
 import { validateDirectorContent } from "./airp-director-content";
 import { validateShopContent } from "./shop-validation";
 
+// Runtime registries repeatedly register the same immutable content. Only reuse
+// the deep-frozen copies produced below, never caller-owned or imported data.
+const validated = new WeakMap<object, ValidatedD5Catalog>();
+
 export function validateD5Catalog(raw: unknown, expected?: D5CatalogRef): ValidatedD5Catalog {
+  const known = raw && typeof raw === "object" ? validated.get(raw) : undefined;
+  if (known && (!expected || v.canonicalJson(expected) === v.canonicalJson(known.ref))) return known;
   v.assertJson(raw);
   const c = v.record(raw, "catalog"), { progression, combat, economy, prologue, opening, tutorial, airp, airpOnline, airpDirect, airpDirector, loot, tutorialSkipReward, shopIntroduction, shop, expeditions, facilities, ...common } = c;
   v.choice(c.rulesVersion, [4], "rulesVersion");
@@ -149,5 +155,7 @@ export function validateD5Catalog(raw: unknown, expected?: D5CatalogRef): Valida
     if (!!(facilities as import("./facilities").FacilityContent).construction !== (version >= 27)) v.invalid("construction", "Construction must match the published content version");
   } else if (facilities !== undefined) v.invalid("facilities", "Facilities require a new content version");
   if (expected && v.canonicalJson(expected) !== v.canonicalJson(ref)) v.invalid("contentRef", "D5 content identity differs", "content-mismatch");
-  return v.freezeData({ data: structuredClone(raw) as D5Catalog, ref, shared });
+  const result = v.freezeData({ data: structuredClone(raw) as D5Catalog, ref, shared });
+  validated.set(result.data, result);
+  return result;
 }

@@ -55,10 +55,12 @@ export function SaveSlotsPanel(props: Props) {
     if (mode !== "save") { autoSelected.current = null; return; }
     if (!sourceAttempt || !index || archive.listState !== "ready" || autoSelected.current === sourceAttempt) return;
     autoSelected.current = sourceAttempt;
+    // Keep an empty slot the player already picked on the LOAD page.
+    if (!binding) return;
     const empty = index.slots.findIndex(slot => slot === null);
     const writable = empty >= 0 ? empty : index.slots.findIndex(slot => slot?.saveId !== protectedSaveId);
     if (writable >= 0) setSelected(writable);
-  }, [mode, sourceAttempt, index, protectedSaveId, archive.listState]);
+  }, [mode, sourceAttempt, index, binding, protectedSaveId, archive.listState]);
   const record = slotRecord(binding, saves);
   const panelRef = useRef<HTMLElement>(null);
   const page = Math.floor(selected / SAVE_SLOTS_PER_PAGE);

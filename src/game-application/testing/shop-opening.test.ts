@@ -17,8 +17,7 @@ it("reaches the same first appraisal from a preserved content-16 save through th
   expect(campaign.funds.party).toBe(49);
   expect(campaign.loot).toHaveLength(1);
   // The frozen version-15/16 reward still matches its guided route; modern defaults are separate.
-  const skip = f.runtime.defaultCreation;
-  expect(skip.contentVersion).toBe(23);
+  expect(f.runtime.defaultCreation.contentVersion).toBe(28);
   const {STARTER_REWARD_CATALOG} = await import("../../game-runtime/starter-reward-context");
   const reward = STARTER_REWARD_CATALOG.data.tutorialSkipReward!;
   expect(reward.gold).toBe(campaign.funds.party);

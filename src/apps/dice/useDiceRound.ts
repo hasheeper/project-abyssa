@@ -31,7 +31,7 @@ import type {
   RealtimeDecisionInput,
 } from "./runtime/dice-runtime";
 
-interface UseDiceRoundOptions {
+export interface UseDiceRoundOptions {
   say: (source: readonly string[] | string, mood?: MoodKey) => void;
   showBanner: (title: string, subtitle: string) => void;
   transferCoins: (side: Side, amount: number) => void;

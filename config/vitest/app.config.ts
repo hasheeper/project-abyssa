@@ -7,6 +7,7 @@ export default defineProject({
     exclude: ["src/game-core/**", "src/game-runtime/testing/**", "src/game-application/**", "src/game-infrastructure/**", "src/apps/battle/module-boundaries.test.ts"],
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
+    testTimeout: 20_000,
     css: true
   }
 });

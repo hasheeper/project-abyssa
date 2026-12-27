@@ -13,7 +13,7 @@ import { readLowWriting } from "../airp-low/output";
 import { nodeWriting } from "../airp-expedition-play/context";
 import { emptySettlementProposal } from "../airp-settlement/context";
 
-export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.maintenanceRouteId, contentVersion: 22 | 24 | 26 | 28 = 22) {
+export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.maintenanceRouteId, contentVersion: 22 | 24 | 26 | 28 = 22, start: Extract<D5Command, {type: "select-game-start"}> = {type: "select-game-start", startAt: "airp-director"}) {
   const catalog = contentVersion === 28 ? ESTATE_AIRP_CATALOG : contentVersion === 26 ? FACILITIES_AIRP_CATALOG : contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG;
   const database = new MemoryGameDatabase<AnyGameRecord, AnyReceipt>(), store = new MemoryGameStore(database);
   let serial = 0;
@@ -28,7 +28,7 @@ export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.
     const r = await (command.type === "resume-run" ? runtime.application.resumeEnemyTurn(request) : runtime.application.dispatch(request));
     if (!r.ok) throw Error(JSON.stringify(r.error)); return r;
   };
-  await send({type: "select-game-start", startAt: "airp-director"});
+  await send(start);
   const prepare = async (programStop = false, entryProgramStop = false) => {
     const id = await flow.prepare(departure), s = await flow.gm.read();
     const p = clcProposal(s); const basisIds = p.focus.basisIds;

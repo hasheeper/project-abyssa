@@ -21,6 +21,7 @@ let background: Promise<void> | undefined;
 /** Called after the current page can reveal. Failure never blocks play; later visits retry.
  * Keep the complete-release cache for offline use, without decoding off-screen images/fonts. */
 export function warmGameResources(): Promise<void> {
+  if (import.meta.env.MODE === "koma") return Promise.resolve();
   const connection = (navigator as Navigator & {connection?: {saveData?: boolean}}).connection;
   if (connection?.saveData) return Promise.resolve();
   return background ??= (async () => {

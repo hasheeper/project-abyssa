@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { host } from "../shared/host";
 import { flushSync } from "react-dom";
 import { SceneTransition } from "../shared/transition/SceneTransition";
 import { SceneTransitionContext } from "../shared/transition/TransitionProvider";
@@ -87,10 +88,11 @@ export function GameShell() {
       // before effects from the new page start. Only inert modules and decoded assets persist.
       flushSync(() => {
         if (mode !== "history") {
-          const href = window.location.pathname + routeHref(route.page, route.search);
+          const href = window.location.pathname + (import.meta.env.MODE === "koma" ? location.search : "") + routeHref(route.page, route.search);
           if (mode === "push") history.pushState(null, "", href); else history.replaceState(null, "", href);
         }
         document.documentElement.dataset.gamePage = route.page;
+        host.title(route.page === "title");
         document.title = routeTitles[route.page];
         const entry = mode === "boot" || mode === "history" ? "restore" : options.entry ?? "navigation";
         const mounted: MountedRoute = {...route,module,key:id,entry,battleEntrance:entry === "navigation" ? options.battleEntrance : undefined}; currentRef.current = mounted; setCurrent(mounted);

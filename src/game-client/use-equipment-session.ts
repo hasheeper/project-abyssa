@@ -1,3 +1,4 @@
+import { sessionHints } from "../shared/host";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createBrowserGameRuntime } from "../game-runtime/browser";
 import { GameSession, type SessionState, type SessionCommandPolicy } from "./session";
@@ -21,7 +22,7 @@ export function useEquipmentSession(policy: SessionCommandPolicy = EQUIPMENT_COM
     let session: GameSession | undefined, cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      const instance = new GameSession(createBrowserGameRuntime(),locator,window.sessionStorage,after => {
+      const instance = new GameSession(createBrowserGameRuntime(),locator,sessionHints(),after => {
         observer?.notify(after.head);void reader.refresh();
       },policy);
       session = instance;

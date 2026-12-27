@@ -1,3 +1,4 @@
+import { sessionHints } from "../shared/host";
 import { useState, type SetStateAction } from "react";
 import type { AnyGameRecord } from "../game-application";
 import type { ClientRuntime } from "./session";
@@ -20,7 +21,7 @@ export function availableLoadout(raw: unknown, items: readonly Pick<DepartureSup
 function readDraft(key: string, journey: DepartureJourney | null) {
   if (!journey) return [];
   try {
-    const raw = sessionStorage.getItem(key);
+    const raw = sessionHints().getItem(key);
     const parsed: unknown = raw && raw.length < 4096 ? JSON.parse(raw) : null;
     if (Array.isArray(parsed)) return availableLoadout(parsed, journey.items, journey.itemLimit);
   } catch { /* A blocked preference store must not block the game. */ }
@@ -36,11 +37,11 @@ export function useDepartureLoadout(record: AnyGameRecord, journey: DepartureJou
   const setIds = (update: SetStateAction<string[]>) => {
     const next = availableLoadout(typeof update === "function" ? update(ids) : update, journey?.items ?? [], itemLimit);
     setDraft({key,ids:next});
-    try { sessionStorage.setItem(key,JSON.stringify(next)); setFailedKey(null); }
+    try { sessionHints().setItem(key,JSON.stringify(next)); setFailedKey(null); }
     catch { setFailedKey(key); }
   };
   const quantityKey = `${key}:quantities`;
-  const readQuantities = () => { try { const raw = JSON.parse(sessionStorage.getItem(quantityKey) ?? "{}"); return raw && !Array.isArray(raw) && typeof raw === "object" ? raw as Record<string, number> : {}; } catch { return {}; } };
+  const readQuantities = () => { try { const raw = JSON.parse(sessionHints().getItem(quantityKey) ?? "{}"); return raw && !Array.isArray(raw) && typeof raw === "object" ? raw as Record<string, number> : {}; } catch { return {}; } };
   const [quantityDraft, setQuantityDraft] = useState(() => ({key, values: readQuantities()}));
   const values = quantityDraft.key === key ? quantityDraft.values : readQuantities();
   const quantities = Object.fromEntries((journey?.items ?? []).map(item => [item.id, Math.max(0, Math.min(item.availableCharges, Number.isInteger(values[item.id]) && values[item.id] > 0 ? values[item.id] : item.availableCharges))]));
@@ -48,7 +49,7 @@ export function useDepartureLoadout(record: AnyGameRecord, journey: DepartureJou
     const item = journey?.items.find(i => i.id === id);
     if (!item || !Number.isInteger(value) || value < 1 || value > item.availableCharges) return;
     const next = {...quantities, [id]: value}; setQuantityDraft({key, values: next});
-    try { sessionStorage.setItem(quantityKey, JSON.stringify(next)); } catch { setFailedKey(key); }
+    try { sessionHints().setItem(quantityKey, JSON.stringify(next)); } catch { setFailedKey(key); }
   };
   const selection = journey?.facilities ? {supplyQuantities: Object.fromEntries(ids.map(id => [id, quantities[id]]))} : {};
   return {ids, setIds, itemLimit, quantities, setQuantity, selection, storageUnavailable:failedKey === key};

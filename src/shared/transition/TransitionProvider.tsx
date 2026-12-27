@@ -1,3 +1,4 @@
+import { sessionHints } from "../host";
 import {
   createContext,
   useCallback,
@@ -52,7 +53,7 @@ function locationKey(url: URL) {
 
 function readIncomingHandoff(): HandoffRecord | null {
   try {
-    const raw = window.sessionStorage.getItem(HANDOFF_KEY);
+    const raw = sessionHints().getItem(HANDOFF_KEY);
     if (!raw) return null;
     const record = JSON.parse(raw) as Partial<HandoffRecord>;
     const current = locationKey(new URL(window.location.href));
@@ -63,13 +64,13 @@ function readIncomingHandoff(): HandoffRecord | null {
       record.target === current;
 
     if (!valid) {
-      window.sessionStorage.removeItem(HANDOFF_KEY);
+      sessionHints().removeItem(HANDOFF_KEY);
       return null;
     }
 
     return record as HandoffRecord;
   } catch {
-    window.sessionStorage.removeItem(HANDOFF_KEY);
+    sessionHints().removeItem(HANDOFF_KEY);
     return null;
   }
 }
@@ -218,7 +219,7 @@ function StandaloneTransitionProvider({
       openTimer = window.setTimeout(() => {
         if (cancelled) return;
         setPhase("idle");
-        window.sessionStorage.removeItem(HANDOFF_KEY);
+        sessionHints().removeItem(HANDOFF_KEY);
         incomingRef.current = null;
       }, openingDuration);
     })();
@@ -264,11 +265,11 @@ function StandaloneTransitionProvider({
           target: locationKey(targetUrl),
           issuedAt: Date.now()
         };
-        try { window.sessionStorage.setItem(HANDOFF_KEY, JSON.stringify(handoff)); }
+        try { sessionHints().setItem(HANDOFF_KEY, JSON.stringify(handoff)); }
         catch {
           // A captured cinematic still is optional presentation data. Storage limits
           // must never strand a player after their gameplay command has committed.
-          try { window.sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({...handoff,still:undefined})); } catch { /* Navigate without the optional handoff. */ }
+          try { sessionHints().setItem(HANDOFF_KEY, JSON.stringify({...handoff,still:undefined})); } catch { /* Navigate without the optional handoff. */ }
         }
       }
 

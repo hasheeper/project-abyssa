@@ -104,7 +104,7 @@ it("整理选择用真实伙伴卡；确认只支付一次，结果与刷新后�
 
 it.each(["refresh", "hidden", "reduced"])("整理掷骰 %s：直接保留已提交骰面和结果，不多扣费或重掷", async mode => {
   const {f, board} = await setup(2, v => v.expedition?.node === "event" && v.event?.kind === "relic");
-  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true}));
+  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true, addEventListener() {}, removeEventListener() {}}));
   await click(screen.getByRole("button", {name: "ROLL"}));
   const result = journeyOf(f).lastEvent, head = f.session.getSnapshot().record!.head;
   if (mode === "refresh") await act(async () => {await f.session.refresh();});
@@ -160,7 +160,7 @@ it("保存失败不走路也不跳房间，恢复同一请求后不重演", asyn
 
 it.each(["refresh", "hidden", "reduced"])("%s 直接恢复已提交节点，不等待或重播走路", async mode => {
   const {f, board} = await setup();
-  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true}));
+  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true, addEventListener() {}, removeEventListener() {}}));
   await click(screen.getByRole("button", {name: "继续前进"}));
   const head = f.session.getSnapshot().record!.head;
   if (mode === "refresh") await act(async () => {await f.session.refresh();});
@@ -242,7 +242,7 @@ it("记录事件后的推进也触发遭遇；连点只提交一次，敌人不�
 it.each(["refresh", "hidden", "reduced", "failed"])("遭遇过渡 %s：不残留白幕，不重放或重复推进", async mode => {
   const {f, board} = await setup(2, v => v.expedition?.node === "room-complete" && v.lastEvent?.method === "read");
   const before = f.session.getSnapshot().record!.head;
-  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true}));
+  if (mode === "reduced") vi.stubGlobal("matchMedia", () => ({matches: true, addEventListener() {}, removeEventListener() {}}));
   if (mode === "failed") vi.spyOn(f.store, "commit").mockRejectedValueOnce(Error("disk offline"));
   await click(screen.getByRole("button", {name: "继续前进"}));
   const head = f.session.getSnapshot().record!.head;

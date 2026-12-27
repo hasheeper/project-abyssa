@@ -1,6 +1,6 @@
 # ABYSSA 文档索引与维护规范
 
-更新：2026-12-27。正常起点统一使用内容 28，教学完成／跳过后接正式 AIRP；无 LLM 与商店初见调试使用 27。当前线上编号版本为 `v0.1.0-alpha.5`（源码 `6b52618`）。先读当前状态，再按专题查看合同与来源，历史记录只证明写作当时的范围。
+更新：2026-12-27。当前主线为 Koma Stage 作品包。旧静态版正常起点统一使用内容 28，教学完成／跳过后接正式 AIRP；无 LLM 与商店初见调试使用 27。当前线上编号版本为 `v0.1.0-alpha.5`（源码 `6b52618`）。先读当前状态，再按专题查看合同与来源，历史记录只证明写作当时的范围。
 
 ## 项目入口
 
@@ -27,6 +27,7 @@
 | AIRP 奇物 | 现行规则见 [机制总览](GAME_SYSTEMS_AND_CONTENT_SPEC.md#73-出售鉴定与首访) 与 [运行链](architecture/LLM_AND_AIRP.md#2-当前正式闭环)；历史实施与验证见 [奇物计划](archive/plans/2026-09-25-gm-special-appraisal.md) · [接入验证](archive/audits/2026-09-25-gm-special-appraisal.md) |
 | 演出／美术 | [AVG JSON](design/AVG_JSON_AND_GENERATION_CONTRACT.md) · [情绪词](design/AVG_EMOTION_CUE_CONTRACT.md) · [战斗交接](design/BATTLE_AVG_SCENE_HANDOFF.md) · [敌方舞台](design/ENEMY_STAGE_INTEGRATION.md) · [素材命名](design/ART_ASSET_NAMING_CONTRACT.md) |
 | 发布与审查 | [安全审计](audits/2026-09-25-release-security.md) · [静态发布台账](deployment/AIRP_STATIC_HTTPS.md) · [Alpha 1–5 发布审查汇编](audits/2026-10-alpha-releases.md) · [2026-10-03 封存审查](audits/2026-10-03-project-archive.md) |
+| Koma Stage 迁移中 | [迁移规格](plans/KOMA_STAGE_MIGRATION_PLAN.md) · [架构评审](audits/2026-12-27-koma-stage-migration-review.md) · [Stage 0 / 1 验收记录](audits/2026-12-27-koma-stage-acceptance.md) · [Stage 2 / 3 执行交接](plans/KOMA_STAGE_REMAINING_HANDOFF.md) |
 | 独立待实施方案 | [多人骰子事件](plans/MULTI_ACTOR_DICE_EVENT_RULES_AND_SAVE_CONTRACT.md) |
 
 ## 作者来源、运行输入与冻结资料
@@ -44,7 +45,7 @@
 
 1. **一项事实一个维护位置。** 完成度与待办写状态页，玩法写机制合同，视觉／交互写设计合同，部署写发布台账；其他入口保留摘要与链接。
 2. **现行、提案、历史明确分开。** 当前合同按真实代码更新，保持正序结构（不在文首逆序堆叠多轮微调导致前后打架）；未实施方案注明提案；历史记录保留当时日期、内容版本、测试条件和失败，不追改成今天的结果。
-3. **计划完成后收敛。** `plans/` 只放明确未实施的提案或受脚本绑定的输入；完成的施工规则并入稳定专题后移入 `archive/plans/`。
+3. **计划完成后收敛。** `plans/` 放实施中的分期计划、待实施提案或受脚本绑定的输入；完成的施工规则并入稳定专题后移入 `archive/plans/`。
 4. **审计分层留存。** `audits/` 仅保留仍有未关闭问题、安全／封存基线、阶段汇编或受冻结文档引用的记录；已完成的历史施工日志下沉至 `archive/audits/`；咨询调用流水、原型代码、淘汰试生成图与逐帧截图放 `dist/reports/` 或仓外备份。
 5. **参考图保留原件与来源。** 正式设计保留必要参考与脚本强校验原图，重复交付包、ZIP 和过程废稿不反复入库；不能用概念文字冒充作者原文或真实玩家事实。
 6. **来源与消费者受保护。** 整理前检查代码／测试／脚本（含 `.py`）消费者及受保护文档的出链。运行输入、原稿、授权和冻结基线不因日期旧删除。

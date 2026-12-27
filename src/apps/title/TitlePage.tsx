@@ -148,7 +148,7 @@ function TitlePageContent() {
             两者不再叠加(上一版提示行压在第四个键上,重叠 36.93px)。 */}
         <footer className="title-footer">
           <p className="title-hint" role={modalOpen ? undefined : "status"}>{modalOpen ? "" : hint || archive.message}</p>
-          <p className="title-imprint">本机存档 · <ReleaseStamp /></p>
+          <p className="title-imprint">{import.meta.env.MODE === "koma" ? "Koma Stage" : "本机存档"} · <ReleaseStamp /></p>
         </footer>
 
       </AbyssaProvider>

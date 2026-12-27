@@ -26,10 +26,12 @@ function planContent(jobId: string, frameIndex: number, frame: ExpeditionFrame, 
 function nodeReads(record: D5GameRecord, head: HeadRef): GMShare["reads"] {
   const game = record.airpGame;
   if (!game) return [];
-  return Object.values(game.nodes).flatMap(ledger => ledger.jobs.flatMap(node => {
+  // Stage canonicalizes object keys on disk. The ordered GM jobs preserve
+  // departure order across a reload, regardless of the plan IDs.
+  return game.gm.jobs.flatMap(plan => (game.nodes[plan.id]?.jobs ?? []).flatMap(node => {
     if (!node.reads.length) return [];
-    const plan = game.gm.jobs.find(j => j.id === node.planId);
-    const frame = plan?.frames.find(f => f.inputHash === plan.prepared?.inputHash);
+    if (node.planId !== plan.id) return fail("Read node belongs to a different plan");
+    const frame = plan.frames.find(f => f.inputHash === plan.prepared?.inputHash);
     if (!frame || !node.frame || !node.text) return fail("Read node lacks its original plan/frame/text");
     return node.reads.flatMap((readHead, index) => {
       if (!within(readHead, head, copyOriginHeads(record))) return [];

@@ -1,3 +1,4 @@
+import { preferences } from "../host";
 import { useSyncExternalStore } from "react";
 import type { UiMotionPreference } from "../ui/motion/UiMotionProvider";
 
@@ -45,7 +46,7 @@ export function createUiMotionPreferenceStore(storage: () => Pick<Storage, "getI
   };
 }
 
-const store = createUiMotionPreferenceStore(() => window.localStorage);
+const store = createUiMotionPreferenceStore(() => preferences());
 export const setUiMotionPreference = store.set;
 export function useUiMotionPreference() {
   return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);

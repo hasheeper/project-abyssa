@@ -1,3 +1,4 @@
+import { sessionHints } from "../../../shared/host";
 import { useCallback, useMemo, useState } from "react";
 import type { MapLocationId } from "../types";
 import {
@@ -28,7 +29,7 @@ export type SortieMode = "map" | "team" | "pop" | "loadout";
 export interface UseSortieOptions {
   roster: readonly SortieMember[];
   nodeIds: readonly MapLocationId[];
-  /** 出发。默认写 sessionStorage 后由调用方决定去向。 */
+  /** 出发。默认写入临时整备提示后由调用方决定去向。 */
   onDepart: (nodeId: MapLocationId, party: SortieParty) => void;
   storage?: Pick<Storage, "setItem">;
   now?: () => number;
@@ -115,7 +116,7 @@ export function useSortie({ roster, nodeIds, onDepart, storage, now, persistOrde
     if (explainSortieOrderRejection(roster, nodeIds, activeNode, reconciled) !== null) return;
     if (persistOrder) {
       const order = buildSortieOrder(activeNode, reconciled, (now ?? Date.now)());
-      const target = storage ?? (typeof sessionStorage === "undefined" ? null : sessionStorage);
+      const target = storage ?? (typeof window === "undefined" ? null : sessionHints());
       if (target) saveSortieOrder(target, order);
     }
     onDepart(activeNode, reconciled);

@@ -46,9 +46,11 @@ describe("map frame layout", () => {
 
   it("keeps the viewport perimeter above the team and quest dimmer", () => {
     const vignette = RULES.match(/\.abyssa-map-vignette\s*\{([^}]*)\}/)?.[1] ?? "";
+    const innerFrame = RULES.match(/\.abyssa-map-vignette::before\s*\{([^}]*)\}/)?.[1] ?? "";
 
     expect(vignette).toMatch(/z-index:\s*9/);
-    expect(vignette).toMatch(
+    expect(vignette).toMatch(/border:\s*2px solid #1c0f08/);
+    expect(innerFrame).toMatch(
       /box-shadow:[\s\S]*inset 0 0 0 var\(--abyssa-map-frame-line\) #765233/
     );
   });

@@ -2,6 +2,7 @@ node_modules
 
 # S0: UI、游戏、实验、工具、独立入口和检查报告统一输出到 dist。
 dist
+dist-koma/
 # 历史产物保护：旧命令/旧分支生成的缓存仍不进入版本控制。
 *-dist/
 storybook-static

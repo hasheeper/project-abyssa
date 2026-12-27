@@ -53,7 +53,7 @@ export function ResultOverlay({ winner, pot, playerRank, opponentRank, folded, l
           </>
         )}
         <div className="result-panel__balances"><span>TIBBY <b>{opponentBankroll} G</b></span><span>YOU <b>{playerBankroll} G</b></span></div>
-        <div className="result-panel__report-actions">
+        {import.meta.env.MODE !== "koma" && <div className="result-panel__report-actions">
           <label>
             <span>战报篇幅</span>
             <select value={targetLength} onChange={event => setTargetLength(Number(event.target.value))} disabled={reportState.status === "running"}>
@@ -68,8 +68,8 @@ export function ResultOverlay({ winner, pot, playerRank, opponentRank, folded, l
             disabled={!reportAvailable || reportState.status === "running"}
             onClick={() => onGenerateReport(targetLength)}
           />
-        </div>
-        {!reportAvailable && <p className="result-panel__report-note">Runtime 未启用；本地骰局仍可正常进行。</p>}
+        </div>}
+        {import.meta.env.MODE !== "koma" && !reportAvailable && <p className="result-panel__report-note">Runtime 未启用；本地骰局仍可正常进行。</p>}
         {reportState.status === "running" && reportState.stage && (
           <p className="result-panel__report-note">{stageLabels[reportState.stage]}…</p>
         )}

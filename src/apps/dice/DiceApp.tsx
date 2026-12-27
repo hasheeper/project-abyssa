@@ -73,7 +73,7 @@ export function DiceApp() {
     <Stage background="var(--abyssa-dice-backdrop)">
       <div className="game-shell">
         <DiceHeader />
-        <output
+        {import.meta.env.MODE !== "koma" && <output
           className="dice-runtime-state"
           data-state={runtimeState.state}
           title={
@@ -89,7 +89,7 @@ export function DiceApp() {
             : runtimeState.state === "checking"
               ? "RUNTIME CHECK"
               : "LOCAL FALLBACK"}
-        </output>
+        </output>}
         <DiceOuterFrame>
           <main className="game-layout">
             <TibbyStage
@@ -175,7 +175,8 @@ export function DiceApp() {
           </main>
         </DiceOuterFrame>
       </div>
-      <GameSystemMenu title="骰局菜单" saveUnavailableReason="独立骰局暂不支持存档" navigationHint="离开骰局后，本局不会保留" busy={game.busy} commands={[
+      <GameSystemMenu title="骰局菜单" saveUnavailableReason={import.meta.env.MODE === "koma" ? "回到菜单可保存本局" : "独立骰局暂不支持存档"}
+        navigationHint={import.meta.env.MODE === "koma" ? "本局进度由 Koma Stage 保存" : "离开骰局后，本局不会保留"} busy={game.busy} commands={[
         {id:"finish", label:game.phase === "public-lock" ? "确认公锁" : "结束锁骰", detail: game.phase === "public-lock" ? "确认当前选中的骰子" : "保留当前骰面", disabled:game.turn !== "player" || !["public-lock","private-lock"].includes(game.phase), onSelect:() => {
           if(game.busy || game.turn !== "player") return;
           if(game.phase === "public-lock") void confirmPublicLocks();

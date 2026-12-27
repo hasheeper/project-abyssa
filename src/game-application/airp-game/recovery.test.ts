@@ -11,7 +11,7 @@ import { readD5Archive } from "../versions/d5-validate";
 import { AIRP_GAME_CATALOG } from "../../game-runtime/airp-game-context";
 import { D5_RUN_READERS } from "../../game-core/session";
 import { directorView } from "../../game-runtime/airp-director-view";
-import { FACILITIES_CATALOG } from "../../game-runtime/facilities-context";
+import { ESTATE_AIRP_CATALOG } from "../../game-runtime/estate-context";
 
 const connection = { config: { baseUrl: "https://example.invalid/v1", model: "test-mock", timeoutMs: 1000 }, key: "fake-test-only-credential" };
 const lock = async <T>(_name: string, _signal: AbortSignal, fn: () => Promise<T>) => fn();
@@ -70,12 +70,12 @@ it("restores an interrupted formal archive in a clean store without sending or r
   expect(() => readD5Archive(JSON.stringify({ archiveVersion: 4, record: forged }), AIRP_GAME_CATALOG, D5_RUN_READERS)).toThrow();
 }, 20000);
 
-it("keeps old daily archives on content19 and ordinary new saves on the current facilities catalog", async () => {
+it("keeps old daily archives on content19 and creates ordinary saves on the current estate AIRP catalog", async () => {
   const f = await formalAirpFixture();
   expect(await f.runtime.application.create({ protocolVersion: 4, contentVersion: 19, saveId: "old-daily", epoch: "old-epoch", clientRequestId: "old-create", profileId: "profile.demo.first-run" })).toMatchObject({ ok: true });
   expect(await f.runtime.application.createNewGame({ saveId: "ordinary", epoch: "ordinary-epoch", clientRequestId: "ordinary-create", startAt: "hub" })).toMatchObject({ ok: true });
   expect(f.database.records.get("old-daily")!.contentRef.contentVersion).toBe(19);
-  expect(f.database.records.get("ordinary")!.contentRef).toEqual(FACILITIES_CATALOG.ref);
+  expect(f.database.records.get("ordinary")!.contentRef).toEqual(ESTATE_AIRP_CATALOG.ref);
   expect((await f.runtime.application.open("old-daily")).ok).toBe(true);
   expect(directorView(f.raw())).not.toBeNull();
 });
