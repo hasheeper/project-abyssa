@@ -22,6 +22,15 @@ export async function checkExpedition({directory, database, Ledger, extension, i
     }},
   });
   day.review.decisions.push({entryId:'light', verdict:'new', reason:'首次登记'});
+  const encounterWriterSamples = Object.fromEntries(
+    Object.entries(samples.writer).map(([key, value]) => [
+      key,
+      key.startsWith('abyssa-r8:expedition:')
+        ? value.replace('<choice/>', '<cue speaker="kael"/>「先听听前头动静。」\n<choice/>')
+        : value,
+    ]),
+  );
+  samples = {...samples, writer: encounterWriterSamples};
   let db, ledger, current;
   function reopen() {
     db?.close();
@@ -120,6 +129,7 @@ export async function checkExpedition({directory, database, Ledger, extension, i
         await send('performEncounter', {id}, true);
         await rejected(request('chooseEncounter', {id, index: 0}), /请读完/);
         const {text} = current.view.encounter;
+        assert.ok(text.lines.some(line => line.speaker === 'kael'));
         for (let cursor = 0; cursor < text.lines.length; cursor++) {
           await send('readEncounter', {id, cursor});
           if (!cursor) {

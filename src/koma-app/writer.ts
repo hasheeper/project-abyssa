@@ -161,6 +161,20 @@ function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<s
   // Paired XML and the preset's prefix markers carry the same choice label.
   body = body
     .replace(/<choice\s*>\s*([^<>]*?)\s*<\/choice\s*>/giu, "<choice/>$1")
+    // Normalize a lone <choice/> header followed by 2–3 plain or bulleted option lines right before <end/>.
+    .replace(
+      /(?:^|\r?\n)<choice\s*\/>[ \t]*(?:\r?\n[ \t]*)+((?:[^\s<>][^<>\r\n]*(?:\r?\n[ \t]*)+){2,3})(?=(?:<suggest_close\s*\/>\s*)*<end\s*\/>\s*$)/iu,
+      (match, block: string) => {
+        const prefix = /^\r?\n/.test(match) ? "\n" : "";
+        const items = block
+          .split(/\r?\n/)
+          .map(line => line.trim().replace(/^(?:[-*•·]|\d+[.)、])\s*/u, "").trim())
+          .filter(Boolean);
+        return items.length >= 2 && items.length <= 3
+          ? prefix + items.map(item => `<choice/>${item}`).join("\n") + "\n"
+          : match;
+      },
+    )
     .replace(/<(choice|cue\s+(?:[^>"']|"[^"]*"|'[^']*')+?)\s*\/>\s*\r?\n\s*(?=[^<\s])/giu, "<$1/>")
     .replace(/([^\n])(?=<(?:cue |choice\s*\/>|suggest_close\s*\/>|end\s*\/>))/gu, "$1\n");
   const rows = body.split(/\r?\n/).map(s => s.trim()).filter(Boolean);

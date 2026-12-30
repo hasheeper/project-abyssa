@@ -1,10 +1,10 @@
 # ABYSSA 项目最高宪法与叙事总纲（v2.0）
 
-> **立宪日期**：2026-12-28（v2.0 定稿，2026-12-30 修订：正式搁置独立「炉边裁席」重型玩法系统，改采纯 AVG 轻交互与冰山法则，详档见 [炉边裁席归档](archive/design/HEARTH_COUNCIL_ARCHIVE.md)）
+> **立宪日期**：2026-12-28（v2.0 定稿，2026-12-30 修订：正式搁置独立「炉边裁席」重型玩法系统，改采纯 AVG 轻交互与冰山法则，详档见 [炉边裁席归档](archive/design/HEARTH_COUNCIL_ARCHIVE.md)；同步确立「外环 8 人极简好感减法 × 艾比希斯核心认知养成加法 × 第五章好结局双 POV」，详规见 [角色好感与艾比希斯核心认知养成规划](design/CHARACTER_PROGRESSION_AND_ABYSSA_COGNITION.md)）
 >
 > **效力层级**：本项目**最高设计宪章**。后续任何玩法增删、剧本/事件编排、导演手册（`SKILL.md`）、Writer 预设与 Koma Stage 引擎接入，凡与本宪法冲突之处，一律以本宪法为准。
 >
-> **配套落地文档**：[主线剧情大纲与补充设定](design/MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md) · [v2 机制减法与现版本裁剪定稿](design/V2_MECHANICS_SUBTRACTION_AND_SCOPE_CUT.md) · [迁移总纲](plans/KOMA_STAGE_MIGRATION_PLAN.md) · [Koma Stage 演区与导演交付架构规格](plans/KOMA_STAGE_ZONE_DELIVERY_ARCHITECTURE.md) · [Live 实测问题清单](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md) · [剩余实施交接](plans/KOMA_STAGE_REMAINING_HANDOFF.md)
+> **配套落地文档**：[主线剧情大纲与补充设定](design/MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md) · [角色好感与艾比希斯核心认知养成规划](design/CHARACTER_PROGRESSION_AND_ABYSSA_COGNITION.md) · [v2 机制减法与现版本裁剪定稿](design/V2_MECHANICS_SUBTRACTION_AND_SCOPE_CUT.md) · [迁移总纲](plans/KOMA_STAGE_MIGRATION_PLAN.md) · [Koma Stage 演区与导演交付架构规格](plans/KOMA_STAGE_ZONE_DELIVERY_ARCHITECTURE.md) · [Live 实测问题清单](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md) · [剩余实施交接](plans/KOMA_STAGE_REMAINING_HANDOFF.md)
 
 ---
 
@@ -115,7 +115,8 @@ ABYSSA **保留并确立稳健、够用的传统 JRPG 底盘**（据点活人日
 
 - **开篇定调（冷和平下的危险距离）**：她是不理政事、缺乏世俗常识、将一切吵闹视为噪音的灾厄幼神；你是唯一能直面她深渊威压、手握腰包黑泥的退役老兵与静谧之楔。起初在她眼里，你只是“最好用的恒温暖炉”。
 - **中段质变（透过四处旧址的怨念与烟火，慢慢看懂人间）**：随着你一次次带着家人打穿四天王的旧日废墟、在返馆收束与沙发独处前替她拆解“为什么人类背负背叛与伤疤仍想护着彼此、为什么不能直接把一切吵闹抹掉”，这位十几岁却冷漠疏离的原初幼神，开始真正记住你的背影、同伴的分量与人间的分寸。
-- **终极杀招（笨拙而理直气壮的利他直球）**：她依然语调平淡、不害羞、不讲肉麻情话，却在最终章的某个黄昏，用评价天气一样的平静语气，说出只属于**“原初幼神开始懂得珍重一个具体凡人”**的绝对偏爱（如原稿：“……勇者不可以死。也不应该一直难受。……所以，把他裹好了。”）。**平时越克制、越非人、外面的世界越冰冷残酷，这种笨拙的护短杀伤力就越致命。**
+- **终极杀招（笨拙而理直气壮的利他直球 ＋ 终章独当一面）**：她依然语调平淡、不害羞、不讲肉麻情话，却在最终章的某个黄昏，用评价天气一样的平静语气，说出只属于**“原初幼神开始懂得珍重一个具体凡人”**的绝对偏爱（如原稿：“……勇者不可以死。也不应该一直难受。……所以，把他裹好了。”）。**平时越克制、越非人、外面的世界越冰冷残酷，这种笨拙的护短杀伤力就越致命。**
+- **补足内核加法（2026-12-30 定调）**：为根治“标题魔王机制空心化”，将艾比希斯从普通好感体系中彻底抽离，专项建设**「幼神核心认知养成系统」**（`Tier 0` 温室小公主 → `Tier 3` 呆萌但独当一面的魔王少女，借黑泥回流切片、沙发 Koma Live 1v1 教导、人间认知印记活学活用与凯尔黑泥王牌联动构成核心玩法加法）；在保持第 1～4 章“艾比希斯不进常规战斗”铁律的前提下，若玩家于终章前将其养至 `Tier 3`（独当一面），**第 5 章好结局线唯一破例解锁「双 POV 分兵（勇者小队 5 人 × 魔王小队 5 人）」**，首次切入艾比希斯视角亲率四天王镇压外环，详见 [角色好感与艾比希斯核心认知养成规划](design/CHARACTER_PROGRESSION_AND_ABYSSA_COGNITION.md)。
 
 ### 3.2 艾比希斯演绎四条死红线（直接写入导演手册与 Writer 预设）
 

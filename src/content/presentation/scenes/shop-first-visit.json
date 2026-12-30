@@ -404,13 +404,13 @@
         {
           "id": "shop.visit.arrival.18",
           "kind": "narration",
-          "text": "（……从她那条道上捞回来的东西，都得先过她的眼。她自己要看的，从来不收钱。）",
+          "text": "从她那条道上捞回来的东西，都得先过她的眼。她自己要看的，从来不收钱。",
           "stage": [
             {
               "actorId": "tibby",
               "emotion": "neutral",
               "still": true,
-              "direction": "（……从她那条道上捞回来的东西，都得先过她的眼。她自己要看的，从来不收钱。）"
+              "direction": "从她那条道上捞回来的东西，都得先过她的眼。她自己要看的，从来不收钱。"
             }
           ]
         }
@@ -469,7 +469,7 @@
           "id": "shop.visit.arrival.21",
           "kind": "dialogue",
           "actorId": "kael",
-          "text": "……。"
+          "text": "……"
         }
       ]
     },
@@ -987,13 +987,13 @@
         {
           "id": "shop.visit.valuation.16",
           "kind": "narration",
-          "text": "（……两头的货都走过的老路。那帮劫匪，连哨所换防的空档都摸透了。）",
+          "text": "两头的货都走过的老路。那帮劫匪，连哨所换防的空档都摸透了。",
           "stage": [
             {
               "actorId": "tibby",
               "emotion": "neutral",
               "still": true,
-              "direction": "（……两头的货都走过的老路。那帮劫匪，连哨所换防的空档都摸透了。）"
+              "direction": "两头的货都走过的老路。那帮劫匪，连哨所换防的空档都摸透了。"
             }
           ]
         }
@@ -1128,12 +1128,12 @@
           "id": "shop.visit.purchase.1",
           "kind": "dialogue",
           "actorId": "tibby",
-          "text": "听说下回要去克雷格的旧庄园？",
-          "emotion": "neutral",
+          "text": "收好啦，勇者大人。手里刚宽裕了点，不顺道挑几件补给再走吗~？",
+          "emotion": "smile",
           "stage": [
             {
               "actorId": "tibby",
-              "emotion": "neutral",
+              "emotion": "smile",
               "still": true
             }
           ]
@@ -1150,7 +1150,7 @@
           "id": "shop.visit.purchase.2",
           "kind": "dialogue",
           "actorId": "kael",
-          "text": "嗯。先去探探路。"
+          "text": "看看有什么能用上的。"
         }
       ]
     },
@@ -1164,12 +1164,12 @@
           "id": "shop.visit.purchase.3",
           "kind": "dialogue",
           "actorId": "tibby",
-          "text": "那里的人偶手脚不干净。不想被捆住的话，圣水带上吧。",
-          "emotion": "neutral",
+          "text": "出门跑腿总要留点后手。护符、圣水、幸运符都在架子上，挑挑看吧~",
+          "emotion": "confident",
           "stage": [
             {
               "actorId": "tibby",
-              "emotion": "neutral",
+              "emotion": "confident",
               "still": true
             }
           ]
@@ -1185,13 +1185,13 @@
         {
           "id": "shop.visit.purchase.4",
           "kind": "narration",
-          "text": "（……庄园里有什么在等着，还说不准。只能挑要紧的带。）",
+          "text": "架子上摆着几样常备的战术补给，得按手头的钱挑要紧的带。",
           "stage": [
             {
               "actorId": "tibby",
-              "emotion": "neutral",
+              "emotion": "confident",
               "still": true,
-              "direction": "（……庄园里有什么在等着，还说不准。只能挑要紧的带。）"
+              "direction": "架子上摆着几样常备的战术补给，得按手头的钱挑要紧的带。"
             }
           ]
         }
@@ -1285,13 +1285,13 @@
         {
           "id": "shop.visit.departure.4",
           "kind": "narration",
-          "text": "（五天。结界得先撑一阵了。）",
+          "text": "五天。结界得先撑一阵了。",
           "stage": [
             {
               "actorId": "tibby",
               "emotion": "closed",
               "still": true,
-              "direction": "（五天。结界得先撑一阵了。）"
+              "direction": "五天。结界得先撑一阵了。"
             }
           ]
         }

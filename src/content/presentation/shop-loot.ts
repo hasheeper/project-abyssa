@@ -94,7 +94,7 @@ export const shopLootPresentation: Record<string, ShopLootPresentation> = {
     description: "一块已经干硬的黑面包。缇比拒收，不能作为出征食物使用。",
     discovery: "袋角还有一块干硬的黑面包。",
     teaser: {text: "这个就不用往柜台上放啦。", emotion: "confused"}, appraisal: [],
-    refusal: {text: "不收。领主大人，我开的是杂货铺，不是替你清饭盒的地方呢～", emotion: "wry"},
+    refusal: {text: "不收。勇者大人，我开的是杂货铺，不是替你清饭盒的地方呢～", emotion: "wry"},
     sold: {text: "这个不收哦。", emotion: "confused"},
     kept: {text: "收好吧，可别拿来冒充我的货呀。", emotion: "wry"},
   },

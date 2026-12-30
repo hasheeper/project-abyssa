@@ -18,7 +18,8 @@
 :is(.expedition-dialog, .day-plan-dialog) dd { margin: 0; }
 :is(.expedition-dialog, .day-plan-dialog) footer { display: flex; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 24px; }
 :is(.expedition-dialog, .day-plan-dialog) [role="alert"] { color: #ffb5a8; }
-.expedition-reader { position: fixed; inset: 0; z-index: 700; }
+.expedition-reader { position: absolute; inset: 0; z-index: 700; background: var(--abyssa-rp-backdrop, #0c1215); }
+.expedition-reader .airp-reader--embedded { position: absolute; inset: 0; pointer-events: auto; background: var(--abyssa-rp-backdrop, #0c1215); }
 
 .day-plan-notice {
   position: fixed;

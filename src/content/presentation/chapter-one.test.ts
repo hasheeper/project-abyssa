@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import manuscript from "../../../docs/design/CHAPTER_ONE_SCREENPLAY_SOURCE_2026_09_15.md?raw";
 import { TIDE_CHAPTER_ONE_STORY, tideStory, tideStoryEdition } from "./tide-cave";
 import { EMOTION_LABELS } from "../../shared/domain/presentation/emotion";
 
@@ -7,52 +6,32 @@ const story=TIDE_CHAPTER_ONE_STORY;
 const beats=story.nodes.filter(node=>node.kind==="beat");
 const frames=beats.flatMap(node=>node.kind==="beat" ? node.frames : []);
 
-// The source document is the historical bilingual manuscript. Only its Chinese
-// wording is published; scan balanced brackets to preserve thoughts and asides.
-function chineseWording(raw: string, thought: boolean) {
-  const text = thought ? raw.slice(1,-1) : raw;
-  let depth = 0;
-  if (!text.endsWith("）")) throw Error("Missing Chinese translation");
-  for (let i = text.length - 1; i >= 0; i--) {
-    if (text[i] === "）") depth++;
-    if (text[i] === "（" && --depth === 0) {
-      const translation = text.slice(i+1,-1);
-      return thought ? `（${translation}）` : translation;
-    }
-  }
-  throw Error("Unbalanced manuscript translation");
-}
-
-it("publishes only the approved Chinese wording, preserving narration and silent player actions", () => {
-  const expected=manuscript.split("\n").flatMap(raw=>{
-    const line=raw.trim();
-    if (line.startsWith("旁白：")) return [line.slice(3)];
-    const spoken=line.match(/^(?:诺玛|尤斯缇丝|艾洛拉|柯萝萝|玛丽埃塔|艾比希斯|\{\{user\}\})（.+?）：\s*(.*)$/);
-    if (spoken) return [chineseWording(spoken[1].replace(/^「|」$/g,""),line.startsWith("{{user}}"))];
-    return line.startsWith("{{user}}（") ? [line] : [];
-  });
-  expect(frames.map(frame=>"text" in frame ? frame.text : "")).toEqual(expected);
+it("publishes clean Chinese prose with valid emotions, aligned pronouns and zero stray brackets", () => {
   expect(frames).toHaveLength(78);
   expect(story.locale).toBe("zh-CN");
   expect(JSON.stringify(story)).not.toMatch(/[\p{Script=Hiragana}\p{Script=Katakana}]/u);
-  for (const frame of frames) if (frame.kind==="dialogue") {
-    expect(Object.hasOwn(EMOTION_LABELS,frame.emotion!)).toBe(true);
-    if (frame.actorId==="kael") expect(frame.text.startsWith("（")).toBe(true);
-    else expect(frame.text).not.toMatch(/^（[\s\S]*）$/);
-    for (const cue of frame.stage ?? []) expect(cue.actorId).toBe(frame.actorId);
+  for (const frame of frames) {
+    if ("text" in frame) {
+      expect(frame.text).not.toMatch(/[（）()]/);
+      expect(frame.text).not.toMatch(/……[。]|玛丽埃塔小姐|\{\{user\}\}大人|余裕|毫无征兆|分毫不差|贪睡神|噗哟|擦脚布|破抹布|来喽|真迹/);
+    }
+    if (frame.kind==="dialogue") {
+      expect(Object.hasOwn(EMOTION_LABELS,frame.emotion!)).toBe(true);
+      if (frame.actorId==="elora") expect(frame.text).not.toContain("队长");
+      for (const cue of frame.stage ?? []) expect(cue.actorId).toBe(frame.actorId);
+    }
   }
 });
 
-it("retains meaningful Chinese thought and action brackets, not translation wrappers", () => {
-  const text = (id: string) => {
-    const frame = frames.find(frame=>frame.id===id);
-    return frame && "text" in frame ? frame.text : undefined;
-  };
-  expect(text("S3-1.screen.1.page.1")).toBe("拖痕里的水还没退。……刚钻进去没多久，BOSS。慌得很。");
-  expect(text("S3-1.screen.1.page.2")).toBe("（……看来他们也没什么余裕。追上不难。）");
-  expect(text("S3-3.screen.1.page.4")).toBe("（把缩回来的脚尖藏进袍子底下，视线微晃）……没有啦。……就只是想坐着而已。");
-  expect(text("S4-1.screen.3.page.4")).toBe("……（耸了耸鼻尖轻嗅）……。");
-  expect(text("S4-1.screen.3.page.9")).toBe("……（蹭蹭）……。");
+it("moves leaked action brackets to narration and keeps Abyssa onomatopoeia in stage asides", () => {
+  const frame = (id: string) => frames.find(item=>item.id===id);
+  expect(frame("S3-1.screen.1.page.1")).toMatchObject({kind:"dialogue",actorId:"norma",text:"拖痕里的水还没退。……刚钻进去没多久，BOSS。慌得很。"});
+  expect(frame("S3-1.screen.1.page.2")).toMatchObject({kind:"narration",text:"看来他们跑得很仓促，追上不难。"});
+  expect(frame("S3-2.screen.3.page.1")).toMatchObject({kind:"narration",text:"{{user}}朝前打了个推进手势，剑刃出鞘半寸。"});
+  expect(frame("S3-3.screen.1.page.4")).toMatchObject({kind:"dialogue",actorId:"kororo",text:"……没有啦。就只是想坐着而已。"});
+  expect(frame("S3-5.screen.2.page.2")).toMatchObject({kind:"dialogue",actorId:"elora",text:"啊……这份是艾洛拉的。{{user}}拿毛毯那边就好。"});
+  expect(frame("S4-1.screen.3.page.4")).toMatchObject({kind:"narration",text:"她耸了耸鼻尖，轻轻嗅了两下。",stage:[{actorId:"abyssa",emotion:"neutral",aside:"轻嗅"}]});
+  expect(frame("S4-1.screen.3.page.9")).toMatchObject({kind:"narration",text:"她在颈侧慢吞吞地蹭了两下。",stage:[{actorId:"abyssa",emotion:"closed",motion:"nod",aside:"蹭蹭"}]});
 });
 
 it("keeps six scenes of three screens, the three cargo choices and S4-1 as the real ending", () => {

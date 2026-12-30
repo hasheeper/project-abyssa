@@ -17,7 +17,8 @@ it("preserves the first-act callbacks and exact financial dialogue, with only th
   expect(shopVisitLines.valuation[9].text).toBe("十一枚，打包十八枚银币。");
   expect(shopVisitLines.valuation[11].text).toBe("一枚是尝味道的。");
   expect(shopVisitLines.valuation[3].text).toBe("对。熔成银料的话……四枚银币吧。");
-  expect(JSON.stringify(SHOP_FIRST_VISIT)).not.toMatch(/契约符|买不起的东西别摆出来|看看又不要钱/);
+  expect(JSON.stringify(SHOP_FIRST_VISIT)).not.toMatch(/契约符|买不起的东西别摆出来|看看又不要钱|克雷格|旧庄园|人偶/);
+  for (const line of Object.values(shopVisitLines).flat()) expect(line.text).not.toMatch(/[（）()]/);
 });
 
 it("keeps earlier dialogue in the log across transactions without leaking the unchosen branch", () => {

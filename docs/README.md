@@ -24,7 +24,8 @@
 | 记忆 | [视觉与交互](design/MEMORY_PANEL_UI.md) · [事件／幕／切片、来源与回想](architecture/MEMORY_NARRATIVE_AND_REPLAY.md) · [三张原始参考](design/memory-journal-2026-09-30/README.md) |
 | 图鉴 | [观察草图、布局与收录存档合同](design/CODEX_PANEL_UI.md) · [设计参考与 AI 线稿来源](design/codex-concept-2026-10-02/README.md)；正式入口与三阶段收录已接入 |
 | 经济／商店 | [货币设定与旧数值基线](design/ECONOMY_BASELINE_B.md) · [九件装备与进度货架](design/SHOP_FIRST_WAVE_ITEMS.md) · [战备、交易与结算](GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算) |
-| 普通远征 | [溶洞路线与美术](design/TIDE_REEF_DUNGEON.md) · [正式掉落表](design/ORDINARY_DUNGEON_DROPS.md) · [庄园设计来源](design/OLD_MANOR_DESIGN.md) |
+| 普通远征 | [溶洞路线与美术](design/TIDE_REEF_DUNGEON.md) · [正式掉落表](design/ORDINARY_DUNGEON_DROPS.md) · [庄园设计来源](design/OLD_MANOR_DESIGN.md) · [远征叙事与战斗联动标准（待实施）](design/EXPEDITION_NARRATIVE_COMBAT_STANDARD.md) |
+| 角色与认知 | [角色好感、分阶段人设与艾比希斯核心认知养成规划（待实施）](design/CHARACTER_PROGRESSION_AND_ABYSSA_COGNITION.md) · [艾比希斯跨设定语料复现调查](design/ABYSSA_LIMINAL_ARCHETYPE_SURVEY.md) |
 | 洋馆 | [日度编排与动态站位](design/MANSION_DAILY_ROLLOVER_AND_DYNAMIC_SCHEDULE.md) · [材质处理](design/MANSION_MATERIAL_PASS.md) |
 | AIRP | [宿主、双串行、交付与恢复](architecture/LLM_AND_AIRP.md) · [模型和真实请求复核](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md) |
 | GM 与写手 | [作品导演手册](../src/koma-app/SKILL.md) · [写手预设](../src/koma-app/writer-preset.ts) · [世界书投影](../src/koma-app/lore.ts) · [生活指导原文](../st/setting/airp_household_guidance.md) |

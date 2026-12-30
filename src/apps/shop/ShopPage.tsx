@@ -36,7 +36,7 @@ function ShopScene() {
       embedded: true, funds: shop.funds, crystals: shop.crystals, busy: state.status !== "ready", available: shop.available,
       navigation: <CampaignPanel/>, scrapPrice: record.contentRef.contentVersion >= 17 ? 2 : undefined,
       unlockNote: record.contentRef.contentVersion >= 29 && (shop.lockedEquipmentCount ?? 0) > 0
-        ? `通关潮声溶洞或克雷格旧庄园后，货架将常驻解锁其余 ${shop.lockedEquipmentCount} 件装备。`
+        ? `通关更多远征区域后，货架将常驻解锁其余 ${shop.lockedEquipmentCount} 件装备。`
         : undefined,
       initialMode: new URLSearchParams(routeSearch()).get("mode") === "appraise" ? "appraise" : "buy",
       loot: shop.loot ? {

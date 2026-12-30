@@ -198,7 +198,7 @@ export function ManorBattleBinding({reviewing = false, ...props}: ExpeditionBatt
     initialBattleMotion={scene && (transition.entry !== "navigation" || transition.battleEntrance !== "open-box" || settlement) ? "fade" : undefined}
     openingBlocked={transition.isTransitioning || !!scene && !sceneReady}/>
     {ordinary && battle && !reviewing && v.expedition && sceneReady && !transition.isTransitioning &&
-      !p.pendingRoom && !p.presenting && !p.busy && <BattleEncounter/>}
+      !p.pendingRoom && !p.presenting && <BattleEncounter/>}
     {/* Tutorial pickups survive the immediate battle → return-story boundary. */}
     {tutorial && <AbyssaProvider className="tutorial-reward-feedback" hidden={!!lootResult}><SceneFeedback dock entries={lootResult ? [] : lootFeedback.entries.slice(0, 4)} edge="right"
       className="battle-loot-feedback" paused={!!lootResult || transition.isTransitioning} onDismiss={lootFeedback.dismiss}/></AbyssaProvider>}

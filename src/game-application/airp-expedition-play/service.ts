@@ -61,7 +61,7 @@ export function validateNodeSnapshot(s: NodeSnapshot) {
         j.triggerSources[0].runId === s.program.runId && j.text && j.stage.textHash === lowHash(j.text) &&
         j.text.lines.length && j.shown && j.text.choices.length >= 2 && j.text.choices.length <= 3 &&
         (j.status === "completed") === !!j.selected &&
-        j.text.lines.every(line => line.speaker === "narrator" || j.node.actorIds.includes(line.speaker)),
+        j.text.lines.every(line => line.speaker === "narrator" || line.speaker === "kael" || j.node.actorIds.includes(line.speaker)),
         "Invalid Stage encounter performance");
     } else if (j.text) { const raw = j.attempts.find(a => a.stage === "formatting" && (a.status === "succeeded" || a.id === j.formattingRevalidation?.attemptId))?.output; check(raw && lowHash(acceptLowText(raw, nodeWriting(j), j.frame!, readerVersion(j), j.formatVersion)) === lowHash(j.text), "AVG differs from raw formatter"); }
     check(lowHash(j.writingWarnings) === lowHash(nodeWriting(j) ? acceptLowDraft(nodeWriting(j), j.frame!, readerVersion(j)).warnings : []), "Writing protocol warnings were concealed");

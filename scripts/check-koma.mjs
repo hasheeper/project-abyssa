@@ -366,6 +366,24 @@ async function writer() {
   assert.deepEqual(turn.decode(paired.replaceAll('\n<', '<')), extrasDecoded);
   assert.deepEqual(turn.decode(paired.replace('「交给我吧」', '\n「交给我吧」\n')), extrasDecoded);
   assert.deepEqual(turn.decode(pureChineseExtras.replace('/>「', '/>\n「')), extrasDecoded);
+  const choiceHeaderPlain = pureChineseExtras.replace(
+    '<choice/>「交给我吧」\n<choice/>先问清楚位置\n<end/>',
+    '<choice/>\n「交给我吧」\n先问清楚位置\n<end/>',
+  );
+  const choiceHeaderBulleted = pureChineseExtras.replace(
+    '<choice/>「交给我吧」\n<choice/>先问清楚位置\n<end/>',
+    '<choice/>\n-「交给我吧」\n- 先问清楚位置\n<end/>',
+  );
+  assert.deepEqual(turn.decode(choiceHeaderPlain), extrasDecoded);
+  assert.deepEqual(turn.decode(choiceHeaderBulleted), extrasDecoded);
+  assert.deepEqual(
+    turn.decode(choiceHeaderBulleted.replace('<suggest_close/>\n', '').replace('<end/>', '<suggest_close/>\n<end/>')),
+    extrasDecoded,
+  );
+  assert.throws(() => turn.decode(pureChineseExtras.replace(
+    '<choice/>「交给我吧」\n<choice/>先问清楚位置\n<end/>',
+    '<choice/>\n-「交给我吧」\n<end/>',
+  )), /缺少可选回应/);
   assert.throws(() => turn.decode(paired.replace('先问清楚位置', '<cue speaker="kael"/>别动')));
   assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'speaker="kael" speaker="elora"')));
   assert.equal(turn.decode(paired.replace('她嘴里念叨着', '')).value.lines[0].text, '「旧药箱」三个字，把布袋系紧。');

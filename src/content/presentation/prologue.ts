@@ -68,7 +68,7 @@ export const PROLOGUE_SHOTS: readonly PrologueShot[] = [
   { id: "A2-01", name: "战壕", act: 2, image: cg("05-muddy-trenches"), duration: 6000, delay: 1900, transition: 600,
     camera: move(frame(1.015, .5, .50), frame(1.035, .5, .48), 6000, 2.3), effect: "rain",
     beats: [
-      {"text": "王都的文书上，把这趟出征叫作‘第四次圣战’。"},
+      {"text": "王都的文书上，把这趟出征叫作“第四次圣战”。"},
       {"text": "但大军停在边境要塞后面，真正被赶过界线、推进这片烂泥里的……只有我们。"}
     ] },
   { id: "A2-02", name: "营火", act: 2, image: cg("06-rainy-campfire"), duration: 7000, delay: 800, transition: 600,

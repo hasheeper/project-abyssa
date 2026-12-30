@@ -84,10 +84,8 @@
         },
         {
           "id": "S3-1.screen.1.page.2",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "emotion": "neutral",
-          "text": "（……看来他们也没什么余裕。追上不难。）"
+          "kind": "narration",
+          "text": "看来他们跑得很仓促，追上不难。"
         }
       ]
     },
@@ -100,14 +98,14 @@
         {
           "id": "S3-1.screen.2",
           "kind": "narration",
-          "text": "山壁下方的阴影一阵蠕动，冷不丁滑出两团灰蒙蒙的软泥，啪嗒瘫在洞口正中，截断了拖痕。"
+          "text": "山壁阴影里一阵蠕动，滑出两团灰蒙蒙的软泥，啪嗒瘫在洞口正中，挡住了拖痕。"
         },
         {
           "id": "S3-1.screen.2.page.1",
           "kind": "dialogue",
           "actorId": "elora",
           "emotion": "surprised",
-          "text": "哇……！？软、软泥……？",
+          "text": "哇……！软、软泥……？",
           "stage": [
             {
               "actorId": "elora",
@@ -148,7 +146,7 @@
           "kind": "dialogue",
           "actorId": "kororo",
           "emotion": "displeased",
-          "text": "……哈啊。靴子上全是泥了……。队长，快点清出路来。",
+          "text": "哈啊……靴子上全是泥了。队长，快点清出路来。",
           "stage": [
             {
               "actorId": "kororo",
@@ -203,7 +201,7 @@
           "kind": "dialogue",
           "actorId": "elora",
           "emotion": "serious",
-          "text": "……洞里的潮气，比想的还重……。得快点……找到才行……。",
+          "text": "洞里的潮气，比想的还重……得快点找到才行。",
           "stage": [
             {
               "actorId": "elora",
@@ -223,12 +221,12 @@
         {
           "id": "S3-2.screen.2",
           "kind": "narration",
-          "text": "越过洞口狭窄的石棱，海风的呼啸骤然被岩壁切断。幽暗深处冷不丁传来铁器擦过碎石的拖音，间杂着几句粗野的催促。"
+          "text": "绕过洞口的窄石棱，外头的海风声立刻闷了下来。洞穴深处传来铁器擦过碎石的刮响，夹杂着几声催促。"
         },
         {
           "id": "S3-2.screen.2.page.1",
           "kind": "narration",
-          "text": "诺玛脚步无声一刹，手掌向下一压，整个人贴伏在潮湿的岩壁阴影里。"
+          "text": "诺玛脚下一停，压低手掌示意，顺势贴进潮湿的岩壁阴影里。"
         },
         {
           "id": "S3-2.screen.2.page.2",
@@ -269,7 +267,7 @@
         {
           "id": "S3-2.screen.3.page.1",
           "kind": "narration",
-          "text": "{{user}}（朝前打了个推进手势，剑刃出鞘半寸）。"
+          "text": "{{user}}朝前打了个推进手势，剑刃出鞘半寸。"
         }
       ]
     },
@@ -287,14 +285,14 @@
         {
           "id": "S3-3.screen.1.page.1",
           "kind": "narration",
-          "text": "呼啸的穿堂风骤然被山壁切断，只剩下下层石缝里海水倒灌的咕嘟声，沉闷而潮湿。"
+          "text": "这处凹岩挡住了穿堂海风，只剩下层石缝里海水倒灌的咕嘟声。"
         },
         {
           "id": "S3-3.screen.1.page.2",
           "kind": "dialogue",
           "actorId": "kororo",
           "emotion": "neutral",
-          "text": "……哈啊……腿好沉……。真的一步都不想往上爬了……。",
+          "text": "哈啊……腿好沉，真的一步都不想往上爬了……",
           "stage": [
             {
               "actorId": "kororo",
@@ -322,7 +320,7 @@
           "kind": "dialogue",
           "actorId": "kororo",
           "emotion": "flustered",
-          "text": "（把缩回来的脚尖藏进袍子底下，视线微晃）……没有啦。……就只是想坐着而已。",
+          "text": "……没有啦。就只是想坐着而已。",
           "stage": [
             {
               "actorId": "kororo",
@@ -347,7 +345,7 @@
         {
           "id": "S3-3.screen.2.page.1",
           "kind": "narration",
-          "text": "那是一只被粗暴扯断背带的硬皮行囊，死死卡在礁石缝中，铜锁扣上糊满了惨白的海盐。"
+          "text": "那是一只扯断了背带的硬皮行囊，紧紧卡在礁石缝里，铜锁扣糊满白盐。"
         },
         {
           "id": "S3-3.screen.2.page.2",
@@ -376,7 +374,7 @@
           "kind": "dialogue",
           "actorId": "norma",
           "emotion": "wry",
-          "text": "……来喽来喽。带子都扯断了落荒而逃，倒还留了个便宜锁。……马上就好。",
+          "text": "来了来了。带子都扯断了，倒还上着个便宜锁。……马上就好。",
           "stage": [
             {
               "actorId": "norma",
@@ -392,10 +390,8 @@
         },
         {
           "id": "S3-3.screen.3.page.2",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "emotion": "neutral",
-          "text": "（……拿不准里面藏着什么机关的时候，交给诺玛是最稳当的。）"
+          "kind": "narration",
+          "text": "拿不准里面藏着什么机关的时候，交给诺玛是最稳当的。"
         }
       ]
     },
@@ -413,14 +409,14 @@
         {
           "id": "S3-4.screen.1.page.1",
           "kind": "narration",
-          "text": "尤斯缇丝第一个贴上转角的掩体，目光越过石棱骤然一凝，压低了剑锋。"
+          "text": "尤斯缇丝先贴上转角掩体，越过石棱看了一眼，立刻压低剑锋。"
         },
         {
           "id": "S3-4.screen.1.page.2",
           "kind": "dialogue",
           "actorId": "eustice",
           "emotion": "serious",
-          "text": "……慌了手脚呢。里面那两张弩，连弦都还没绞到底。",
+          "text": "他们自己先乱了。里面那两张弩，连弦都还没绞到底。",
           "stage": [
             {
               "actorId": "eustice",
@@ -440,14 +436,14 @@
         {
           "id": "S3-4.screen.2",
           "kind": "narration",
-          "text": "石台深处无路可退。匪首粗重地喘着粗气，反握砍刀堵在中央；两侧的弩手正手忙脚乱地摇着绞盘挂弦，金属棘轮在洞窟里发出刺耳的咔咔声。"
+          "text": "石台深处无路可退。匪首喘着粗气，反握砍刀堵在正中；两侧弩手手忙脚乱地摇着绞盘挂弦，金属棘轮咔咔作响。"
         },
         {
           "id": "S3-4.screen.2.page.1",
           "kind": "dialogue",
           "actorId": "elora",
           "emotion": "serious",
-          "text": "……火印木箱，居然放离火把那么近……！",
+          "text": "火印木箱，居然放离火把那么近！",
           "stage": [
             {
               "actorId": "elora",
@@ -466,7 +462,7 @@
             {
               "actorId": "kororo",
               "emotion": "serious",
-              "direction": "死鱼眼冷冷盯着箱堆，握杖的指节微微泛白"
+              "direction": "半睁着眼冷冷盯着箱堆，握杖的指节微微泛白"
             }
           ]
         }
@@ -481,14 +477,12 @@
         {
           "id": "S3-4.screen.3",
           "kind": "narration",
-          "text": "药箱与书箱被当成值钱硬货堆在干燥处。而那个系得齐整细密的油纸包袱，却像擦脚布一样被随手扔在箱堆顶上，任由洞顶淌下的咸水滴在油纸上。"
+          "text": "药箱与书箱被当成值钱货垫在干燥处，那个系得齐整的油纸包袱却被随手丢在最顶上，任由洞顶渗下的咸水一滴滴砸在油纸上。"
         },
         {
           "id": "S3-4.screen.3.page.1",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "emotion": "neutral",
-          "text": "（……最上头的油纸包袱，跟破抹布一样随手扔在顶上。……那帮家伙，根本不知道自己搬走的是什么东西。）"
+          "kind": "narration",
+          "text": "那帮家伙根本不知道自己随手抢走的是什么东西。"
         },
         {
           "id": "S3-4.screen.3.page.2",
@@ -582,14 +576,14 @@
         {
           "id": "S3-5.screen.2.page.1",
           "kind": "narration",
-          "text": "油纸包袱还被随手压在药箱顶上。{{user}}伸手去取，索性连箱带包一并端起——入手一沉，是实打实的分量。"
+          "text": "油纸包袱还压在药箱顶上。{{user}}顺手连箱带包一并端起，入手颇沉。"
         },
         {
           "id": "S3-5.screen.2.page.2",
           "kind": "dialogue",
           "actorId": "elora",
           "emotion": "smile",
-          "text": "啊……这份是艾洛拉的。队长拿毛毯那边就好。",
+          "text": "啊……这份是艾洛拉的。{{user}}拿毛毯那边就好。",
           "stage": [
             {
               "actorId": "elora",
@@ -600,17 +594,8 @@
         },
         {
           "id": "S3-5.screen.2.page.3",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "emotion": "neutral",
-          "text": "（……早知道会这样。……可她抱得比我稳当多了。）",
-          "stage": [
-            {
-              "actorId": "kael",
-              "emotion": "neutral",
-              "direction": "手里只剩下那个轻飘飘的油纸包袱"
-            }
-          ]
+          "kind": "narration",
+          "text": "手里只剩下那个轻飘飘的油纸包袱。早知道会这样，可她抱得比自己稳当多了。"
         },
         {
           "id": "S3-5.screen.2.page.4",
@@ -643,7 +628,7 @@
         {
           "id": "S3-5.screen.2.page.6",
           "kind": "narration",
-          "text": "{{user}}（将油纸包袱在胸前系紧，打了个出发的手势）。"
+          "text": "{{user}}将油纸包袱在胸前系紧，打了个出发的手势。"
         }
       ]
     },
@@ -661,14 +646,12 @@
         {
           "id": "S3-5.screen.3.page.1",
           "kind": "narration",
-          "text": "全员踩着涌入的海水迅速穿出洞口。迎面的海风依然微凉，但{{user}}胸前的皮囊深处，那一小团安静的黑泥在隔着油纸触到毛毯的气息后，极轻微地翻了个身，透出一抹安稳的微温。"
+          "text": "众人踩着涌入的海水穿出洞口。外头海风仍凉，{{user}}胸前皮囊里那团黑泥隔着油纸嗅到旧毛毯的气息，轻轻动了一下，稳稳暖了起来。"
         },
         {
           "id": "S3-5.screen.3.page.2",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "emotion": "neutral",
-          "text": "（……顶重要的东西，已经回到手里了。……该回去了。）"
+          "kind": "narration",
+          "text": "顶重要的东西已经回到手里了，该回去了。"
         }
       ]
     },
@@ -681,24 +664,24 @@
         {
           "id": "S4-1.screen.1",
           "kind": "narration",
-          "text": "厚重的门扉合拢，咸腥的海风被彻底截断在门外。壁炉炭火噼啪微响，前厅早已弥漫着柑橘红茶的冷香。"
+          "text": "厚重的门扉合拢，将咸腥海风挡在门外。壁炉炭火轻响，前厅飘着柑橘红茶的淡香。"
         },
         {
           "id": "S4-1.screen.1.page.1",
           "kind": "narration",
-          "text": "腰间的皮囊微微一松。一路护在里头的那团小黑泥像终于到家似的钻了出来，轻巧滑落脚边，噗哟一下贴着地板溜进阴影，无声融回了沙发底下。"
+          "text": "腰间的皮囊一松，里头那团小黑泥钻了出来，落地后贴着地板滑进阴影，溜回沙发底下。"
         },
         {
           "id": "S4-1.screen.1.page.2",
           "kind": "narration",
-          "text": "细红的魔力丝线擦着地面掠过，粗麻泥垫在众人靴底分毫不差地铺开。通往后院的泥道侧门，不知何时已虚掩着一掌宽。"
+          "text": "细红丝线贴地掠过，粗麻泥垫稳稳铺到众人脚下。通往后院的侧门也不知何时虚掩出了一掌宽。"
         },
         {
           "id": "S4-1.screen.1.page.3",
           "kind": "dialogue",
           "actorId": "elora",
           "emotion": "joy",
-          "text": "玛丽埃塔小姐，后院借用啦！午饭前一定回来……！",
+          "text": "玛丽埃塔姐姐，后院借用啦！午饭前一定回来！",
           "stage": [
             {
               "actorId": "elora",
@@ -736,14 +719,14 @@
           "kind": "dialogue",
           "actorId": "eustice",
           "emotion": "serious",
-          "text": "哨所那帮家伙，下午我再去慢慢收拾。……你怀里那个也是，还不快给那个贪睡神送过去。"
+          "text": "哨所那边，下午我再去算账。你怀里那件也赶紧送过去吧，别让沙发上那位等急了。"
         },
         {
           "id": "S4-1.screen.1.page.8",
           "kind": "dialogue",
           "actorId": "marietta",
           "emotion": "neutral",
-          "text": "分毫不差的准时归来，诸位辛苦了。……{{user}}大人，在为您拂拭外衣的间隙，那包袱请暂交我查验。",
+          "text": "诸位回来得正好，辛苦了。勇者大人，包袱请先交给我清理一下外面的泥渍吧。",
           "stage": [
             {
               "actorId": "marietta",
@@ -770,7 +753,7 @@
           "kind": "dialogue",
           "actorId": "kororo",
           "emotion": "neutral",
-          "text": "……嗯。没磕角，墨也没洇开。……是真迹。"
+          "text": "……嗯，没磕角，墨也没洇开。是正本。"
         },
         {
           "id": "S4-1.screen.2.page.2",
@@ -804,7 +787,7 @@
         {
           "id": "S4-1.screen.2.page.6",
           "kind": "narration",
-          "text": "从天没亮折腾到现在的第一口热食落肚，她整个人像只吃饱的野猫，懒散地往椅背上一陷，半眯起眼不再吭声。"
+          "text": "天没亮折腾到现在，头一口热食落肚，她往椅背上一靠，半眯起眼不再吭声。"
         }
       ]
     },
@@ -834,33 +817,38 @@
         {
           "id": "S4-1.screen.3.page.3",
           "kind": "narration",
-          "text": "阴影深处的银发无声滑落，鼻尖凑上去碰了碰，两道极浅的眉头微微蹙起。"
+          "text": "阴影里银发滑落，她凑近毛毯碰了碰鼻尖，眉头微微蹙起。"
         },
         {
           "id": "S4-1.screen.3.page.4",
-          "kind": "dialogue",
-          "actorId": "abyssa",
-          "emotion": "neutral",
-          "text": "……（耸了耸鼻尖轻嗅）……。"
+          "kind": "narration",
+          "text": "她耸了耸鼻尖，轻轻嗅了两下。",
+          "stage": [
+            {
+              "actorId": "abyssa",
+              "emotion": "neutral",
+              "aside": "轻嗅"
+            }
+          ]
         },
         {
           "id": "S4-1.screen.3.page.5",
           "kind": "dialogue",
           "actorId": "abyssa",
           "emotion": "neutral",
-          "text": "……是原来的那个。……但是。"
+          "text": "是原来的那个。……但是。"
         },
         {
           "id": "S4-1.screen.3.page.6",
           "kind": "dialogue",
           "actorId": "abyssa",
           "emotion": "displeased",
-          "text": "……好凉。"
+          "text": "好凉。"
         },
         {
           "id": "S4-1.screen.3.page.7",
           "kind": "narration",
-          "text": "话音未落，脚下的黑泥毫无征兆地翻涌而起，直接缠紧了{{user}}的手腕，猛地向下一沉，将{{user}}整个人结结实实地拽得陷进了沙发里。"
+          "text": "话音未落，脚下的黑泥忽然涌起，一把缠住{{user}}的手腕往下沉力，将人结结实实地拽进了沙发里。"
         },
         {
           "id": "S4-1.screen.3.page.8",
@@ -869,10 +857,16 @@
         },
         {
           "id": "S4-1.screen.3.page.9",
-          "kind": "dialogue",
-          "actorId": "abyssa",
-          "emotion": "closed",
-          "text": "……（蹭蹭）……。"
+          "kind": "narration",
+          "text": "她在颈侧慢吞吞地蹭了两下。",
+          "stage": [
+            {
+              "actorId": "abyssa",
+              "emotion": "closed",
+              "motion": "nod",
+              "aside": "蹭蹭"
+            }
+          ]
         },
         {
           "id": "S4-1.screen.3.page.10",

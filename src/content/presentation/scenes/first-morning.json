@@ -130,7 +130,7 @@
           "id": "morning.1.2",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……唔……勇者。……还要睡，要去哪里。",
+          "text": "……唔。勇者，还要睡……要去哪里。",
           "emotion": "closed"
         }
       ]
@@ -144,7 +144,7 @@
         {
           "id": "morning.1.3",
           "kind": "narration",
-          "text": "煎蛋和香肠散发着油脂的热气。黑泥触手悄悄探向餐盘，被木叉轻轻一敲，缩了回去。",
+          "text": "盘里的煎蛋和香肠还冒着热气。一缕黑泥悄悄探向盘沿，被木叉轻轻一敲，缩了回去。",
           "sound": "wood"
         }
       ]
@@ -159,7 +159,7 @@
           "id": "morning.1.4",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……用叉子，很费劲。……直接吃不行吗。",
+          "text": "用叉子，很费劲。……直接吃不行吗。",
           "emotion": "displeased"
         }
       ]
@@ -280,7 +280,7 @@
             "id": "morning.choice.breakfast.reaction.2.A",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……好麻烦，叉不起来。……勇者很烦。",
+            "text": "好麻烦，叉不起来。……勇者很烦。",
             "emotion": "wry"
           }
         ],
@@ -289,7 +289,7 @@
             "id": "morning.choice.breakfast.reaction.2.B",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……拿回来。",
+            "text": "拿回来。",
             "emotion": "surprised"
           }
         ],
@@ -298,7 +298,7 @@
             "id": "morning.choice.breakfast.reaction.2.C",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……嗯。好吃。……香肠也要。",
+            "text": "……嗯，好吃。香肠也要。",
             "emotion": "joy"
           }
         ]
@@ -349,7 +349,7 @@
                 "actorId": "abyssa",
                 "emotion": "joy",
                 "motion": "nod",
-                "aside": "（嚼嚼）"
+                "aside": "嚼嚼"
               }
             ]
           }
@@ -386,7 +386,7 @@
           "id": "morning.2.12",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "早安，{{user}}大人。今晨您依旧醒得很准时。",
+          "text": "早安，勇者大人。今晨您依旧醒得很准时。",
           "emotion": "neutral"
         }
       ]
@@ -415,7 +415,7 @@
           "id": "morning.2.14",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "尚在规矩之中。",
+          "text": "一切如常。",
           "emotion": "serious"
         },
         {
@@ -465,7 +465,7 @@
           "id": "morning.2.17",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……玛丽埃塔，总是管这么细。",
+          "text": "玛丽埃塔，总是管这么细。",
           "emotion": "displeased"
         }
       ]
@@ -487,7 +487,7 @@
           "id": "morning.2.18.page.1",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "另外，沙发上那领旧毛毯磨损显眼。今晨已送往工坊缝补。",
+          "text": "另外，沙发上那条旧毛毯边缘磨得厉害，今晨已送去工坊缝补。",
           "emotion": "neutral"
         }
       ]
@@ -502,7 +502,7 @@
           "id": "morning.2.19",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "傍晚的班车会送回，请您宽心。",
+          "text": "傍晚的班车会带回来，请放心。",
           "emotion": "neutral"
         }
       ]
@@ -545,7 +545,7 @@
           "id": "morning.3.21.page.1",
           "kind": "dialogue",
           "actorId": "eustice",
-          "text": "王都那帮少爷兵，纪律松得没边了。",
+          "text": "王都派来那批守备，军纪松散得不像话。",
           "emotion": "angry"
         }
       ]
@@ -571,9 +571,8 @@
         },
         {
           "id": "morning.3.22.page.1",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "text": "（……尤斯缇丝。每天晨练回来，不找点由头抱怨两句就浑身难受。）"
+          "kind": "narration",
+          "text": "尤斯缇丝每天晨练回来，不找点由头抱怨两句就浑身难受。"
         }
       ]
     },
@@ -587,7 +586,7 @@
           "id": "morning.3.23",
           "kind": "dialogue",
           "actorId": "eustice",
-          "text": "下午我亲自去一趟。再不把皮绷紧，全得变成混日子的软骨头。",
+          "text": "下午我亲自去一趟。再不立立规矩，岗哨都要形同虚设了。",
           "emotion": "serious"
         },
         {
@@ -692,7 +691,7 @@
           {
             "id": "morning.choice.training.reaction.2.A",
             "kind": "narration",
-            "text": "端起来一口气喝了个底朝天，才把杯子放下"
+            "text": "她端起杯子一口气喝干，才把杯底磕回桌面。"
           },
           {
             "id": "morning.choice.training.reaction.2.A.page.1",
@@ -713,7 +712,7 @@
           {
             "id": "morning.choice.training.reaction.2.B.page.1",
             "kind": "narration",
-            "text": "低头看见泥印，靴子触电一样猛地往后缩了半步"
+            "text": "她低头看见泥印，鞋尖立刻往后缩了半步。"
           },
           {
             "id": "morning.choice.training.reaction.2.B.page.2",
@@ -727,13 +726,13 @@
           {
             "id": "morning.choice.training.reaction.2.C",
             "kind": "narration",
-            "text": "一把握住油石在掌心转了一圈，下巴高高扬起"
+            "text": "她一把握住油石在掌心转了一圈，下巴高高扬起。"
           },
           {
             "id": "morning.choice.training.reaction.2.C.page.1",
             "kind": "dialogue",
             "actorId": "eustice",
-            "text": "那帮少爷兵落在我手里，可没好果子吃。",
+            "text": "落在我手里，他们今天别想轻轻松松下岗。",
             "emotion": "confident"
           }
         ]
@@ -750,13 +749,13 @@
           {
             "id": "morning.choice.training.reaction.3.A",
             "kind": "narration",
-            "text": "嘴角忍不住想扬起来，又硬生生压下去，抱起胳膊偏过头"
+            "text": "她嘴角忍不住想扬起来，又硬生生压下去，抱起胳膊偏过头。"
           },
           {
             "id": "morning.choice.training.reaction.3.A.page.1",
             "kind": "dialogue",
             "actorId": "eustice",
-            "text": "……算你有点眼力见。",
+            "text": "……算你还懂点事。",
             "emotion": "wry"
           }
         ],
@@ -764,13 +763,13 @@
           {
             "id": "morning.choice.training.reaction.3.B",
             "kind": "narration",
-            "text": "气急败坏地一把拉开椅子坐下"
+            "text": "她气急败坏地一把拉开椅子坐下。"
           },
           {
             "id": "morning.choice.training.reaction.3.B.page.1",
             "kind": "dialogue",
             "actorId": "eustice",
-            "text": "……真是的，一大早就抓人把柄，讨厌鬼。",
+            "text": "……真是的，一大早就专挑别人错处，烦死了。",
             "emotion": "panicked"
           }
         ],
@@ -778,13 +777,13 @@
           {
             "id": "morning.choice.training.reaction.3.C",
             "kind": "narration",
-            "text": "拉开椅子大步坐下，语气里满是藏不住的跃跃欲试"
+            "text": "她拉开椅子大步坐下，语气里满是藏不住的跃跃欲试。"
           },
           {
             "id": "morning.choice.training.reaction.3.C.page.1",
             "kind": "dialogue",
             "actorId": "eustice",
-            "text": "——等着看吧，明天交接前，我让他们连靴带都系得跟教科书一样齐。",
+            "text": "等着看吧，明天换防前，我让他们连靴带都按军校规制系齐。",
             "emotion": "confident"
           }
         ]
@@ -820,21 +819,20 @@
           "id": "morning.4.30",
           "kind": "dialogue",
           "actorId": "kororo",
-          "text": "……哈啊……。队长——，把遮光帘拉一下嘛……好晃眼。",
+          "text": "……哈啊……队长——把遮光帘拉一下嘛，好晃眼。",
           "emotion": "closed"
         },
         {
           "id": "morning.4.30.page.1",
           "kind": "dialogue",
           "actorId": "kororo",
-          "text": "……帝都寄过来的书箱，到了没啊？",
+          "text": "王都寄过来的书箱，到了没啊？",
           "emotion": "closed"
         },
         {
           "id": "morning.4.30.page.2",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "text": "（……柯萝萝。平日里日上三竿都叫不醒，今天起这么早，果然全是为了那几本古籍。）"
+          "kind": "narration",
+          "text": "柯萝萝平日里日上三竿都叫不醒，今天起这么早，果然全是为了那几本古籍。"
         },
         {
           "id": "morning.4.30.page.3",
@@ -853,7 +851,7 @@
           "id": "morning.4.30.page.5",
           "kind": "dialogue",
           "actorId": "kororo",
-          "text": "那柯萝萝不行了……精力耗尽了，要去沙发上融化了……",
+          "text": "那柯萝萝撑不住了……我要去沙发上摊着了……",
           "emotion": "closed"
         }
       ]
@@ -902,7 +900,7 @@
         {
           "id": "morning.4.33",
           "kind": "narration",
-          "text": "她伸手把黑泥往外扒拉，刚推开半寸，黑泥像果冻一样又弹了回来。"
+          "text": "她伸手把黑泥往外扒拉，刚推开半寸，那团黑泥又软软地弹了回来。"
         }
       ]
     },
@@ -916,7 +914,7 @@
           "id": "morning.4.34",
           "kind": "dialogue",
           "actorId": "kororo",
-          "text": "……队长——。泥巴耍赖，占着地方不肯挪窝……",
+          "text": "队长——泥巴占着地方不肯让开……",
           "emotion": "displeased"
         }
       ]
@@ -945,13 +943,13 @@
         {
           "id": "morning.4.36",
           "kind": "narration",
-          "text": "黑泥噗哟一下，把柯萝萝整个人往外平移着拱开半尺。"
+          "text": "黑泥鼓起一角，顺势把柯萝萝往外拱开半尺。"
         },
         {
           "id": "morning.4.36.page.1",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……去地上睡。",
+          "text": "去地上睡。",
           "emotion": "neutral"
         }
       ]
@@ -1014,7 +1012,7 @@
           "id": "morning.5.40",
           "kind": "dialogue",
           "actorId": "elora",
-          "text": "{{user}}先生……上周的止血药剂，超支了三十个铜板。",
+          "text": "{{user}}……上周的止血药剂，超支了三十个铜板。",
           "emotion": "flustered"
         }
       ]
@@ -1034,9 +1032,8 @@
         },
         {
           "id": "morning.5.41.page.1",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "text": "（……艾洛拉。平时买一捆葱都要磨半天嘴皮子，唯独买药和绷带，从来舍得下血本。）"
+          "kind": "narration",
+          "text": "艾洛拉平时为几个铜板能跟商贩磨半天，唯独置办药材和绷带，向来不肯省。"
         }
       ]
     },
@@ -1136,7 +1133,7 @@
             "id": "morning.choice.ledger.reaction.2.A",
             "kind": "dialogue",
             "actorId": "elora",
-            "text": "诶……？可、可以吗？",
+            "text": "诶？可、可以吗？",
             "emotion": "flustered"
           }
         ],
@@ -1154,7 +1151,7 @@
             "id": "morning.choice.ledger.reaction.2.C",
             "kind": "dialogue",
             "actorId": "elora",
-            "text": "噫……！那、那个贴个内衬还能穿的！",
+            "text": "啊……那、那个缝块内衬还能穿的！",
             "emotion": "panicked"
           }
         ]
@@ -1171,13 +1168,13 @@
           {
             "id": "morning.choice.ledger.reaction.3.A",
             "kind": "narration",
-            "text": "她悄悄松了一大口气，双手攥紧围裙，抿着嘴笑起来"
+            "text": "她悄悄松了一大口气，双手攥紧围裙，抿着嘴笑起来。"
           },
           {
             "id": "morning.choice.ledger.reaction.3.A.page.1",
             "kind": "dialogue",
             "actorId": "elora",
-            "text": "……谢谢您，{{user}}先生。",
+            "text": "……谢谢您，{{user}}。",
             "emotion": "smile"
           }
         ],
@@ -1185,7 +1182,7 @@
           {
             "id": "morning.choice.ledger.reaction.3.B",
             "kind": "narration",
-            "text": "她忍不住原地垫了垫脚，眼睛亮晶晶的"
+            "text": "她忍不住原地垫了垫脚，眼睛亮晶晶的。"
           },
           {
             "id": "morning.choice.ledger.reaction.3.B.page.1",
@@ -1199,13 +1196,13 @@
           {
             "id": "morning.choice.ledger.reaction.3.C",
             "kind": "narration",
-            "text": "她慌慌张张把磨损的袖口往后藏了藏，耳根都红透了"
+            "text": "她慌慌张张把磨损的袖口往后藏了藏，耳根都红透了。"
           },
           {
             "id": "morning.choice.ledger.reaction.3.C.page.1",
             "kind": "dialogue",
             "actorId": "elora",
-            "text": "公家的账目可是一枚铜板都不能乱的……别笑话我了呀。",
+            "text": "小队的账目可是一枚铜板都不能乱的……别笑话我了呀。",
             "emotion": "flustered"
           }
         ]
@@ -1262,7 +1259,7 @@
         {
           "id": "morning.6.50",
           "kind": "narration",
-          "text": "艾比希斯放下了空勺子，无声地滑下椅子，直奔沙发。",
+          "text": "艾比希斯放下空勺子，滑下椅子直奔沙发。",
           "stage": [
             {
               "actorId": "abyssa",
@@ -1282,7 +1279,7 @@
         {
           "id": "morning.7.51",
           "kind": "narration",
-          "text": "那领满是熟悉气息的旧羊毛毯不见了。换上的深蓝厚毯，散发着生羊毛的腥气与刺鼻的防蛀草药味。"
+          "text": "熟悉的那条旧羊毛毯不见了。沙发上换了条深蓝厚毯，满是生羊毛的腥气和刺鼻的防蛀草药味。"
         }
       ]
     },
@@ -1296,7 +1293,7 @@
           "id": "morning.7.52",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "…………。",
+          "text": "……",
           "emotion": "neutral"
         }
       ]
@@ -1338,7 +1335,7 @@
           "id": "morning.7.54.page.1",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……也没有，勇者的味道。",
+          "text": "也没有勇者的味道。",
           "emotion": "serious"
         }
       ]
@@ -1353,7 +1350,7 @@
           "id": "morning.7.55",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "方才向您汇报过了。旧毛毯已送去修缮。在傍晚的班车送回之前，请暂且使用这一领。",
+          "text": "刚才向您汇报过了。旧毛毯已送去缝补，傍晚班车送回前，请先用这条。",
           "emotion": "neutral"
         }
       ]
@@ -1373,20 +1370,20 @@
           "id": "morning.7.56.page.1",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……睡不着。",
+          "text": "睡不着。",
           "emotion": "serious"
         },
         {
           "id": "morning.7.56.page.2",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……好冷。……讨厌这个。",
+          "text": "好冷。……讨厌这个。",
           "emotion": "serious"
         },
         {
           "id": "morning.7.56.page.3",
           "kind": "narration",
-          "text": "脚下的影子毫无征兆地沸腾起来，化作沥青般的稠密黑泥无声漫开。触碰到茶几木腿的瞬间，硬木像被泼了酸水般无声地凹陷化灰。",
+          "text": "脚下的影子骤起波澜，稠黑的泥浆贴着地毯漫开。触到茶几木腿的一瞬，硬木凹陷下去，转眼蚀成细灰。",
           "effect": "pressure",
           "sound": "wood"
         },
@@ -1408,7 +1405,7 @@
           "id": "morning.7.57",
           "kind": "dialogue",
           "actorId": "eustice",
-          "text": "…………！",
+          "text": "……！",
           "emotion": "serious",
           "stage": [
             {
@@ -1422,7 +1419,7 @@
           "id": "morning.7.57.page.1",
           "kind": "dialogue",
           "actorId": "elora",
-          "text": "噫……！",
+          "text": "呜……！",
           "emotion": "panicked",
           "stage": [
             {
@@ -1529,7 +1526,7 @@
           {
             "id": "morning.choice.blanket.reaction.2.A",
             "kind": "narration",
-            "text": "漫开的黑泥微微一顿，像潮水般慢慢缩回了影子底下",
+            "text": "漫开的黑泥微微一顿，像潮水般慢慢缩回了影子底下。",
             "effect": "release",
             "stage": [
               {
@@ -1551,7 +1548,7 @@
           {
             "id": "morning.choice.blanket.reaction.2.B",
             "kind": "narration",
-            "text": "被掌心的体温一按，她浑身极轻微地颤了一下，翻涌的混沌瞬间消散无形",
+            "text": "掌心的体温压下来，她肩头轻轻一颤，脚边翻涌的黑泥随之散了个干净。",
             "effect": "release",
             "stage": [
               {
@@ -1573,7 +1570,7 @@
           {
             "id": "morning.choice.blanket.reaction.2.C",
             "kind": "narration",
-            "text": "宽大的斗篷把她彻底淹没，只露出一小截发丝",
+            "text": "宽大的斗篷把她彻底淹没，只露出一小截发丝。",
             "effect": "release",
             "stage": [
               {
@@ -1604,13 +1601,13 @@
           {
             "id": "morning.choice.blanket.reaction.3.A",
             "kind": "narration",
-            "text": "她把下巴抵在膝盖上，猩红的眼眸慢慢合上大半"
+            "text": "她把下巴抵在膝盖上，猩红的眼眸慢慢合上大半。"
           },
           {
             "id": "morning.choice.blanket.reaction.3.A.page.1",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……要厚的一层。不然不睡。",
+            "text": "要厚的一层。不然不睡。",
             "emotion": "smile"
           }
         ],
@@ -1618,13 +1615,13 @@
           {
             "id": "morning.choice.blanket.reaction.3.B",
             "kind": "narration",
-            "text": "她下意识抬手护住黑角，眼神有些放空地缩回沙发深处"
+            "text": "她下意识抬手护住黑角，眼神有些放空地缩回沙发深处。"
           },
           {
             "id": "morning.choice.blanket.reaction.3.B.page.1",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……傍晚没送来，就不听你的了。",
+            "text": "傍晚没送来，就不听你的了。",
             "emotion": "flustered"
           }
         ],
@@ -1632,13 +1629,13 @@
           {
             "id": "morning.choice.blanket.reaction.3.C",
             "kind": "narration",
-            "text": "隔着厚实的布料，传来深吸了一口气的微弱闷哼声"
+            "text": "隔着厚实的布料，传来深吸了一口气的微弱闷哼声。"
           },
           {
             "id": "morning.choice.blanket.reaction.3.C.page.1",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……勉强，凑合吧。",
+            "text": "……勉强凑合。",
             "emotion": "closed"
           }
         ]
@@ -1653,7 +1650,7 @@
         {
           "id": "morning.7.63",
           "kind": "narration",
-          "text": "阴冷的重压骤然退去，窗外海浪拍打礁石的声音重新清晰起来。"
+          "text": "阴冷的压迫感一收即散，窗外海浪拍打礁石的声音重新传进屋里。"
         }
       ]
     },
@@ -1665,9 +1662,8 @@
       "frames": [
         {
           "id": "morning.7.64",
-          "kind": "dialogue",
-          "actorId": "kael",
-          "text": "（……真行。今天也和平常一个德性。）"
+          "kind": "narration",
+          "text": "还是老样子。"
         }
       ]
     },
@@ -1695,7 +1691,7 @@
         {
           "id": "morning.7.66",
           "kind": "narration",
-          "text": "门厅的方向冷不丁炸开一声木板崩裂的脆响。紧接着，咸湿冰冷的海风夹杂着凌乱的喘息，粗暴地灌进了餐厅。"
+          "text": "门厅那边突然炸开一声门板撞墙的闷响，紧接着一阵急促的脚步声朝餐厅冲来。"
         }
       ]
     },
@@ -1708,7 +1704,7 @@
         {
           "id": "morning.8.67",
           "kind": "narration",
-          "text": "玄关的大门被重重撞在墙壁上，冷硬的海风卷着泥腥味粗暴地刮了进来。",
+          "text": "通向走廊的门被一把推开，咸冷的海风卷着滩涂的泥腥味灌进屋里。",
           "stage": [
             {
               "actorId": "norma",
@@ -1720,7 +1716,7 @@
         {
           "id": "morning.8.67.page.1",
           "kind": "narration",
-          "text": "诺玛扶着门框大口喘着粗气，黑皮短靴上糊满了退潮滩涂的灰黑死泥，左手还死死卡在腰侧的短刀柄上。"
+          "text": "诺玛撑着门框急喘，黑皮短靴糊满灰黑滩泥，左手还按在腰侧的短刀柄上。"
         }
       ]
     },
@@ -1754,7 +1750,7 @@
           "id": "morning.8.69",
           "kind": "dialogue",
           "actorId": "norma",
-          "text": "……哈啊……咳、咳……！BOSS，水……",
+          "text": "哈啊……咳、咳！BOSS，水……",
           "emotion": "displeased"
         }
       ]
@@ -1774,7 +1770,7 @@
         {
           "id": "morning.8.70.page.1",
           "kind": "narration",
-          "text": "她一把夺过去仰头灌了个底朝天，手背抹了把下巴上的水渍，才算把那口气顺过来。"
+          "text": "她接过碗一口气灌完，拿手背抹掉下巴上的茶渍，才算把气顺过来。"
         },
         {
           "id": "morning.8.70.page.2",
@@ -1794,7 +1790,7 @@
         {
           "id": "morning.8.71",
           "kind": "narration",
-          "text": "当啷一声脆响。一根粗沉的断铁销被重重拍在桌面上，上面满是粗暴凿断的凹痕与海腥黑泥。",
+          "text": "当啷一声，一根粗沉的断铁销拍在桌面上，断口留着硬凿的凹痕，沾满海腥黑泥。",
           "sound": "metal",
           "itemId": "story.broken-axle-pin",
           "stage": [
@@ -1845,7 +1841,7 @@
         {
           "id": "morning.8.73.page.1",
           "kind": "narration",
-          "text": "脸色骤然一沉，搭在椅背上的手指猛地收紧"
+          "text": "尤斯缇丝脸色一沉，搭在椅背上的手指收紧。"
         }
       ]
     },
@@ -1874,7 +1870,7 @@
           "id": "morning.8.75",
           "kind": "dialogue",
           "actorId": "norma",
-          "text": "是人。十来个亡命徒，带着精钢十字弩，卡位和撤退路线熟得跟回自己家一样。",
+          "text": "是人。十来个亡命徒，带着精钢十字弩，卡位和撤退路线摸得门儿清。",
           "emotion": "serious"
         },
         {
@@ -1916,7 +1912,7 @@
           "id": "morning.9.77",
           "kind": "dialogue",
           "actorId": "elora",
-          "text": "那个……诺玛小姐。货物……今天的木箱，还好吗……？",
+          "text": "那个……诺玛姐姐。货物……今天的木箱，还好吗？",
           "emotion": "panicked"
         }
       ]
@@ -1930,7 +1926,7 @@
         {
           "id": "morning.9.78",
           "kind": "narration",
-          "text": "诺玛的视线扫过艾洛拉死死攥紧的围裙角，有些不忍地移开了目光。",
+          "text": "诺玛瞥见艾洛拉攥紧的围裙角，移开了视线。",
           "stage": [
             {
               "actorId": "norma",
@@ -1951,7 +1947,7 @@
           "id": "morning.9.79",
           "kind": "dialogue",
           "actorId": "norma",
-          "text": "……抱歉了，小姑娘。印着公会火印的木箱，全被他们一股脑抬进洞里了。",
+          "text": "抱歉了，小姑娘。印着公会火印的木箱，全被他们抬进洞里了。",
           "emotion": "serious"
         }
       ]
@@ -1966,7 +1962,7 @@
           "id": "morning.9.80",
           "kind": "dialogue",
           "actorId": "elora",
-          "text": "…………！",
+          "text": "……！",
           "emotion": "sad",
           "stage": [
             {
@@ -2028,7 +2024,7 @@
           "id": "morning.9.83",
           "kind": "dialogue",
           "actorId": "kororo",
-          "text": "……帝都送来的，箱子呢。",
+          "text": "……王都送来的箱子呢。",
           "emotion": "serious"
         }
       ]
@@ -2097,7 +2093,7 @@
           "id": "morning.9.86.page.2",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "…………。",
+          "text": "……",
           "emotion": "serious"
         },
         {
@@ -2110,7 +2106,7 @@
         {
           "id": "morning.9.86.page.4",
           "kind": "narration",
-          "text": "餐厅里骤然陷入一片死寂。没有人发出声音，所有人的视线，不约而同地飘向了沙发的方向。"
+          "text": "餐厅一下静了下来。没人接话，几道视线先后落向沙发。"
         }
       ]
     },
@@ -2192,7 +2188,7 @@
         {
           "id": "morning.10.91",
           "kind": "narration",
-          "text": "咔。茶几的一角无声地化成了灰。地板下的木梁发出不堪重负的吱呀悲鸣。",
+          "text": "咔的一声轻响，茶几一角塌成细灰，脚下的木梁随之发出一阵发紧的吱呀声。",
           "effect": "crack",
           "sound": "wood"
         }
@@ -2228,7 +2224,7 @@
           "id": "morning.10.93",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "阁下，请收敛威能。……{{user}}大人，宅邸内的结界交由我来支撑。极限是下一次潮水涨满之前。",
+          "text": "阁下，请先收手。勇者大人，宅邸里的结界由我撑着，最多坚持到下次涨潮前。",
           "emotion": "serious"
         }
       ]
@@ -2263,7 +2259,7 @@
           "id": "morning.10.95",
           "kind": "dialogue",
           "actorId": "abyssa",
-          "text": "……勇者。……要去拿回来吗？",
+          "text": "勇者。……要去拿回来吗？",
           "emotion": "serious"
         }
       ]
@@ -2344,7 +2340,7 @@
           {
             "id": "morning.choice.departure.reaction.2.A",
             "kind": "narration",
-            "text": "黑泥慢慢沉回影子深处，猩红的眼眸平静下来",
+            "text": "黑泥慢慢沉回影子深处，猩红的眼眸平静下来。",
             "effect": "release",
             "stage": [
               {
@@ -2359,7 +2355,7 @@
           {
             "id": "morning.choice.departure.reaction.2.B",
             "kind": "narration",
-            "text": "感受着头顶传来的体温，眼睑微微垂下",
+            "text": "感受着头顶传来的体温，她微微垂下眼睑。",
             "effect": "release",
             "stage": [
               {
@@ -2384,7 +2380,7 @@
             "id": "morning.choice.departure.reaction.3.A",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……嗯。……被弄坏了的话，会很讨厌。",
+            "text": "嗯。被弄坏了的话，会很讨厌。",
             "emotion": "neutral"
           }
         ],
@@ -2393,7 +2389,7 @@
             "id": "morning.choice.departure.reaction.3.B",
             "kind": "dialogue",
             "actorId": "abyssa",
-            "text": "……快点。……变冷了的话，我会生气的。",
+            "text": "快点。变冷了的话，我会生气的。",
             "emotion": "closed"
           }
         ]
@@ -2494,7 +2490,7 @@
           "id": "morning.11.106",
           "kind": "dialogue",
           "actorId": "eustice",
-          "text": "……王都巡逻漏成筛子的烂摊子，居然要我们去擦屁股。赶紧去料理掉，下午我还要去收拾哨所那帮人。",
+          "text": "王都巡逻疏漏成这样，反倒要我们替他们善后。尽快解决掉，下午我还要去整顿哨所。",
           "emotion": "serious"
         }
       ]
@@ -2530,7 +2526,7 @@
           "id": "morning.11.108",
           "kind": "dialogue",
           "actorId": "elora",
-          "text": "{{user}}先生，止血带和干净纱布我多拿了两卷……！那、那个……岩洞里应该没有积水吧？草药要是泡了水可就……",
+          "text": "{{user}}，止血带和干净纱布我多拿了两卷！那、那个……岩洞里应该没有积水吧？草药要是泡了水可就……",
           "emotion": "sad"
         }
       ]
@@ -2544,7 +2540,7 @@
         {
           "id": "morning.11.109",
           "kind": "narration",
-          "text": "柯萝萝把法杖当成拐杖一样软趴趴地支在地上，整个人散发着浓浓的低气压，极度抗拒地叹了口气。",
+          "text": "柯萝萝拿法杖当拐杖支着身子，垂着眼皮长长叹了口气。",
           "stage": [
             {
               "actorId": "kororo",
@@ -2614,7 +2610,7 @@
         {
           "id": "morning.12.113",
           "kind": "narration",
-          "text": "玛丽埃塔指尖微动，数道极细的红色魔力丝线无声地拂过众人的手腕，随即隐没于无形。",
+          "text": "玛丽埃塔指尖一勾，几缕极细的红线轻拂过众人的手腕，转瞬隐去。",
           "stage": [
             {
               "actorId": "marietta",
@@ -2635,7 +2631,7 @@
           "id": "morning.12.114",
           "kind": "dialogue",
           "actorId": "marietta",
-          "text": "『归还之线』已系好。……请尽量在午餐前赶回来。",
+          "text": "「归还之线」已系好。请尽量在午餐前赶回来。",
           "emotion": "serious"
         }
       ]
@@ -2651,21 +2647,21 @@
           {
             "id": "morning.12.115.A",
             "kind": "narration",
-            "text": "沙发角，悄悄滑出一缕安静的黑泥。它顺着裤管轻巧地钻进{{user}}腰间的皮囊，留下一团小巧而平稳的微温。"
+            "text": "沙发角悄悄滑出一缕黑泥。它顺着裤管钻进{{user}}腰间的皮囊，安静地蜷成温热的一小团。"
           }
         ],
         "B": [
           {
             "id": "morning.12.115.B",
             "kind": "narration",
-            "text": "沙发角，悄悄滑出一缕安静的黑泥。它顺着裤管轻巧地钻进{{user}}腰间的皮囊，留下一团小巧而平稳的微温。"
+            "text": "沙发角悄悄滑出一缕黑泥。它顺着裤管钻进{{user}}腰间的皮囊，安静地蜷成温热的一小团。"
           }
         ],
         "C": [
           {
             "id": "morning.12.115.C",
             "kind": "narration",
-            "text": "沙发上那领宽大的斗篷下，悄悄滑出一缕安静的黑泥。它顺着裤管轻巧地钻进{{user}}腰间的皮囊，留下一团小巧而平稳的微温。"
+            "text": "沙发上那件宽大的斗篷下，悄悄滑出一缕黑泥。它顺着裤管钻进{{user}}腰间的皮囊，安静地蜷成温热的一小团。"
           }
         ]
       }

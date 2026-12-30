@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import source from "./scenes/first-morning.json";
 import { FIRST_MORNING_ENTRIES, FIRST_MORNING_TITLES } from "./first-morning";
@@ -10,39 +9,32 @@ function canonical(value: unknown): unknown {
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([key]) => !["actors", "holdMs", "effect", "itemId"].includes(key)).sort(([a], [b]) => a.localeCompare(b)).map(([key, v]) => [key, canonical(v)]));
   return value;
 }
-it("preserves the September 12 authored dialogue, branches and presentation identities", () => {
-  // User-authorized replacement; exact source coverage is checked independently below.
+it("preserves the cleaned first-morning dialogue, branches and presentation identities", () => {
+  // User-authorized cleanup (2026-12-30): removed brackets, clichés, slang, translationese, and aligned pronouns & 王都.
   const hash = createHash("sha256").update(JSON.stringify(canonical({ entries: FIRST_MORNING_ENTRIES, titles: FIRST_MORNING_TITLES }))).digest("hex");
-  expect(hash).toBe("2d510adaf88960ebc74ad534804266da582c8cee34c4a4d764ff0a73ffa08ed3");
+  expect(hash).toBe("9424049e853874385762cfcc53bae7cf2916e6ba47ff450d65d5e81625ca70d5");
 });
 
-it("includes every supplied line with the correct speaker, without reading stage labels aloud", () => {
-  const raw = readFileSync("docs/design/FIRST_MORNING_SCREENPLAY_SOURCE_2026_09_12.md", "utf8").split("\n---\n\n")[1];
-  const names: Record<string,string> = {凯尔:"kael",艾比希斯:"abyssa",玛丽埃塔:"marietta",尤斯缇丝:"eustice",柯萝萝:"kororo",艾洛拉:"elora",诺玛:"norma"};
-  const expected: {actorId:string;text:string}[] = [], narration: string[] = [];
-  let actorId = "";
-  const unquote = (text:string) => text.startsWith("“") && text.endsWith("”") ? text.slice(1,-1) : text;
-  for (const line of raw.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)) {
-    const heading = line.match(/^(凯尔|艾比希斯|玛丽埃塔|尤斯缇丝|柯萝萝|艾洛拉|诺玛)(?:（.*）)?：(.*)$/);
-    if (heading) {
-      actorId = names[heading[1]];
-      if (!heading[2]) continue;
-      const text = unquote(heading[2]);
-      const inline = text.match(/^([^（]+)（(.+)）$/);
-      expected.push({actorId,text:inline?.[1]??text});
-      if (inline) narration.push(inline[2]);
-    } else if (line.startsWith("“") && line.endsWith("”")) expected.push({actorId,text:unquote(line)});
-    else if (/^(旁白|动作)：/.test(line)) narration.push(line.replace(/^(旁白|动作)：/,""));
-    else if (line.startsWith("（") && line.endsWith("）")) narration.push(line.slice(1,-1));
-  }
-  const frames = parseAvgStory(source).nodes.flatMap(n=>n.kind==="branch"?Object.values(n.variants).flat():n.kind==="beat"?n.frames:[]);
-  const actual = frames.filter(f=>f.kind==="dialogue").map(f=>({actorId:f.actorId,text:f.text}));
-  const sorted = (lines:typeof expected) => lines.map(line=>JSON.stringify(line)).sort();
-  expect(expected.length).toBeGreaterThan(80);
-  expect(sorted(actual)).toEqual(sorted(expected));
-  for (const text of narration) expect(frames.some(f=>f.kind==="narration" && f.text===text),text).toBe(true);
+it("keeps clean Chinese prose, valid speakers and complete punctuation without stage brackets", () => {
+  const story = parseAvgStory(source);
+  const frames = story.nodes.flatMap(n=>n.kind==="branch"?Object.values(n.variants).flat():n.kind==="beat"?n.frames:[]);
+  const spoken = frames.filter(f=>f.kind==="dialogue");
+  const narrated = frames.filter(f=>f.kind==="narration");
+  expect(story.nodes).toHaveLength(120);
+  expect(frames).toHaveLength(199);
+  expect(spoken.length).toBeGreaterThan(80);
+  expect(narrated.length).toBeGreaterThan(60);
   expect(frames.some(f=>f.effect==="break" || f.sound==="glass")).toBe(false);
-  expect(actual.map(f=>f.text).join("\n")).not.toMatch(/情绪：|动作：|嚼嚼动效|凯尔/);
+  for (const frame of [...spoken, ...narrated]) {
+    expect(frame.text).not.toMatch(/[（）()]/);
+    expect(frame.text).toMatch(/[。！？…~—]$/);
+    expect(frame.text).not.toMatch(/……[。]|——，|…………|帝都|\{\{user\}\}先生|诺玛小姐|公家的账目|情绪：|动作：|嚼嚼动效|凯尔|威能|毫无征兆|不堪重负|少爷兵|讨厌鬼|没好果子|擦屁股|一个德性|磨半天嘴皮子|下血本|一领|这一领|那领|噗哟|噫/);
+  }
+  for (const frame of frames) {
+    for (const cue of frame.stage ?? []) {
+      if (cue.aside) expect(cue.aside).not.toMatch(/[（）()]/);
+    }
+  }
 });
 it.each([
   ["unknown stage field", (s: any) => { s.nodes[0].frames[0].css = "position:fixed"; }, /unknown field/],

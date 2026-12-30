@@ -25,6 +25,6 @@ export const generationDocuments = [
   { id: "dice", kind: "world" as const, path: "st/setting/Light & Shadow Dice.txt", sha256: "374143599343487526cebbdb8d430f44d2f723bff5b1e87fb0bcddb1fc04e080", text: source8 },
   { id: "elora", kind: "character" as const, path: "st/setting/char/2-elora.txt", sha256: "adaa9dc0b49b9011ff2b433a60f4e5596efe0240e139ef3dad764c6b8ab8ed50", text: source9 },
   { id: "player", kind: "player" as const, path: "st/setting/user/0-kael.txt", sha256: "9e5d1a613c5e8900c6392ec3c4d9b46c59fad53df4d94b3349b8325d601f76cd", text: source10 },
-  { id: "voice-guide", kind: "guideline" as const, path: "docs/design/DEMO_DIALOGUE_VOICE_GUIDE.md", sha256: "7bc46be40fbe9600d4b62b93ca24dc571a8b83123ccee8bc6b40bb29e5701035", text: source11 },
+  { id: "voice-guide", kind: "guideline" as const, path: "docs/design/DEMO_DIALOGUE_VOICE_GUIDE.md", sha256: "dcdbeeade9c17d9252cd66511e8e267fc0beecf6b48aa525d8325d4d0a6dd636", text: source11 },
   { id: "player-agency", kind: "guideline" as const, path: "docs/design/NON_LLM_PLAYER_AGENCY_CONTRACT.md", sha256: "1a18d66215ac4ae761985cb4d52e42376df57bb26ca6da03c873fdef87f7aac6", text: source12 },
 ];

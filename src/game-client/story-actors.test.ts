@@ -52,10 +52,16 @@ it("keeps silent actor directions once, without turning production notes into di
   expect(storyMessages([{...lines[0],text:""}])).toHaveLength(1);
 });
 
-it("does not put the player's inner voice into an initial physical seat", () => {
+it("does not put the offstage player actor into an initial physical seat", () => {
   const scene = tideStory("S3-1","final");
   expect(storySlots(scene.lines,scene.offstageActorId)).toEqual({left:"norma",right:"elora"});
-  expect(storyActors(scene.lines).some(actor=>actor.id===scene.offstageActorId)).toBe(true);
+  const withPlayerLine: AuthoredLine[] = [
+    {id:"n",characterId:"norma",text:"刚钻进去没多久，BOSS。"},
+    {id:"k",characterId:"kael",text:"追上去。"},
+    {id:"e",characterId:"elora",text:"小心脚下！"},
+  ];
+  expect(storySlots(withPlayerLine,"kael")).toEqual({left:"norma",right:"elora"});
+  expect(storyActors(withPlayerLine).some(actor=>actor.id==="kael")).toBe(true);
 });
 
 it("does not preload POV portrait assets, but retains the player identity for dialogue", () => {

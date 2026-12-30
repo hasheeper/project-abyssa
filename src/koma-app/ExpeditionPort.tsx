@@ -74,7 +74,7 @@ export function BattleEncounter() {
     if (!finished && !busy) await sendHostedCommand("readEncounter", {id, cursor: readCount}, "阅读对白");
   };
   return <div className="expedition-reader" data-hosted-encounter={id}>
-    <AirpReading key={id} sceneId={id} wide title={title} location="EXPEDITION" background={airpExpeditionBackground(routeId)}
+    <AirpReading key={id} embedded sceneId={id} wide title={title} location="EXPEDITION" background={airpExpeditionBackground(routeId)}
       lines={toAuthoredLines(id, text.lines)} cursor={Math.min(readCount, text.lines.length - 1)} busy={busy}
       error={error || undefined} onNext={next} onAdvance={next} finalLabel={finished ? "请选择回应" : "确认本段已读"}
       choice={finished ? {id: id + ":response", prompt: "你的回应", options: text.choices.map((label, i) => ({id: optionIds[i], label}))} : null}
