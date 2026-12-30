@@ -196,7 +196,7 @@ function ArchiveScreen({
                   <div className="character-status-app__chronicle">
                     <CharacterChroniclePanel
                       key={selected.profile.id}
-                      leadingContent={selected.profile.id === "marietta" ? <CharacterMemoryEntry writer={equipment.writer}/> : undefined}
+                      leadingContent={view.contentRef.contentVersion < 30 && selected.profile.id === "marietta" ? <CharacterMemoryEntry writer={equipment.writer}/> : undefined}
                       chronicle={{
                         ...selected.chronicle,
                         blocks: selected.chronicle.blocks.slice(-limit),

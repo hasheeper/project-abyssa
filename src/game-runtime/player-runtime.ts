@@ -1,4 +1,6 @@
-import { ESTATE_CATALOG, ESTATE_AIRP_CATALOG } from "./estate-context";
+import { airpCatalog } from "./airp-catalog";
+import { isAirpGameVersion } from "../game-core/contracts";
+import { ESTATE_CATALOG, ESTATE_AIRP_CATALOG, V2_AIRP_CATALOG, DAILY_AIRP_CATALOG, CHAPTER_CATALOG } from "./estate-context";
 import { FACILITIES_CATALOG, FACILITIES_AIRP_CATALOG } from "./facilities-context";
 import { SHOP_WAVE_CATALOG, SHOP_AIRP_CATALOG } from "./shop-wave-context";
 import { ORDINARY_DROPS_CATALOG } from "./ordinary-drops-context";
@@ -36,7 +38,7 @@ import type { SavePresentation } from "./save-presentation";
 export type { GameStartPoint } from "../game-core/session";
 
 export type PlayerSaveListEntry = {status: "ready"; saveId: string; summary: {head: AnyGameRecord["head"]; contentRef: AnyGameRecord["contentRef"]; activeExpeditionId: string | null; supersedes?: AnyGameRecord["head"]; continuation?: {upgrade:boolean;cycle:boolean}}; clock: AnyGameRecord["snapshot"]["campaign"]["clock"]; presentation?: SavePresentation} | {status: "unavailable"; saveId: string; error: ReceiptError};
-export const PLAYER_CATALOGS = [{version: 1 as const, catalog: LEGACY_VALIDATED_CATALOG}, {version: 2 as const, catalog: MANOR_CATALOG}, {version: 3 as const, catalog: FULL_MANOR_CATALOG}, {version: 4 as const, catalog: D5_FOUNDATION_CATALOG}, {version: 4 as const, catalog: LOOP_CATALOG}, {version: 4 as const, catalog: PROLOGUE_CATALOG}, {version: 4 as const, catalog: FIRST_MORNING_V1_CATALOG}, {version: 4 as const, catalog: FIRST_MORNING_CATALOG}, {version: 4 as const, catalog: TIDE_CAVE_CATALOG}, {version: 4 as const, catalog: AIRP_CATALOG}, {version: 4 as const, catalog: AIRP_POOL_CATALOG}, {version: 4 as const, catalog: AIRP_ONLINE_CATALOG}, {version: 4 as const, catalog: GUIDED_TIDE_CATALOG}, {version: 4 as const, catalog: CHAPTER_ONE_CATALOG}, {version: 4 as const, catalog: SHOP_FOUNDATION_CATALOG}, {version: 4 as const, catalog: FOUR_LAYER_TUTORIAL_CATALOG}, {version: 4 as const, catalog: STARTER_REWARD_CATALOG}, {version: 4 as const, catalog: SHOP_INTRODUCTION_CATALOG}, {version: 4 as const, catalog: COPPER_ECONOMY_CATALOG}, {version: 4 as const, catalog: AIRP_DIRECT_CATALOG}, {version: 4 as const, catalog: AIRP_DIRECTOR_CATALOG}, {version: 4 as const, catalog: TIDE_REEF_CATALOG}, {version: 4 as const, catalog: ORDINARY_DROPS_CATALOG}, {version: 4 as const, catalog: AIRP_GAME_CATALOG}, {version: 4 as const, catalog: SHOP_WAVE_CATALOG}, {version: 4 as const, catalog: SHOP_AIRP_CATALOG}, {version: 4 as const, catalog: FACILITIES_CATALOG}, {version: 4 as const, catalog: FACILITIES_AIRP_CATALOG}, {version: 4 as const, catalog: ESTATE_CATALOG}, {version: 4 as const, catalog: ESTATE_AIRP_CATALOG}];
+export const PLAYER_CATALOGS = [{version: 1 as const, catalog: LEGACY_VALIDATED_CATALOG}, {version: 2 as const, catalog: MANOR_CATALOG}, {version: 3 as const, catalog: FULL_MANOR_CATALOG}, {version: 4 as const, catalog: D5_FOUNDATION_CATALOG}, {version: 4 as const, catalog: LOOP_CATALOG}, {version: 4 as const, catalog: PROLOGUE_CATALOG}, {version: 4 as const, catalog: FIRST_MORNING_V1_CATALOG}, {version: 4 as const, catalog: FIRST_MORNING_CATALOG}, {version: 4 as const, catalog: TIDE_CAVE_CATALOG}, {version: 4 as const, catalog: AIRP_CATALOG}, {version: 4 as const, catalog: AIRP_POOL_CATALOG}, {version: 4 as const, catalog: AIRP_ONLINE_CATALOG}, {version: 4 as const, catalog: GUIDED_TIDE_CATALOG}, {version: 4 as const, catalog: CHAPTER_ONE_CATALOG}, {version: 4 as const, catalog: SHOP_FOUNDATION_CATALOG}, {version: 4 as const, catalog: FOUR_LAYER_TUTORIAL_CATALOG}, {version: 4 as const, catalog: STARTER_REWARD_CATALOG}, {version: 4 as const, catalog: SHOP_INTRODUCTION_CATALOG}, {version: 4 as const, catalog: COPPER_ECONOMY_CATALOG}, {version: 4 as const, catalog: AIRP_DIRECT_CATALOG}, {version: 4 as const, catalog: AIRP_DIRECTOR_CATALOG}, {version: 4 as const, catalog: TIDE_REEF_CATALOG}, {version: 4 as const, catalog: ORDINARY_DROPS_CATALOG}, {version: 4 as const, catalog: AIRP_GAME_CATALOG}, {version: 4 as const, catalog: SHOP_WAVE_CATALOG}, {version: 4 as const, catalog: SHOP_AIRP_CATALOG}, {version: 4 as const, catalog: FACILITIES_CATALOG}, {version: 4 as const, catalog: FACILITIES_AIRP_CATALOG}, {version: 4 as const, catalog: ESTATE_CATALOG}, {version: 4 as const, catalog: ESTATE_AIRP_CATALOG}, {version: 4 as const, catalog: V2_AIRP_CATALOG}, {version: 4 as const, catalog: DAILY_AIRP_CATALOG}, {version: 4 as const, catalog: CHAPTER_CATALOG}];
 export function createPlayerRuntime(store: VersionedGameStore, environment: {newId: () => string; newSeed: () => number; close: () => void}) {
   const runtime = createVersionedGameRuntime(store, PLAYER_CATALOGS);
   const legacyStore: GameStorePort = {
@@ -52,8 +54,8 @@ export function createPlayerRuntime(store: VersionedGameStore, environment: {new
     defaultCreation: {protocolVersion: 4 as const, contentVersion: 28 as const, profileId: "profile.demo.first-run"},
     queries: { ...runtime.queries, continuation(record: AnyGameRecord) {
       const next = runtime.queries.continuation(record);
-      if (next && record.schemaVersion === 4 && [22, 24, 26, 28].includes(record.contentRef.contentVersion)) {
-        try { guardAirpGameCommand(record, record.contentRef.contentVersion === 28 ? ESTATE_AIRP_CATALOG : record.contentRef.contentVersion === 26 ? FACILITIES_AIRP_CATALOG : record.contentRef.contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG, (next as import("../game-application").D5Request).command); }
+      if (next && record.schemaVersion === 4 && isAirpGameVersion(record.contentRef.contentVersion)) {
+        try { guardAirpGameCommand(record, airpCatalog(record.contentRef.contentVersion), (next as import("../game-application").D5Request).command); }
         catch (error) { if (error && typeof error === "object" && "code" in error && error.code === "command-not-available") return null; throw error; }
       }
       return next;
@@ -93,8 +95,8 @@ export function createPlayerRuntime(store: VersionedGameStore, environment: {new
           const catalog = registered && registered.version === 4 ? registered.catalog : requestedStart === "debug-offline" || requestedStart === "debug-shop" ? ESTATE_CATALOG : ESTATE_AIRP_CATALOG;
           const priorStart = prior?.schemaVersion === 4 ? prior.facts.find(f => f.kind === "progression" && f.payload.type === "game-start-selected") : undefined;
           const historicalSelection = priorStart?.kind === "progression" && priorStart.payload.type === "game-start-selected" && priorStart.payload.openingFlowVersion !== 1;
-          const startAt = catalog.ref.contentVersion === 28 && !historicalSelection && ["airp-demo", "airp-director"].includes(requestedStart) ? "hub" : requestedStart;
-          const unified = catalog.ref.contentVersion === 28 || catalog.ref.contentVersion === 27 && (startAt === "debug-offline" || startAt === "debug-shop");
+          const startAt = catalog.ref.contentVersion >= 28 && !historicalSelection && ["airp-demo", "airp-director"].includes(requestedStart) ? "hub" : requestedStart;
+          const unified = catalog.ref.contentVersion >= 28 || catalog.ref.contentVersion === 27 && (startAt === "debug-offline" || startAt === "debug-shop");
           const openingFlowVersion = unified && (!priorStart || priorStart.kind === "progression" && priorStart.payload.type === "game-start-selected" && priorStart.payload.openingFlowVersion === 1) ? {openingFlowVersion: 1 as const} : {};
           const request = {protocolVersion: 4 as const, profileId: catalog.data.journey!.defaultProfileId,
             saveId: v.id(r.saveId, "saveId"), epoch: v.id(r.epoch, "epoch"), clientRequestId: v.id(r.clientRequestId, "clientRequestId")};

@@ -271,6 +271,10 @@
   height: var(--ledger-well-h);
   margin: 0;
 }
+.mansion-ledger__funds[data-single="true"] {
+  grid-template-columns: 1fr;
+  width: var(--ledger-content-w);
+}
 .mansion-ledger__funds > div {
   display: grid;
   align-content: center;
@@ -383,3 +387,52 @@
 }
 
 /* 库存使用共享的 InventoryDialog；样式由 shared/ui/styles/items.css 提供。 */
+
+.mansion-phasebar__slot[data-activity]::after {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff1b6;
+  box-shadow: 0 0 0 2px #61462d, 0 0 10px 3px #ffd076;
+}
+
+.mansion-phasebar__advance span, .mansion-morning-note {
+  background: #12191aeb;
+  color: var(--mansion-advance-ink);
+  padding: 6px 14px;
+  font-size: 17px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.mansion-phasebar__advance span {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.mansion-morning-note {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 580px;
+  pointer-events: none;
+}
+
+.mansion-advance-confirm {
+  margin: auto;
+  padding: 22px 30px;
+  border: 1px solid var(--mansion-plate-edge);
+  background: var(--mansion-plate-fill);
+  color: var(--mansion-advance-ink);
+  text-align: center;
+  font-size: 21px;
+}
+.mansion-advance-confirm::backdrop { background: #071316b8; }
+.mansion-advance-confirm button { margin: 0 8px; }

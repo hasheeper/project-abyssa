@@ -1,4 +1,4 @@
-import { ESTATE_AIRP_CATALOG } from "../../game-runtime/estate-context";
+import { ESTATE_AIRP_CATALOG, V2_AIRP_CATALOG, DAILY_AIRP_CATALOG } from "../../game-runtime/estate-context";
 import { FACILITIES_AIRP_CATALOG } from "../../game-runtime/facilities-context";
 import { MemoryGameDatabase, MemoryGameStore } from "../../game-infrastructure/storage/memory";
 import { createPlayerRuntime } from "../../game-runtime/player-runtime";
@@ -13,8 +13,8 @@ import { readLowWriting } from "../airp-low/output";
 import { nodeWriting } from "../airp-expedition-play/context";
 import { emptySettlementProposal } from "../airp-settlement/context";
 
-export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.maintenanceRouteId, contentVersion: 22 | 24 | 26 | 28 = 22, start: Extract<D5Command, {type: "select-game-start"}> = {type: "select-game-start", startAt: "airp-director"}) {
-  const catalog = contentVersion === 28 ? ESTATE_AIRP_CATALOG : contentVersion === 26 ? FACILITIES_AIRP_CATALOG : contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG;
+export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.maintenanceRouteId, contentVersion: 22 | 24 | 26 | 28 | 29 | 30 = 22, start: Extract<D5Command, {type: "select-game-start"}> = {type: "select-game-start", startAt: "airp-director"}) {
+  const catalog = contentVersion === 30 ? DAILY_AIRP_CATALOG : contentVersion === 29 ? V2_AIRP_CATALOG : contentVersion === 28 ? ESTATE_AIRP_CATALOG : contentVersion === 26 ? FACILITIES_AIRP_CATALOG : contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG;
   const database = new MemoryGameDatabase<AnyGameRecord, AnyReceipt>(), store = new MemoryGameStore(database);
   let serial = 0;
   const runtime = createPlayerRuntime(store, { newId: () => `formal:${++serial}`, newSeed: () => 19, close() {} });
@@ -22,7 +22,7 @@ export async function formalAirpFixture(routeId = AIRP_GAME_CATALOG.data.manor!.
   if (!result.ok) throw Error(JSON.stringify(result.error));
   const raw = () => structuredClone(database.records.get("formal-airp")! as D5GameRecord);
   const flow = runtime.airpGame.forSave("formal-airp", contentVersion);
-  const departure = { ...(contentVersion >= 26 ? {supplyQuantities: {"item.food": 1, "item.potion": 1}} : {}), runId: "formal-run:1", routeId, partyIds: [...catalog.data.initialParty], itemIds: ["item.food", "item.potion"], seed: 19 };
+  const departure = { ...(contentVersion >= 26 && contentVersion < 29 ? {supplyQuantities: {"item.food": 1, "item.potion": 1}} : {}), runId: "formal-run:1", routeId, partyIds: [...catalog.data.initialParty], itemIds: ["item.food", "item.potion"], seed: 19 };
   const send = async (command: D5Command) => {
     const request = { protocolVersion: 4, saveId: "formal-airp", expectedHead: raw().head, clientRequestId: `test:${++serial}`, command };
     const r = await (command.type === "resume-run" ? runtime.application.resumeEnemyTurn(request) : runtime.application.dispatch(request));

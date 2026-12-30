@@ -1,5 +1,5 @@
 import type { AirpHead, ValidatedD5Catalog } from "../../game-core/contracts";
-import { hasManorPatrolAccess, type D5ExpeditionState, type D5Projection } from "../../game-core/session";
+import { completedOpening, type D5ExpeditionState, type D5Projection } from "../../game-core/session";
 import type { D5Fact } from "./d5-contracts";
 
 export type AirpReplayInput = {
@@ -12,7 +12,7 @@ export function airpAtHome(c: D5Projection): boolean {
     && c.manor.story?.status !== "pending" && (!c.memory || c.memory.node === "completed" || c.memory.node === "left");
 }
 export function airpEligible(c: D5Projection, catalog?: ValidatedD5Catalog): boolean {
-  const openingAccess = catalog?.ref.contentVersion === 28 && hasManorPatrolAccess(c, catalog.data);
+  const openingAccess = completedOpening(c, catalog?.data) || (catalog?.ref.contentVersion ?? 0) >= 28 && !!c.manor.takeover;
   return airpAtHome(c) && (openingAccess || !!c.airpDemoStart || !!c.manor.takeover && !!c.manor.story && c.manor.story.status !== "pending")
     && c.availableCharacterIds.includes("elora") && (c.tutorial?.status === "completed" || c.tutorial?.status === "exempt");
 }

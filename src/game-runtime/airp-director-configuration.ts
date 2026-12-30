@@ -16,7 +16,7 @@ export function formalDirectorMaterial(connection: DirectorMaterial): DirectorMa
 }
 
 export function directorConfiguration(contentVersion: number, connection: DirectorMaterial): Extract<DirectorCommand, {type: "airp-director-configure"}> {
-  if (contentVersion !== FORMAL_AIRP_VERSION) return historicalDirectorConfiguration(contentVersion, connection);
+  if (contentVersion < FORMAL_AIRP_VERSION) return historicalDirectorConfiguration(contentVersion, connection);
   return {type: "airp-director-configure", material: formalDirectorMaterial(connection), lowMaterial: householdLowR8Source,
     lowReadVersion: 6, lowContextVersion: 21, residentCast: HOUSEHOLD_RESIDENT_CAST};
 }
@@ -36,5 +36,5 @@ export function formalResidentUpgrade(state: DirectorState): Extract<DirectorCom
 }
 
 export function airpMaterialForVersion(contentVersion: number) {
-  return contentVersion === FORMAL_AIRP_VERSION ? householdLowR8Source : historicalAirpMaterial(contentVersion);
+  return contentVersion >= FORMAL_AIRP_VERSION ? householdLowR8Source : historicalAirpMaterial(contentVersion);
 }

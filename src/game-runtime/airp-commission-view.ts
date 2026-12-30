@@ -1,10 +1,7 @@
-import { ESTATE_AIRP_CATALOG } from "./estate-context";
-import { FACILITIES_AIRP_CATALOG } from "./facilities-context";
+import { airpCatalog } from "./airp-catalog";
+import { isDirectorVersion } from "../game-core/contracts";
 import type { AnyGameRecord } from "../game-application";
-import { registeredPatrol, singlePathPatrol } from "../game-application/airp-director/commissions";
-import { AIRP_DIRECTOR_CATALOG } from "./airp-director-context";
-import { AIRP_GAME_CATALOG } from "./airp-game-context";
-import { SHOP_AIRP_CATALOG } from "./shop-wave-context";
+import { departurePatrol, patrolItemLabel, registeredPatrol, singlePathPatrol } from "../game-application/airp-director/commissions";
 
 const names: Record<string, string> = {marietta: "玛丽埃塔", abyssa: "艾比希斯", elora: "艾洛拉", eustice: "尤斯缇丝", kororo: "柯萝萝", norma: "诺玛"};
 const places: Record<string, string> = {maid: "女仆长室", dining: "餐厅", array: "结界核心", abyssa: "魔王的房间", terrace: "露台", plaza: "小广场", greenhouse: "温室药圃", elora: "艾洛拉的房间", eustice: "尤斯缇丝的房间", kororo: "柯萝萝的房间", norma: "诺玛的房间"};
@@ -18,8 +15,8 @@ export type CommissionView = {
 
 /** Physical progress uses actual quest instances; legacy runs retain their frozen evidence rules. */
 export function directorCommissions(record: AnyGameRecord | null, routeId?: string): CommissionView[] | null {
-  if (record?.schemaVersion !== 4 || !record.airpDirector || ![19, 22, 24, 26, 28].includes(record.contentRef.contentVersion)) return null;
-  const catalog = record.contentRef.contentVersion === 28 ? ESTATE_AIRP_CATALOG : record.contentRef.contentVersion === 26 ? FACILITIES_AIRP_CATALOG : record.contentRef.contentVersion === 24 ? SHOP_AIRP_CATALOG : record.contentRef.contentVersion === 22 ? AIRP_GAME_CATALOG : AIRP_DIRECTOR_CATALOG;
+  if (record?.schemaVersion !== 4 || !record.airpDirector || !isDirectorVersion(record.contentRef.contentVersion)) return null;
+  const catalog = airpCatalog(record.contentRef.contentVersion);
   const expedition = record.snapshot.run?.kind === "expedition" ? record.snapshot.run.state : null, run = expedition?.run;
   const selectedRoute = routeId ?? run?.routeId;
   return record.airpDirector.events.flatMap(e => {
@@ -28,9 +25,7 @@ export function directorCommissions(record: AnyGameRecord | null, routeId?: stri
     if (action?.kind !== "patrol") return [];
     const objective = catalog.data.airpDirector!.capabilities.objectives[action.objectiveId];
     if (!objective) return [];
-    const sourceId = catalog.data.airpDirector!.fixed.find(f => f.card.id === e.card.id)?.sourceId;
-    const author = catalog.data.airpDirector!.authorSources.find(s => s.id === sourceId)?.body as {card?: {objective?: {itemLabel?: unknown}}} | undefined;
-    const itemLabel = author?.card?.objective?.itemLabel;
+    const itemLabel = patrolItemLabel(catalog.data.airpDirector!, action.objectiveId);
     const giver = names[e.card.giverId] ?? e.card.giverId, place = places[e.card.locationId] ?? e.card.locationId;
     const registered = registeredPatrol(e), matchesRoute = !selectedRoute || selectedRoute === objective.routeId;
     const physical = !!e.binding?.rewardDefinitionId;
@@ -48,7 +43,7 @@ export function directorCommissions(record: AnyGameRecord | null, routeId?: stri
     else if (run && e.binding?.runId === run.id) { state = targetCleared ? "return" : "exploring"; status = targetCleared ? physical ? "物品已取得 · 待返回" : "目标已达成 · 待返回" : "已随队 · 探索中"; hint = targetCleared ? physical ? `${questItem!.label}已放入委托背包。完成本层并安全返回；团灭会遗失。` : "安全撤回或通关后，再回洋馆交付。" : `完成第${objective.layer}层的目标房间，再安全返回。`; }
     else if (run) { state = "unbound"; status = "未随本趟"; hint = "本趟不会推进这项委托。返回后选择对应路线重新整备。"; }
     else if (!matchesRoute) { state = "elsewhere"; status = "本路线不推进"; hint = `委托保留；需前往${commissionRouteName(objective.routeId)}。`; }
-    else if (registered) { state = "ready"; status = "可随队"; hint = "确认出征后随队；完成目标并安全返回，再找委托人交付。"; }
+    else if (departurePatrol(e, catalog.data.airpDirector, objective.routeId)) { state = "ready"; status = "可随队"; hint = "确认出征后随队；完成目标并安全返回，再找委托人交付。"; }
     else if (e.status === "accepted" && singlePathPatrol(e)) { state = "registration"; status = "已接单 · 待登记"; hint = "进入出征准备时会登记目标；确认页可核对本趟委托。"; }
     return [{id: e.id, title: e.card.title, giver, routeId: objective.routeId, route: commissionRouteName(objective.routeId), target: `第${objective.layer}层 · 第${objective.roomIndex + 1}间目标房间`, goal: typeof itemLabel === "string" ? `取回${itemLabel}` : null,
       active: !["resolved", "closed"].includes(e.status), accepted: !["offered", "closed"].includes(e.status), registered, matchesRoute, state, status, hint,

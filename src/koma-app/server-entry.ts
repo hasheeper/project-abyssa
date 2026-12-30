@@ -1,9 +1,10 @@
 import { pack, unpack, type StoredGame } from "./checkpoint";
-import { playDice, tableSchema, tableView } from "../apps/dice/hosted-game";
-import { defineKomaApp, lensEntry, z, zoneRef, type Json, type LoreCatalog, type Outcome, type TaskEvent } from "@koma/protocol";
-import { activateLore, addNote, advanceZone, enterZone, leaveZone } from "@koma/protocol/zone";
+import { tableSchema, tableView } from "../apps/dice/hosted-game";
+import { defineKomaApp, lensEntry, z, zoneRef, zoneState, type Json, type LoreCatalog, type Outcome, type TaskEvent } from "@koma/protocol";
+import { activateLore, advanceZone, enterZone, leaveZone } from "@koma/protocol/zone";
 import { HOUSEHOLD_RESIDENT_CAST } from "../content/gameplay/airp-director/residents";
 import { currentGamePlan } from "../game-application/airp-game/projection";
+import { stageProgressProof } from "../game-application/airp-director/stage-progress";
 import { canonicalJson, sha256, DataValidationError } from "../game-core/contracts";
 import { airpPhaseIndex, directorDay } from "../game-core/session";
 import { applicationError, type D5GameRecord, type D5Request } from "../game-application";
@@ -11,7 +12,7 @@ import { initialD5Record } from "../game-application/versions/d5-foundation";
 import { createD5Reducer } from "../game-application/versions/d5-service";
 import { parseD5Request } from "../game-application/versions/d5-parse";
 import { createCatalogRegistry } from "../game-runtime/catalogs";
-import { ESTATE_AIRP_CATALOG as catalog } from "../game-runtime/estate-context";
+import { catalog } from "./catalog";
 import { createVersionedQueries } from "../game-runtime/versioned-views";
 import { savePresentation } from "../game-runtime/save-presentation";
 import { directorCommissions } from "../game-runtime/airp-commission-view";
@@ -19,9 +20,13 @@ import {
   assertCanPlanToday,
   commitDayPlanSchema,
   dayPlanToolSchema,
+  effectiveDirectorContext,
   planDayRequest,
   projectDailyContext,
+  sharedGmContext,
+  staticGmBaseline,
   validateDailyToolInput,
+  validateStagePlan,
 } from "./daily";
 import {
   MAX_SCENE_TURNS,
@@ -39,8 +44,10 @@ import {
   projectOffer,
   projectPendingSettlementView,
   projectSceneView,
+  publicAssignment,
   readSceneRequest,
   respondSceneRequest,
+  sceneDecision,
   type AbyssaZone,
   type OfferSession,
 } from "./offer";
@@ -50,6 +57,7 @@ import {
   buildRecap,
   buildSettlementContext,
   pendingSceneSettlementSchema,
+  sceneDelivery,
   settleSceneToolSchema,
   settlementDecisionSchema,
   stagedSettlementSchema,
@@ -58,10 +66,24 @@ import {
   type PendingSceneSettlement,
   type ReadSceneTurn,
 } from "./settlement";
-import { projectAbyssaVfs, validTouchPaths, type ActiveSceneScope } from "./vfs";
+import { projectAbyssaVfs, sharedActiveTask, validTouchPaths, type ActiveSceneScope } from "./vfs";
+import { sceneLore } from "./lore";
 import { displayReading, performance, sceneWriter, validatePerformance } from "./writer";
 import skill from "./SKILL.md?raw";
-export { modelSamples } from "./offer";
+export { inspector } from "./inspector";
+import { homeGmSamples, homeWriterSamples } from "./home-samples";
+import { modelSamples as mansionSamples } from "./offer";
+import { expeditionSamples, encounterSamples } from "./expedition-samples";
+import { acceptDeparture, bindDeparture, confirmDeparture, expeditionTool, freezeDeparture, pendingDeparture, planningContext, preparePlan, withAllowance } from "./expedition";
+import { encounterActions, encounterView, encounterWriter, requireEncounter, transitionEncounter } from "./encounter";
+
+export const modelSamples = {
+  gm: {...mansionSamples.gm, ...homeGmSamples, ...expeditionSamples},
+  writer: {...mansionSamples.writer, ...homeWriterSamples, ...encounterSamples},
+};
+
+const researchTools = ["inspect_state", "query_memories", "read_episode", "read_record", "read_lore"];
+const sceneTools = [...researchTools, "curate_scene_context", "add_zone_note", "activate_lore_entry", "run_writer"];
 
 const registry = createCatalogRegistry([{ version: 4, catalog }]);
 const saveSlots = Array.from({ length: 32 }, (_, index) => String(index + 1));
@@ -74,7 +96,11 @@ const opening = z.strictObject({
   playerName: z.string().optional(),
 });
 
-type State = {
+const dayAttemptSchema = z.strictObject({day: z.int().positive(), id: z.string().min(1), skipped: z.boolean()});
+
+export type State = {
+  dayAttempt?: z.infer<typeof dayAttemptSchema>;
+  encounter?: z.infer<typeof zoneState> | null;
   game: StoredGame | null;
   dice: z.infer<typeof tableSchema> | null;
   offer?: z.infer<typeof delivery>;
@@ -85,13 +111,16 @@ type State = {
 const wire = (value: unknown): Json => JSON.parse(JSON.stringify(value));
 
 const FLOOR_ACTIONS = new Set([
+  "enterEncounter", "deliverEncounter", "chooseEncounter", "skipEncounter",
   "enterScene",
+  "deliverCommission",
   "deliverSceneTurn",
   "leaveScene",
   "submitSceneSettlement",
   "localSceneSettlement",
 ]);
 const DIRECT_INTERNAL_BLOCKED = new Set([
+  "commitExpedition", "deliverEncounter",
   "commitDayPlan",
   "deliverSceneTurn",
   "focusScene",
@@ -101,17 +130,29 @@ const DIRECT_INTERNAL_BLOCKED = new Set([
 
 // Stage parses the same immutable checkpoint for validation, queries and saves.
 // Reuse only byte-identical data. Forks may have the same D5 revision.
-let previous: { bytes: string; record: D5GameRecord } | undefined;
-function read(game: StoredGame) {
+let previous: { bytes: string; pending: boolean; record: D5GameRecord } | undefined;
+function read(game: StoredGame, settlement?: PendingSceneSettlement | null) {
   const bytes = JSON.stringify(game);
-  if (previous && previous.bytes === bytes) return previous.record;
+  const pending = !!settlement;
+  if (previous && previous.bytes === bytes && previous.pending === pending) return previous.record;
   if (game.contentRef.digest !== catalog.ref.digest || game.originRef !== null) {
     throw Error("存档与当前作品不兼容");
   }
   const record = registry.read(unpack(game));
   if (record.schemaVersion !== 4) throw Error("未知存档格式");
-  previous = { bytes, record };
-  return record;
+  // Old checkpoints replay exactly as saved. The next write persists the same
+  // deterministic progress facts that a new settlement would have produced.
+  // A pending proposal is bound to the exact pre-join D5 head. Catch up after joining.
+  previous = { bytes, pending, record: pending ? record : advanceArchived(record) };
+  return previous.record;
+}
+
+function archivedSettlement(record: D5GameRecord, zoneId: string) {
+  for (const fact of record.facts) {
+    if (fact.kind !== "airp-director" || record.retractedFactIds.includes(fact.id)) continue;
+    const command = fact.payload.command;
+    if (command.type === "airp-director-stage-settle" && command.zoneId === zoneId) return command;
+  }
 }
 
 function summaryFor(record: StoredGame) {
@@ -130,7 +171,7 @@ const envelope = z.object({
   schemaVersion: z.literal(4),
   contentRef: z.strictObject({
     catalogId: z.literal(catalog.ref.catalogId), digest: z.literal(catalog.ref.digest),
-    contentVersion: z.literal(28), rulesVersion: z.literal(4),
+    contentVersion: z.literal(catalog.ref.contentVersion), rulesVersion: z.literal(4),
   }),
   profileId: z.literal(catalog.data.journey!.defaultProfileId),
   head: z.strictObject({saveId: z.string().min(1), epoch: z.string().min(1), revision: z.int().nonnegative()}),
@@ -149,6 +190,8 @@ const envelope = z.object({
 }).refine(game => game.requests.length === game.head.revision + 1 && game.facts.length >= game.requests.length);
 
 const stateSchema = z.strictObject({
+  dayAttempt: dayAttemptSchema.optional(),
+  encounter: zoneState.nullable().optional(),
   dice: tableSchema.nullable().default(null),
   offer: delivery.optional(),
   offerSession: offerSession.optional(),
@@ -162,6 +205,7 @@ function destination(record: D5GameRecord): "menu" | "battle" | "prologue" | "ma
   const { campaign, run } = record.snapshot;
   if (campaign.prologue?.status === "playing") return "prologue";
   if (campaign.opening?.status === "playing") return "mansion";
+  if (catalog.ref.contentVersion === 31 && campaign.manor.story?.status === "pending") return "battle";
   if (run || campaign.tutorial?.status === "pending") return "battle";
   if (campaign.shopVisit?.status === "active") return "shop";
   if (campaign.activeStoryId || campaign.manor.story?.status === "pending") return "mansion";
@@ -174,6 +218,19 @@ function reduceDirector(current: D5GameRecord, command: unknown, id: string) {
     clientRequestId: id, command,
   }, false, false, false, false, true);
   return reduce(current, request, sha256(canonicalJson(request)));
+}
+
+function advanceArchived(record: D5GameRecord) {
+  const state = record.airpDirector;
+  if (!state?.stageSettlement) return record;
+  for (const event of state.events) {
+    const proof = stageProgressProof(state, event, record.facts, record.retractedFactIds);
+    if (!proof) continue;
+    record = reduceDirector(record, {
+      type: "airp-director-stage-progress", eventId: event.id, decisionId: proof.decisionId,
+    }, "progress:" + sha256(proof.decisionId)).candidate;
+  }
+  return record;
 }
 
 function activeSceneScope(state: State, event?: TaskEvent): ActiveSceneScope | null {
@@ -232,9 +289,34 @@ function requireRespondTurn(state: State, payload: Json) {
   return { record, zone, scene, input, playerInput, playerOrigin, nextTurn: zone.ref.zoneTurn + 1 };
 }
 
-function view({ game, dice, zone, settlement }: State) {
+function sceneRelatedContext(record: D5GameRecord, actorIds: readonly string[], currentEventId: string) {
+  const ctx = effectiveDirectorContext(record);
+  const director = record.airpDirector;
+  const knownByPresent = (knownBy: readonly string[]) =>
+    actorIds.length > 0 && actorIds.every(id => knownBy.includes(id));
+  const mergedMemories = new Map<string, { id: string; phase: number; knownBy: readonly string[]; text: string }>();
+  for (const m of ctx?.memories ?? []) mergedMemories.set(m.id, m);
+  for (const m of director?.memories ?? []) {
+    if (!mergedMemories.has(m.id)) mergedMemories.set(m.id, m);
+  }
+  const knownMemories = [...mergedMemories.values()]
+    .filter(m => knownByPresent(m.knownBy) && !/^(?:(?:memory|player):.*:t\d+$|settled:)/u.test(m.id))
+    .slice(-8)
+    .map(m => ({ id: m.id, phase: m.phase, text: m.text }));
+  const openThreads = (director?.stageSettlement?.openThreads ?? [])
+    .filter(t => knownByPresent(t.knownBy))
+    .slice(-6)
+    .map(t => ({ id: t.id, text: t.text }));
+  const activeCommissions = (director?.events ?? [])
+    .filter(e => e.id !== currentEventId && sharedActiveTask(record, e, actorIds))
+    .map(e => ({ path: `/events/${e.id}`, title: e.card.title, status: e.status, form: e.card.form, synopsis: e.card.synopsis }));
+  const parentId = director?.events.find(e => e.id === currentEventId)?.parentId;
+  return { knownMemories, openThreads, activeCommissions, ...(parentId && {parentId}) };
+}
+
+function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
   if (!game) return { record: null, dice: null, route: "title" as const };
-  const record = read(game);
+  const record = read(game, settlement);
   if (zone) {
     for (const turn of zone.turns) validatePerformance(turn.value, zone.actorIds);
   }
@@ -245,6 +327,25 @@ function view({ game, dice, zone, settlement }: State) {
   };
   const mansion = projectMansionView(record, zone, settlement);
   const commissions = directorCommissions(record);
+  const job = pendingDeparture(record);
+  const departure = job && {
+    planId: job.id, routeId: job.frames[0].departure.routeId, partyIds: job.frames[0].departure.partyIds,
+    supplies: job.frames[0].departure.supplyQuantities ?? Object.fromEntries(
+      job.frames[0].departure.itemIds.map(id => {
+        const def = catalog.data.journey!.items[id];
+        const free = catalog.data.economy!.freeItemIds.includes(id);
+        const stored = snapshot.campaign.supplies.find(s => s.definitionId === id)?.charges ?? 0;
+        return [id, free ? def.capacity : Math.min(def.capacity, stored)];
+      }),
+    ),
+    objectives: job.frames[0].context.rules.commissions.map(c => c.title),
+  };
+  const activeEncounter = encounterView(record, encounter);
+  const canPlanDay = mansion.canPlanDay && !departure && !encounter && destination(record) === "menu";
+  const journey = queries.journey(record);
+  if (journey?.battle && snapshot.run?.kind === "expedition" && currentGamePlan(record)?.stageRequestId) {
+    journey.battle.canUndo = false;
+  }
   const scene = zone ? projectSceneView(record, zone) : undefined;
   const pendingSettlement = settlement ? projectPendingSettlementView(settlement) : undefined;
   const latestTurn = zone?.turns.at(-1);
@@ -254,11 +355,16 @@ function view({ game, dice, zone, settlement }: State) {
     : undefined;
   // UI consumers receive read models and the current gameplay snapshot only.
   return {
-    route: destination(record), dice: dice ? tableView(dice) : null,
+    departure, encounter: activeEncounter,
+    route: departure ? "map" as const : settlement || (zone && !zone.paused) ? "mansion" as const : destination(record), dice: dice ? tableView(dice) : null,
     ...(offer && { offer }),
     ...(scene && { scene }),
     ...(pendingSettlement && { pendingSettlement }),
-    mansion,
+    mansion: {
+      ...mansion,
+      canPlanDay,
+      autoPlanDay: canPlanDay && dayAttempt?.day !== mansion.day,
+    },
     commissions,
     record: { head, contentRef, schemaVersion, profileId, snapshot,
       facts: record.facts.filter(fact => fact.kind === "progression" && ["story-started", "story-advanced"].includes(fact.payload.type)) },
@@ -266,9 +372,9 @@ function view({ game, dice, zone, settlement }: State) {
       mansionTime: queries.mansionTime(record), archive: queries.archive(record),
       tutorial: queries.tutorial(record), startReward: queries.startReward(record),
       shop: queries.shop(record), memory: queries.memory(record),
-      progression: queries.progression(record), journey: queries.journey(record),
+      progression: queries.progression(record), journey,
       codex: queries.codex(record), memoryJournal,
-      continuation: queries.continuation(record),
+      continuation: activeEncounter ? null : queries.continuation(record),
     },
   };
 }
@@ -283,10 +389,19 @@ function handleEnterScene(state: State, payload: Json, floorId: string | undefin
   if (destination(record) !== "menu") throw Error("请先完成当前旅程");
   const input = enterSceneRequest.parse(payload);
   const scene = projectOffer(record, input, { allowRead: true });
-  const ref = enterZone(floorId, scene.title);
+  const director = record.airpDirector!;
+  const event = director.events.find(e => e.id === scene.eventId)!;
+  const threadId = event.parentId ?? event.id;
+  const previous = director.stageSettlement?.sceneEpisodes.slice().reverse().find(ep => ep.eventId === event.id || ep.eventId === threadId);
+  const ref = enterZone(floorId, scene.title, {
+    settlementMode: "immediate",
+    link: { threadId, stage: scene.role, threadTitle: event.card.title,
+      ...(previous && {relation: "continues", continuesZoneId: previous.zoneId}) },
+    ...(previous && {inherit: {mode: "summary_plus_tail", fromZoneId: previous.zoneId}}),
+  });
   const zone: AbyssaZone = {
     ref,
-    kind: "offer",
+    kind: abyssaZone.shape.kind.parse(scene.role),
     eventId: scene.eventId,
     sceneId: scene.sceneId,
     cardId: scene.cardId,
@@ -349,6 +464,13 @@ function handleDeliverSceneTurn(state: State, payload: Json, floorId: string | u
   };
 }
 
+function readStep(record: D5GameRecord, zone: AbyssaZone) {
+  if (zone.kind === "offer") return {};
+  const event = record.airpDirector?.events.find(e => e.id === zone.eventId);
+  if (!event) throw Error("场景对应的事件不存在");
+  return { step: { role: zone.kind, actionIndex: event.actionIndex, occurrence: event.occurrence } };
+}
+
 function handleReadScene(state: State, payload: Json, id: string): Outcome<State> {
   const input = readSceneRequest.parse(payload);
   const { record, zone } = requireActiveZone(state, input.eventId);
@@ -393,6 +515,7 @@ function handleReadScene(state: State, payload: Json, id: string): Outcome<State
   // Last line of this turn reached -> commit D5 stage-read proof for this turn.
   const { candidate, receipt } = reduceDirector(record, {
     type: "airp-director-stage-read",
+    ...readStep(record, zone),
     eventId: zone.eventId,
     sceneId: zone.sceneId,
     floorId: current.floorId,
@@ -428,6 +551,8 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
   if (!floorId) throw Error("离场缺少楼层标识");
 
   const scene = projectOffer(initialRecord, { eventId: zone.eventId, locationId: zone.locationId }, { allowRead: true });
+  const lastTurn = zone.turns.at(-1)!;
+  if (input.decision === "finish" && lastTurn.readCount !== lastTurn.value.lines.length) throw Error("请读完当前轮再确认");
   const firstTurnDone = zone.turns[0].readCount >= zone.turns[0].value.lines.length;
   if (input.decision !== "defer" && !firstTurnDone) {
     throw Error("请先读完首轮对白再决定接受或婉拒");
@@ -444,6 +569,7 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
     if (!readFactId) {
       const partial = reduceDirector(workingRecord, {
         type: "airp-director-stage-read",
+        ...readStep(workingRecord, zone),
         eventId: zone.eventId,
         sceneId: zone.sceneId,
         floorId: turn.floorId,
@@ -470,21 +596,9 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
     });
   }
 
-  const command = input.decision === "accept"
-    ? { type: "airp-director-choose", eventId: input.eventId, choiceId: input.choiceId }
-    : input.decision === "defer"
-      ? { type: "airp-director-defer", eventId: input.eventId }
-      : { type: "airp-director-decline", eventId: input.eventId };
+  const event = workingRecord.airpDirector!.events.find(e => e.id === zone.eventId)!;
+  const { command, label: decisionLabel } = sceneDecision(event, input);
   const { candidate, receipt } = reduceDirector(workingRecord, command, id);
-
-  const chosen = input.decision === "accept"
-    ? scene.choices.find(c => c.id === input.choiceId)
-    : undefined;
-  const decisionLabel = input.decision === "accept"
-    ? (chosen ? `接受邀约：${chosen.label}` : "接受邀约")
-    : input.decision === "defer"
-      ? "暂缓邀约"
-      : "婉拒邀约";
 
   const advanced = advanceZone(zone.ref);
   const exit = leaveZone(advanced);
@@ -511,7 +625,7 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
   };
 
   return {
-    state: { game: pack(candidate), dice: state.dice, zone: exit.state, settlement: pending },
+    state: { ...state, game: pack(candidate), zone: exit.state, settlement: pending },
     kind: "commit",
     facts: { zone: exit.reference, closes: decisionId },
     display: { label: `${decisionLabel} · ${scene.title}` },
@@ -544,8 +658,8 @@ function applyJoinedSettlement(
     title: staged.title,
     overview: staged.overview,
   }, id);
-  const finalState: State = { game: pack(candidate), dice: state.dice, zone: null, settlement: null };
-  const episodes = buildEpisodeSteps(state, finalState, staged);
+  const finalState: State = { ...state, game: pack(advanceArchived(candidate)), zone: null, settlement: null };
+  const episodes = buildEpisodeSteps(state, finalState, staged, pending.actorIds);
   const recap = buildRecap(staged);
   const labelPrefix = side === "local" ? "仅记程序事实" : side === "confirm" ? "确认归档" : "场后归档";
   return {
@@ -557,6 +671,7 @@ function applyJoinedSettlement(
     facts: {
       settlement: { decisionId: pending.decisionId, side, pending: false },
       recap,
+      ...(side !== "confirm" && { delivery: sceneDelivery(pending.zoneId, staged) }),
     },
     display: { label: `${labelPrefix} · ${staged.title}` },
     result: wire({ ok: true, decisionId: pending.decisionId, joined: true, mode: staged.mode, episodeCount: episodes.length, receipt }),
@@ -569,7 +684,7 @@ function handleConfirmSettlement(state: State, payload: Json, id: string): Outco
   const pending = state.settlement;
   if (pending.decisionId !== decisionId) throw Error("结算标识不匹配");
   if (pending.playerConfirmed) throw Error("玩家已经确认过该场景结算");
-  const record = read(state.game);
+  const record = read(state.game, pending);
 
   // Player arrived first: mark authorized + confirmed, let host schedule GM submit.
   if (!pending.gmSubmitted || !pending.staged || !pending.gmFloorId) {
@@ -598,7 +713,7 @@ function handleSubmitSettlement(state: State, payload: Json, floorId: string | u
   if (pending.gmSubmitted) throw Error("导演已经提交过该场景结算");
   if (!floorId) throw Error("场景结算提交缺少楼层标识");
   const staged = stagedSettlementSchema.parse(prepared);
-  const record = read(state.game);
+  const record = read(state.game, pending);
 
   // GM arrived first: stage validated proposal & wait for player confirmation.
   if (!pending.playerConfirmed) {
@@ -617,6 +732,7 @@ function handleSubmitSettlement(state: State, payload: Json, floorId: string | u
       facts: {
         settlement: { decisionId, side: "submit", pending: true },
         recap: buildRecap(staged),
+        delivery: sceneDelivery(pending.zoneId, staged),
       },
       display: { label: `整理草稿 · ${staged.title}` },
       result: wire({ ok: true, decisionId, joined: false, pending: true }),
@@ -633,18 +749,67 @@ function handleLocalSettlement(state: State, payload: Json, floorId: string | un
   const pending = state.settlement;
   if (pending.decisionId !== decisionId) throw Error("结算标识不匹配");
   if (!floorId) throw Error("程序事实结算缺少楼层标识");
-  const record = read(state.game);
+  const record = read(state.game, pending);
   const validPaths = validTouchPaths(projectAbyssaVfs(record, null));
   const staged = buildProgramOnlySettlement(record, pending, validPaths);
   return applyJoinedSettlement(state, record, pending, staged, floorId, "local", id);
 }
 
+function planningRecord(state: State) {
+  if (!state.game || state.zone || state.encounter || state.settlement) throw Error("请先结束当前场景。");
+  const record = read(state.game);
+  if (destination(record) !== "menu" || pendingDeparture(record)) throw Error("请先完成当前旅程或整备。");
+  return record;
+}
+
 function transition(state: State, action: string, payload: Json, floorId: string | undefined, prepared: Json | undefined, id: string): Outcome<State> {
+  if (state.game && encounterActions.has(action)) {
+    return transitionEncounter(state, read(state.game, state.settlement), action, payload, floorId);
+  }
+  if (state.encounter && action !== "start") throw Error("请先完成当前远征节点");
+  const currentPlan = state.game && pendingDeparture(read(state.game, state.settlement));
+  if (currentPlan && action !== "start" && action !== "departExpedition" && action !== "cancelExpedition") throw Error("请先确认出征或返回整备。");
+  if (action === "commitExpedition") {
+    const record = planningRecord(state);
+    const next = acceptDeparture(record, payload, prepared, id);
+    const plan = pendingDeparture(next)!;
+    const title = "出征安排";
+    const summary = plan.frames[0].context.rules.commissions.length ? "本趟将沿途处理已登记的巡守委托。" : "本趟以自由探索为主。";
+    return {state: {...state, game: pack(next)}, kind: "commit", result: {ok: true},
+      facts: {delivery: {scope: {kind: "current"}, presentation: {title, summary, items: []}}}, display: {label: title}};
+  }
+  if (action === "departExpedition" || action === "cancelExpedition") {
+    if (!state.game || !currentPlan || state.zone || state.settlement) throw Error("没有可用的出征安排");
+    const cancel = action === "cancelExpedition";
+    const record = confirmDeparture(read(state.game), payload, cancel);
+    if (cancel) return {state: {...state, game: pack(record)}, kind: "commit", result: {ok: true}, display: {label: "取消出征"}};
+    const {candidate} = reduceDirector(record, {type: "start-expedition", ...currentPlan.frames[0].departure}, id);
+    return {state: {...state, game: pack(bindDeparture(candidate))}, kind: "commit",
+      result: {ok: true, runId: currentPlan.frames[0].departure.runId}, display: {label: "整备完毕，出发"}};
+  }
+  // Checkpoint the automatic attempt before asking the GM. Reloads after an
+  // interruption offer explicit retry. A skip moves the head past any late reply.
+  if (action === "beginDayPlan" || action === "skipDayPlan") {
+    const record = planningRecord(state);
+    assertCanPlanToday(record, false);
+    const day = record.snapshot.campaign.clock.day;
+    let dayAttempt;
+    if (action === "beginDayPlan") {
+      const request = z.strictObject({day: z.int().positive(), retry: z.boolean().optional()}).parse(payload);
+      if (request.day !== day || (state.dayAttempt?.day === day) !== !!request.retry) throw Error("今日编排状态已变化");
+      dayAttempt = {day, id, skipped: false};
+    } else {
+      const {attemptId} = planDayRequest.parse(payload);
+      if (!attemptId || state.dayAttempt?.day !== day || state.dayAttempt.id !== attemptId || state.dayAttempt.skipped)
+        throw Error("本次编排已结束");
+      dayAttempt = {...state.dayAttempt, skipped: true};
+    }
+    return {state: {...state, dayAttempt}, kind: "commit", result: {ok: true, attemptId: dayAttempt.id}};
+  }
   if (action === "commitDayPlan") {
-    if (!state.game || (state.zone && !state.zone.paused) || state.settlement) throw Error("当前无法提交日度安排");
-    const record = read(state.game);
-    if (destination(record) !== "menu") throw Error("请先完成当前旅程");
+    const record = planningRecord(state);
     const parsed = commitDayPlanSchema.parse(payload);
+    validateStagePlan(record, parsed.proposal, parsed.review);
     const { candidate, receipt } = reduceDirector(record, {
       type: "airp-director-stage-day",
       planId: parsed.planId,
@@ -653,14 +818,39 @@ function transition(state: State, action: string, payload: Json, floorId: string
       ...(record.airpDirector?.residentCast ? {} : { residentCast: HOUSEHOLD_RESIDENT_CAST }),
     }, id);
     const day = directorDay(airpPhaseIndex(candidate.snapshot.campaign.clock.day, candidate.snapshot.campaign.clock.phase));
+    const director = candidate.airpDirector;
+    const committed = director?.days.find(item => item.jobId === parsed.planId);
+    if (!director || !committed) throw Error("未找到本次日程的提交记录");
+    const phases = ["清晨", "白昼", "黄昏", "夜晚"];
+    const items = director.events.filter(item => committed.entryIds.includes(item.id)).map(item => ({
+      label: "洋馆动静", value: item.fromPhase === item.throughPhase ? phases[item.fromPhase % 4]
+        : `${phases[item.fromPhase % 4]}至${phases[item.throughPhase % 4]}`,
+    }));
+    const title = `第 ${day} 日日程安排`;
     return {
       state: { ...state, game: pack(candidate) },
       kind: "commit",
-      display: { label: `第 ${day} 日日程安排` },
+      facts: { delivery: {
+        scope: { kind: "current" },
+        presentation: { title, summary: items.length ? `已登记 ${items.length} 项安排` : "今日留白，延续已有事项。", items },
+      } },
+      display: { label: title },
       result: wire({ ok: true, receipt, day, entryCount: parsed.proposal.entries.length }),
     };
   }
 
+  if (action === "deliverCommission") {
+    if (!state.game || state.zone || state.settlement) throw Error("请先完成反馈与整理");
+    const record = read(state.game);
+    const {eventId} = openSceneRequest.parse(payload);
+    const event = record.airpDirector?.events.find(e => e.id === eventId);
+    if (destination(record) !== "menu" || event?.delivery?.status !== "pending") throw Error("没有待交付的委托");
+    const {candidate, receipt} = reduceDirector(record, {
+      type: "airp-director-stage-deliver", eventId, returnFactId: event.delivery.returnFactId,
+    }, id);
+    return {state: {...state, game: pack(candidate)}, kind: "commit",
+      display: {label: `交付 · ${event.card.title}`}, result: wire({ok: true, receipt})};
+  }
   if (action === "enterScene") return handleEnterScene(state, payload, floorId);
   if (action === "deliverSceneTurn") return handleDeliverSceneTurn(state, payload, floorId);
   if (action === "readScene") return handleReadScene(state, payload, id);
@@ -682,8 +872,10 @@ function transition(state: State, action: string, payload: Json, floorId: string
   if (action === "noteScene") {
     const { zone } = requireActiveZone(state);
     const text = z.string().trim().min(1).max(400).parse(prepared);
+    const note = { turn: zone.ref.zoneTurn + 1, text, knownBy: zone.actorIds };
+    const ref = { ...zone.ref, injections: [...zone.ref.injections, note] };
     return {
-      state: { ...state, zone: { ...zone, ref: addNote(zone.ref, text) } },
+      state: { ...state, zone: { ...zone, ref } },
       kind: "commit",
       display: { label: "记录场记" },
       result: { ok: true },
@@ -702,18 +894,15 @@ function transition(state: State, action: string, payload: Json, floorId: string
 
   // Pending scene settlement blocks conflicting gameplay actions until joined or locally finalized.
   if (state.settlement && action !== "start") {
-    throw Error("当前场景正在等待散场整理，请先完成确认或选择仅记程序事实");
+    throw Error(
+      state.settlement.playerConfirmed
+        ? "后台记忆整理即将完成，请稍候片刻再继续"
+        : "当前场景正在等待散场整理，请先完成确认或选择仅记程序事实",
+    );
   }
-  // An unpaused active zone blocks ordinary play/dice until paused or left.
+  // An unpaused active zone blocks ordinary play until paused or left.
   if (state.zone && !state.zone.paused && action !== "start") {
     throw Error("当前场景正在进行中，请先暂离或结束当前场景");
-  }
-  if (action === "dice" && state.game) {
-    if (destination(read(state.game)) !== "menu") throw Error("请先完成当前旅程");
-    let index = 0;
-    const random = () => Number.parseInt(sha256(id + ":" + index++).slice(0, 8), 16) / 0x100000000;
-    const dice = playDice(state.dice, payload, random);
-    return {state: {...state, dice}, kind: "commit", display: {label: "码头骰局"}, result: {ok: true}};
   }
 
   const starting = action === "start";
@@ -730,13 +919,18 @@ function transition(state: State, action: string, payload: Json, floorId: string
     throw Error("场景暂离期间不可推进时间或出征，请先回到场景并离场");
   }
   const command = input.type === "start-expedition"
-    ? { ...input, seed: currentGamePlan(current)?.frames.at(-1)?.departure.seed
+    ? { ...input, seed: (currentGamePlan(current)?.status === "accepted" ? currentGamePlan(current)?.frames.at(-1)?.departure.seed : undefined)
       ?? Number.parseInt(sha256(canonicalJson([current.head, id])).slice(0, 8), 16) }
     : input;
   const request: D5Request = parseD5Request({
     protocolVersion: 4, saveId: current.head.saveId, expectedHead: current.head,
     clientRequestId: id, command,
   }, command.type === "resume-run");
+  const parsed = request.command;
+  if (parsed.type === "start-expedition" && parsed.routeId !== catalog.data.tutorial?.routeId &&
+      currentGamePlan(current)?.status !== "accepted") {
+    parsed.itemIds = withAllowance(parsed.itemIds ?? []);
+  }
   if (command.type === "resume-run" && canonicalJson(queries.continuation(current)?.command ?? null) !== canonicalJson(request.command)) {
     throw Error("当前没有待处理的战斗步骤");
   }
@@ -745,6 +939,7 @@ function transition(state: State, action: string, payload: Json, floorId: string
     state: {
       game: pack(candidate),
       dice: starting ? null : state.dice,
+      ...(!starting && state.dayAttempt?.day === candidate.snapshot.campaign.clock.day && {dayAttempt: state.dayAttempt}),
       ...(starting ? {} : state.zone ? { zone: state.zone } : {}),
     },
     result: wire({ ok: true, receipt }),
@@ -759,11 +954,11 @@ export const extension = defineKomaApp<State>({
   initial: () => ({ game: null, dice: null }),
   saveSlots,
   sceneFactsVersion: 1,
-  activeZone: state => state.zone ? zoneRef.parse(state.zone.ref) : null,
+  activeZone: state => state.encounter ? zoneRef.parse(state.encounter) : state.zone ? zoneRef.parse(state.zone.ref) : null,
   floorActions: [...FLOOR_ACTIONS],
-  stateOnlyActions: ["play", "dice", "readScene", "focusScene", "noteScene", "lightLore", "confirmSceneSettlement"],
-  internalActions: ["commitDayPlan", "deliverSceneTurn", "focusScene", "noteScene", "lightLore", "submitSceneSettlement"],
-  requiresModels: ["planDay", "enterScene", "openScene", "respondScene"],
+  stateOnlyActions: ["play", "beginDayPlan", "skipDayPlan", "readEncounter", "readScene", "focusScene", "noteScene", "lightLore", "confirmSceneSettlement"],
+  internalActions: ["commitExpedition", "deliverEncounter", "commitDayPlan", "deliverSceneTurn", "focusScene", "noteScene", "lightLore", "submitSceneSettlement"],
+  requiresModels: ["planExpedition", "performEncounter", "planDay", "enterScene", "openScene", "respondScene"],
   settlement: {
     submit: "submitSceneSettlement",
     confirm: "confirmSceneSettlement",
@@ -781,13 +976,16 @@ export const extension = defineKomaApp<State>({
     submitSceneSettlement: { recapTool: "settle_scene" },
   },
   publicActivity: {
-    actions: ["planDay", "openScene", "respondScene", "submitSceneSettlement"],
+    actions: ["planExpedition", "performEncounter", "planDay", "openScene", "respondScene", "submitSceneSettlement"],
     agent: "director",
     tools: {
       inspect_state: "inspecting",
+      query_memories: "recalling",
+      read_lore: "recalling",
       read_episode: "recalling",
       read_record: "recalling",
       propose_day_plan: "planning",
+      propose_expedition: "expedition",
       curate_scene_context: "curating",
       add_zone_note: "directing",
       activate_lore_entry: "recalling",
@@ -797,10 +995,93 @@ export const extension = defineKomaApp<State>({
   },
   describePlayer(state, event) {
     if (!state.game) return undefined;
+    if (event.action === "deliverCommission") {
+      const {eventId} = openSceneRequest.parse(event.payload);
+      const task = read(state.game).airpDirector?.events.find(e => e.id === eventId);
+      if (task) return {text: `确认交付「${task.card.title}」`, playerOrigin: {method: "action"}};
+    }
     return describeScenePlayer(state.zone, read(state.game), event.action, event.payload);
   },
   agent: {
     skill,
+    audience(state, event) {
+      if (event.action === "performEncounter" && state.game) return requireEncounter(read(state.game), z.object({id:z.string()}).parse(event.payload).id).job.node.actorIds;
+      return activeSceneScope(state, event)?.actorIds.filter(id => id !== "kael") ?? [];
+    },
+    projectBrief(_state, _event, call, audience) {
+      if (!audience.length || call.brief === null) return null;
+      const { focus, direction, tone, suggestClose } = assignment.parse(call).brief;
+      return wire({ focus, direction, tone, suggestClose });
+    },
+    readBlocks(state, { zoneId, floorId, turn }) {
+      if (state.zone?.ref.zoneId === zoneId) {
+        return state.zone.turns.find(row => row.turn === turn && row.floorId === floorId)?.readCount;
+      }
+      if (state.settlement?.zoneId === zoneId) {
+        return state.settlement.readTurns.find(row => row.turn === turn && row.floorId === floorId)?.lines.length;
+      }
+      if (!state.game) return;
+      const record = read(state.game);
+      if (turn === 1 && record.airpGame) {
+        for (const ledger of Object.values(record.airpGame.nodes)) {
+          const job = ledger.jobs.find(j => j.stage?.zoneId === zoneId && j.stage.floorId === floorId);
+          if (job) return job.reads.length;
+        }
+      }
+      const archived = archivedSettlement(record, zoneId);
+      const evidence = archived?.evidence.find(ev => ev.id === `turn:${turn}:read`);
+      if (!archived || evidence?.kind !== "program-fact") return;
+      const fact = record.facts.find(row => row.id === evidence.factId);
+      if (fact?.kind !== "airp-director") return;
+      const command = fact.payload.command;
+      if (command.type === "airp-director-stage-read" && command.sceneId === archived.sceneId &&
+        command.floorId === floorId && command.turn === turn) return command.lines.length;
+    },
+    legacyKnownBy(state, source) {
+      if (!state.game) return;
+      const command = archivedSettlement(read(state.game), source.zoneId);
+      if (!command?.episodes.some(ep => ep.startTurn === source.startTurn && ep.endTurn === source.endTurn)) return;
+      const reads = command.evidence.filter(ev => {
+        const turn = Number(ev.id.split(":")[1]);
+        return ev.kind === "read-paragraph" && turn >= source.startTurn && turn <= source.endTurn;
+      });
+      if (reads.length) return command.actorIds.filter(id => reads.every(ev => ev.knownBy.includes(id)));
+    },
+    searchMemory(state, event, archive, _catalog, question) {
+      // Only search the host-supplied reachable corpus. No replay or global VFS fallback.
+      let queryText = question ?? "";
+      if (!queryText && state.game && state.zone && (event.action === "openScene" || event.action === "respondScene")) {
+        try {
+          const record = read(state.game);
+          const scene = projectOffer(record, { eventId: state.zone.eventId, locationId: state.zone.locationId }, { allowRead: true });
+          const playerInput = event.action === "respondScene"
+            ? describeScenePlayer(state.zone, record, event.action, event.payload)?.text ?? ""
+            : "";
+          queryText = [scene.title, scene.situation, playerInput].filter(Boolean).join("\n");
+        } catch {
+          queryText = "";
+        }
+      }
+      if (!queryText) return [];
+      // Slide one character at a time so "找药箱" and "药箱" share the same noun.
+      const matches = queryText.toLowerCase().matchAll(/(?=(\p{Script=Han}{2}))|[a-z0-9]{2,}/gu);
+      const terms = [...new Set(Array.from(matches, match => match[1] ?? match[0]))];
+      if (!terms.length) return [];
+      const reason = question ? "question" : "topic";
+      return archive
+        .map(ep => {
+          const hay = [ep.title, ep.digest, ep.summary, ep.quote].filter(Boolean).join(" ").toLowerCase();
+          const score = terms.reduce((n, term) => n + (hay.includes(term) ? 1 : 0), 0);
+          return { ep, score };
+        })
+        .filter(({ score }) => score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 2)
+        .map(({ ep: { episodeId, checkpointId, startTurn, endTurn, digest, quote } }) => ({
+          id: episodeId, episodeId, checkpointId, startTurn, endTurn, reasons: [reason],
+          text: [digest, quote !== digest && quote].filter(Boolean).join(" · "),
+        }));
+    },
     joinedActions: ["confirmSceneSettlement", "submitSceneSettlement", "localSceneSettlement"],
     decision: state => state.settlement?.decisionId,
     pending: state => state.settlement && state.settlement.authorized && !state.settlement.gmSubmitted
@@ -812,27 +1093,36 @@ export const extension = defineKomaApp<State>({
       : undefined,
     sceneLens: state => state.zone ? (state.zone.ref.lens ?? []) : undefined,
     prepareLens: lens => ({ action: "focusScene", payload: null, prepared: lens }),
-    projectAnchor(state) {
-      if (!state.game) return null;
-      const record = read(state.game);
-      const clock = record.snapshot.campaign.clock;
-      return wire({
-        playerName: record.snapshot.campaign.playerName ?? "凯尔",
-        day: clock.day,
-        phase: clock.phase,
-        combatActorIds: record.snapshot.campaign.availableCharacterIds,
-      });
+    projectAnchor(state, loreCatalog = []) {
+      if (!state.game) return wire(staticGmBaseline(null, loreCatalog));
+      return wire(sharedGmContext(read(state.game, state.settlement), loreCatalog));
     },
     tools: {
+      propose_expedition: {
+        description: "提交本次出征的场景与逐件鉴定文案。节点用 slots 的 slotId 和同行编号 companion。普通节点的 objectiveId 和 itemDescription 都为 null，已登记目标在原房间各绑定一次。appraisalItems 严格按给定顺序与数量填写。",
+        schema: expeditionTool,
+        execute(state, input, event) {
+          if (event.action !== "planExpedition") throw Error("当前没有出征请求");
+          const {frame} = freezeDeparture(planningRecord(state), event.payload, event.clientRequestId);
+          try {
+            const plan = preparePlan(frame, input);
+            return {value: {accepted: true, nodes: plan.proposal.nodes.length},
+              mutation: {action: "commitExpedition", payload: event.payload, prepared: wire(input)}};
+          } catch (error) {
+            return {rejected: {code: "invalid-plan", path: "nodes", message: String(error).slice(0, 500)}};
+          }
+        },
+      },
       propose_day_plan: {
-        description: "提交当日洋馆日程结构化提案，经规则校验后原子写入今日安排。",
+        description: "提交当日洋馆日程结构化提案（日常 vignette 零行动，重点 sortie 仅一个 patrol 行动及一种执行方式，自由卡 review 无需填 planHash），经规则校验后原子写入今日安排。",
         schema: dayPlanToolSchema,
         execute(state, input, event) {
           if (!state.game) throw Error("尚未开始旅程");
           const record = read(state.game);
           if (destination(record) !== "menu") throw Error("请先完成当前旅程");
-          if ((state.zone && !state.zone.paused) || state.settlement) throw Error("当前场景尚未结束");
+          if (state.zone || state.settlement || pendingDeparture(record)) throw Error("当前场景尚未结束");
           const validated = validateDailyToolInput(record, input);
+          if ("rejected" in validated) return validated;
           const planId = `stage-day:${validated.proposal.day}:${event.clientRequestId}`;
           return {
             value: wire({ accepted: true, day: validated.proposal.day, planId, entryCount: validated.entryCount }),
@@ -863,11 +1153,18 @@ export const extension = defineKomaApp<State>({
         description: "按 bookId 与 entryId 点亮本场相关的 GM 世界书词条。",
         schema: z.strictObject({ bookId: z.string().min(1), entryId: z.string().min(1) }),
         execute(state, input, _event, loreCatalog: LoreCatalog = []) {
-          requireActiveZone(state);
+          const { zone, record } = requireActiveZone(state);
           const { bookId, entryId } = z.strictObject({ bookId: z.string().min(1), entryId: z.string().min(1) }).parse(input);
-          const book = loreCatalog.find(b => b.bookId === bookId && b.enabled !== false);
-          const entry = book?.entries.find(e => e.id === entryId && e.activation === "gm");
-          if (!entry) throw Error(`世界书词条不可点亮：${bookId}/${entryId}`);
+          const books = sceneLore(loreCatalog, {
+            task: "offer", locationId: zone.locationId, actorIds: zone.actorIds, playerName: zone.playerName,
+            context: "", lights: [{bookId, entryId, turn: zone.ref.zoneTurn + 1}],
+            manorMemory: !!record.snapshot.campaign.chapterClaim,
+          });
+          const book = books.find(b => b.bookId === bookId);
+          const entry = book?.entries.find(e => e.id === entryId && e.activation === "gm" && e.active);
+          if (!entry || zone.ref.lens?.some(e => e.target === "book" && e.id === bookId && e.mode === "suppress")) {
+            return {value: wire({accepted: false, bookId, entryId, reason: "本场不可点亮，按在场共知事实继续"})};
+          }
           return {
             value: wire({ accepted: true, bookId, entryId, title: entry.title }),
             mutation: { action: "lightLore", payload: null, prepared: { bookId, entryId } },
@@ -883,9 +1180,10 @@ export const extension = defineKomaApp<State>({
           if (state.settlement.decisionId !== decisionId || !state.settlement.authorized || state.settlement.gmSubmitted) {
             throw Error("该场景未授权结算或已提交");
           }
-          const record = read(state.game);
+          const record = read(state.game, state.settlement);
           const validPaths = validTouchPaths(projectAbyssaVfs(record, null));
           const staged = validateAndStageSettlement(record, state.settlement, input, loreCatalog, validPaths);
+          if ("rejected" in staged) return staged;
           return {
             value: wire({
               accepted: true,
@@ -905,38 +1203,55 @@ export const extension = defineKomaApp<State>({
     writerSchema: assignment,
     stateVfs(state, event) {
       if (!state.game) return [];
-      const record = read(state.game);
+      const record = read(state.game, state.settlement);
       return projectAbyssaVfs(record, activeSceneScope(state, event));
     },
     dispatch(state, event) {
       if (DIRECT_INTERNAL_BLOCKED.has(event.action)) {
         throw Error("内部动作不可由客户端直接提交");
       }
+      if (event.action === "planExpedition") {
+        const {frame} = freezeDeparture(planningRecord(state), event.payload, event.clientRequestId);
+        const {commissions, appraisalSlots} = frame.context.rules;
+        return {
+          lane: "agent", tools: ["propose_expedition"], maxSteps: 2, stopAfter: "propose_expedition",
+          sampleId: "expedition:" + (commissions.length ? "patrol" : "explore") + ":" + appraisalSlots!.length,
+          task: "依据本趟实际整备和委托调用 propose_expedition。只安排一至四个可执行的短场景和缇比鉴定文案。每件委托按原 objectiveId 和 slotId 填一次。不得增设任务、断言未来战果、改写经济模板或向队员透露未鉴定物真相。",
+        };
+      }
+      if (event.action === "performEncounter") {
+        if (!state.game || !state.encounter || state.encounter.zoneTurn !== 0) throw Error("当前没有待演出的战斗节点");
+        const {job} = requireEncounter(read(state.game), z.strictObject({id: z.string()}).parse(event.payload).id);
+        return {lane: "direct_writer", executionScope: "isolated", tier: "lite", trackId: job.id,
+          writer: {presetId: "abyssa-r8", mode: "offer", decision: "await-player", brief: null}};
+      }
+      if (encounterActions.has(event.action)) return {lane: "reducer", executionScope: "isolated"};
       if (event.action === "planDay") {
-        planDayRequest.parse(event.payload);
-        if (!state.game) throw Error("尚未开始旅程");
-        const record = read(state.game);
-        if (destination(record) !== "menu") throw Error("请先完成当前旅程");
-        assertCanPlanToday(record, (!!state.zone && !state.zone.paused) || !!state.settlement);
-        const day = directorDay(airpPhaseIndex(record.snapshot.campaign.clock.day, record.snapshot.campaign.clock.phase));
+        const {attemptId} = planDayRequest.parse(event.payload);
+        const record = planningRecord(state);
+        assertCanPlanToday(record, false);
+        const day = record.snapshot.campaign.clock.day;
+        if (attemptId && (state.dayAttempt?.id !== attemptId || state.dayAttempt.day !== day || state.dayAttempt.skipped))
+          throw Error("本次日程安排已失效");
         return {
           lane: "agent",
-          task: `安排第 ${day} 日洋馆日程，可先查证当前状态再调用 propose_day_plan 提交。`,
-          tools: ["inspect_state", "propose_day_plan"],
-          sampleId: `plan-day:${day}`,
+          task: `安排第 ${day} 日洋馆日程：先查 daily.playedLedger 与 blockedThemes 避重，按事由选定单人或多人戏；仅排 vignette 或 sortie，先填 blueprint 再调用 propose_day_plan。`,
+          tools: [...researchTools, "propose_day_plan"],
+          sampleId: day === 3 && effectiveDirectorContext(record)?.world.followups.some(f =>
+            f.eligible && !f.consumed && f.card.giverId === "elora") ? "plan-day:3:followup" : `plan-day:${day}`,
           stopAfter: "propose_day_plan",
-          maxSteps: 3,
+          maxSteps: 5, // Three lookups, first submission and one correction.
         };
       }
       if (event.action === "openScene") {
         const { scene } = requireOpenTurn(state, event.payload);
         return {
           lane: "agent",
-          task: "演出当前洋馆邀约首轮，等待玩家阅读与回应。",
-          tools: ["inspect_state", "read_episode", "curate_scene_context", "add_zone_note", "activate_lore_entry", "run_writer"],
-          sampleId: scene.cardId,
+          task: "演出当前洋馆场景首轮：先填 brief.blueprint 锁住本场钩子与凯尔的在场处境，再以 2～3 句直白现场事实（约 80～120 字）调用 run_writer 委派演出。",
+          tools: sceneTools,
+          sampleId: scene.homeStep ? "home:" + scene.homeStep : scene.objectiveId ?? scene.cardId,
           stopAfter: "run_writer",
-          maxSteps: 5,
+          maxSteps: 7,
         };
       }
       if (event.action === "respondScene") {
@@ -950,19 +1265,19 @@ export const extension = defineKomaApp<State>({
               presetId: "abyssa-r8",
               mode: "continue",
               decision: "await-player",
-              brief: { focus: "request" },
+              brief: null,
             },
           };
         }
         return {
           lane: "agent",
           task: input.kind === "free_text"
-            ? "承接玩家的自由回应，核对已知事实与世界书后委派 Writer 续演。"
+            ? "承接玩家的自由回应。涉及未能确认的旧约、原话或知情人时先查证，再委派 Writer 续演。"
             : "核对委托条件与当前状态后委派 Writer 续演。",
-          tools: ["inspect_state", "read_episode", "curate_scene_context", "add_zone_note", "activate_lore_entry", "run_writer"],
-          sampleId: input.kind === "free_text" ? `${scene.cardId}:free_text` : `${scene.cardId}:check`,
+          tools: sceneTools,
+          sampleId: `${scene.objectiveId ?? scene.cardId}:${input.kind === "free_text" ? "free_text" : "check"}`,
           stopAfter: "run_writer",
-          maxSteps: 5,
+          maxSteps: 7,
         };
       }
       if (event.action === "submitSceneSettlement") {
@@ -974,106 +1289,130 @@ export const extension = defineKomaApp<State>({
           throw Error("当前场景未授权整理或已提交");
         }
         const turns = state.settlement.totalZoneTurns;
-        const sampleId = turns >= 2 && turns <= 4 ? `settle:${turns}` : "submitSceneSettlement";
+        const step = read(state.game, state.settlement).airpDirector?.events.find(e => e.id === state.settlement!.eventId);
+        const home = step?.actionOutcome === "failed" ? "failed" : step?.role;
+        const sampleId = state.settlement.decision === "finish" ? "settle:" + home : turns >= 2 && turns <= 4 ? `settle:${turns}` : "submitSceneSettlement";
         return {
           lane: "agent",
           task: "依据本场实际已读轮次与离场程序事实调用 settle_scene 提交事后分幕与结算。",
-          tools: ["settle_scene"],
+          tools: ["read_record", "settle_scene"],
           sampleId,
           stopAfter: "settle_scene",
-          maxSteps: 2,
+          maxSteps: 3,
         };
       }
       return { lane: "reducer" };
     },
-    projectContext(state, event, loreCatalog = [], recent) {
+    projectContext(state, event, loreCatalog = [], recent, _covered, incremental) {
+      if (event.action === "planExpedition") {
+        const record = planningRecord(state);
+        const {frame} = freezeDeparture(record, event.payload, event.clientRequestId);
+        return wire({...sharedGmContext(record, loreCatalog), expedition: planningContext(frame, record)});
+      }
       if (event.action === "planDay") {
         if (!state.game) throw Error("尚未开始旅程");
         return wire({
-          ...projectDailyContext(read(state.game)),
+          ...projectDailyContext(read(state.game), loreCatalog),
           ...(recent?.length ? { recentEpisodes: recent } : {}),
         });
       }
       if (event.action === "openScene") {
-        const { scene, zone } = requireOpenTurn(state, event.payload);
+        const { record, scene, zone } = requireOpenTurn(state, event.payload);
         return wire({
-          ...scene,
-          zoneId: zone.ref.zoneId,
-          zoneTurn: zone.ref.zoneTurn,
+          ...sharedGmContext(record, loreCatalog),
+          scene: {
+            ...scene,
+            zoneId: zone.ref.zoneId,
+            zoneTurn: zone.ref.zoneTurn,
+            relatedContext: sceneRelatedContext(record, scene.actorIds, scene.eventId),
+          },
           ...(recent?.length ? { recentEpisodes: recent } : {}),
         });
       }
       if (event.action === "respondScene") {
-        const { scene, zone, input, playerInput, playerOrigin, nextTurn } = requireRespondTurn(state, event.payload);
+        const { record, scene, zone, input, playerInput, playerOrigin, nextTurn } = requireRespondTurn(state, event.payload);
         return wire({
-          ...scene,
-          zoneId: zone.ref.zoneId,
-          zoneTurn: zone.ref.zoneTurn,
-          nextTurn,
-          playerInput,
-          playerOrigin,
-          checkRequested: input.kind === "option" && !!input.check,
-          priorTurns: zone.turns.map(t => ({
-            turn: t.turn,
-            ...(t.playerInput ? { playerInput: t.playerInput } : {}),
-            lines: t.value.lines.slice(0, t.readCount),
-          })),
+          ...sharedGmContext(record, loreCatalog),
+          scene: {
+            ...scene,
+            zoneId: zone.ref.zoneId,
+            zoneTurn: zone.ref.zoneTurn,
+            nextTurn,
+            playerInput,
+            playerOrigin,
+            checkRequested: input.kind === "option" && !!input.check,
+            relatedContext: sceneRelatedContext(record, scene.actorIds, scene.eventId),
+            ...(!incremental && { priorTurns: zone.turns.map(t => ({
+              turn: t.turn,
+              playerInput: t.playerInput,
+              lines: t.value.lines.slice(0, t.readCount),
+            })) }),
+          },
           ...(recent?.length ? { recentEpisodes: recent } : {}),
         });
       }
       if (event.action === "submitSceneSettlement") {
         if (!state.game || !state.settlement) throw Error("当前没有待结算场景");
-        const record = read(state.game);
+        const record = read(state.game, state.settlement);
         const validPaths = validTouchPaths(projectAbyssaVfs(record, null));
-        return wire(buildSettlementContext(record, state.settlement, loreCatalog, validPaths));
+        return wire({
+          ...sharedGmContext(record, loreCatalog),
+          settlement: buildSettlementContext(record, state.settlement, loreCatalog, validPaths),
+        });
       }
       return wire({});
     },
-    projectWriter(state, event, call, loreCatalog = []) {
-      const parsed = assignment.parse(call);
-      if (event.action === "openScene") {
-        const { record, zone, scene } = requireOpenTurn(state, event.payload);
-        const vfs = projectAbyssaVfs(record, { eventId: scene.eventId, locationId: scene.locationId, actorIds: scene.actorIds });
-        return sceneWriter({
-          scene,
-          focus: direction[parsed.brief.focus],
-          lane: "agent",
-          mode: "offer",
-          turn: 1,
-          gmSuggestClose: parsed.brief.suggestClose,
-          priorTurns: [],
-          injections: zone.ref.injections,
-          activeLore: zone.ref.activeLore,
-          catalog: loreCatalog,
-          vfsNodes: vfs,
-        });
+    projectWriter(state, event, call, loreCatalog = [], recent = [], _covered, perspective) {
+      if (event.action === "performEncounter" && state.game && state.encounter) {
+        return encounterWriter(read(state.game), event.payload, loreCatalog);
       }
-      if (event.action === "respondScene") {
-        const { record, zone, scene, input, playerInput, playerOrigin, nextTurn } = requireRespondTurn(state, event.payload);
-        const lane = input.kind === "option" && !input.check ? "direct_writer" as const : "agent" as const;
-        const mode = input.kind === "free_text" ? "free_text" as const : "continue" as const;
-        const vfs = projectAbyssaVfs(record, { eventId: scene.eventId, locationId: scene.locationId, actorIds: scene.actorIds });
-        return sceneWriter({
-          scene,
-          focus: direction[parsed.brief.focus],
-          lane,
-          mode,
-          turn: nextTurn,
-          gmSuggestClose: parsed.brief.suggestClose,
-          playerInput,
-          playerOrigin,
-          priorTurns: zone.turns.map(t => ({
-            turn: t.turn,
-            ...(t.playerInput ? { playerInput: t.playerInput } : {}),
-            lines: t.value.lines.slice(0, t.readCount),
-          })),
-          injections: zone.ref.injections,
-          activeLore: zone.ref.activeLore,
-          catalog: loreCatalog,
-          vfsNodes: vfs,
-        });
+      const response = event.action === "respondScene" ? requireRespondTurn(state, event.payload) : undefined;
+      if (!response && event.action !== "openScene") throw Error("不支持的演出动作");
+      const { record, scene, zone } = response ?? requireOpenTurn(state, event.payload);
+      const deck = perspective?.deck;
+      const previous = deck && archivedSettlement(record, deck.zoneId);
+      const sameCast = previous && previous.actorIds.length === scene.actorIds.length &&
+        previous.actorIds.every(id => scene.actorIds.includes(id));
+      const direct = response?.input.kind === "option" && !response.input.check;
+      const mode = !response ? "offer" : response.input.kind === "free_text" ? "free_text" : "continue";
+      if (call.mode !== mode || call.presetId !== "abyssa-r8") throw Error("委派模式与当前轮次不符");
+      const parsedBrief = direct ? null : publicAssignment.or(assignment).parse(call).brief;
+      const brief = parsedBrief
+        ? {
+          focus: parsedBrief.focus,
+          direction: parsedBrief.direction,
+          tone: parsedBrief.tone,
+          suggestClose: parsedBrief.suggestClose,
+        }
+        : null;
+      let focus = brief?.focus;
+      if (focus && Object.hasOwn(direction, focus)) {
+        focus = scene.form === "vignette" ? undefined : direction[focus];
       }
-      throw Error(`不支持的 Writer 委派动作：${event.action}`);
+      return sceneWriter({
+        scene,
+        focus: [focus, brief?.direction, brief?.tone].filter(Boolean).join("\n"),
+        lane: direct ? "direct_writer" : "agent",
+        mode,
+        turn: response?.nextTurn ?? 1,
+        gmSuggestClose: call.decision === "suggest-close" && brief?.suggestClose,
+        playerInput: response?.playerInput,
+        playerOrigin: response?.playerOrigin,
+        previousChoices: response && zone.turns.at(-1)?.value.choices,
+        priorTurns: zone.turns.map(t => ({
+          turn: t.turn,
+          playerInput: t.playerInput,
+          lines: t.value.lines.slice(0, t.readCount),
+        })),
+        injections: zone.ref.injections,
+        activeLore: zone.ref.activeLore,
+        lens: zone.ref.lens,
+        catalog: loreCatalog,
+        facts: perspective?.facts,
+        deck: sameCast ? deck : undefined,
+        manorMemory: !!record.snapshot.campaign.chapterClaim,
+        recent,
+      });
     },
     displayReading,
     projectPerformance(value) {
@@ -1082,9 +1421,9 @@ export const extension = defineKomaApp<State>({
     },
   },
   projectView: state => wire(view(state)),
-  projectReplay({ game }, id) {
+  projectReplay({ game, settlement }, id) {
     if (!game) return;
-    const journal = queries.memoryJournal(read(game));
+    const journal = queries.memoryJournal(read(game, settlement));
     if (journal.status !== "ready") return;
     const entry = journal.entries.find(item => item.id === id);
     if (entry) return wire(entry);

@@ -43,8 +43,12 @@ export function ExpeditionLedger({
         {objective}
         {!memory && <section className="battle-ledger__yield" aria-label="收益倍率明细">
           {!!battleGold && <p>本场拾取 <MoneyText value={battleGold}/>。</p>}
-          <p>牌型 ×{handFactor.toFixed(2)} · 层深 ×{layerFactor.toFixed(2)} · 大地加成 ×{earthFactor.toFixed(2)} ＝ 总倍率 ×{(handFactor * layerFactor * earthFactor).toFixed(2)}</p>
-          <p>层深取当前楼层的倍率；至少四名尘世队员会带来大地加成 ×1.10，不要求本轮掷出同花。</p>
+          <p>
+            牌型 ×{handFactor.toFixed(2)} · 层深 ×{layerFactor.toFixed(2)}
+            {earthFactor !== 1 && <> · 大地加成 ×{earthFactor.toFixed(2)}</>}
+            {" "}＝ 总倍率 ×{(handFactor * layerFactor * earthFactor).toFixed(2)}
+          </p>
+          <p>{earthFactor !== 1 ? "层深取当前楼层的倍率；至少四名尘世队员会带来大地加成 ×1.10，不要求本轮掷出同花。" : "层深取当前楼层的倍率。"}</p>
           {currentLayerGold === undefined
             ? <p>本层散金 <MoneyText value={engine.gold}/>，按当前倍率清层可得 <MoneyText value={projected}/>（四舍五入）。战斗中的读数只是预估，不是已经到账。</p>
             : <p>第 {engine.layer} 层已结算，入袋 <MoneyText value={currentLayerGold}/>。</p>}

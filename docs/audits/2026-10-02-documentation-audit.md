@@ -33,8 +33,8 @@
 | [项目 README](../../README.md:5) | 普通新档27／AIRP新档28的并列说明；发布段仍写首次基线 `14bf250` | 更新正常／调试入口，发布版本引用统一发布页 |
 | [文档索引](../README.md:3) | 主线仍写普通27／AIRP28，缺记忆及统一叙事入口；把 HTTPS 与远端验收一并列为尚未实施 | 更新入口与专题索引，分开已发布与未完成验收 |
 | [项目状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md:7) | 独立普通／AIRP开局；没有10-01记忆与洋馆 UI 收口；仍称 `c7735a9` 为当前线上源码 | 以代码和最新发布记录重写现状、完成度及待办 |
-| [机制总览](../GAME_SYSTEMS_AND_CONTENT_SPEC.md:53) | 正常起点仍列五项含 AIRP；Menu 说明缺 MEMORY；新角色初始化仍仅描述新日程前配置 | 更新开局、跳过记忆、商店首访例外和事件／幕／切片回想边界 |
-| [LLM 与 AIRP](../architecture/LLM_AND_AIRP.md:9) | 入口表仍有独立 AIRP／快速体验；新角色接入描述落后；末尾一并称公网 HTTPS／跨域未验收 | 与当前装配一致；区分 HTTPS／OPTIONS 技术验证和真实模型生成、回退验收 |
+| [机制总览](../archive/design/STATIC_GAMEPLAY_28.md:53) | 正常起点仍列五项含 AIRP；Menu 说明缺 MEMORY；新角色初始化仍仅描述新日程前配置 | 更新开局、跳过记忆、商店首访例外和事件／幕／切片回想边界 |
+| [LLM 与 AIRP](../archive/architecture/LLM_AND_AIRP.md:9) | 入口表仍有独立 AIRP／快速体验；新角色接入描述落后；末尾一并称公网 HTTPS／跨域未验收 | 与当前装配一致；区分 HTTPS／OPTIONS 技术验证和真实模型生成、回退验收 |
 | [教学恢复合同](../architecture/TUTORIAL_RULES_AND_RECOVERY.md:15) | 当前默认27／正式28的旧分流，没有统一开局和跳过后记忆来源 | 保留旧版表，更新当前入口及 `openingFlowVersion` 边界 |
 | [第一章说明](../design/CHAPTER_ONE_AND_TUTORIAL.md:7) | 仍称普通23／AIRP24为当前新档 | 更新入口版本与教学结束后的正式 AIRP 接续 |
 | [首晨实现](../design/FIRST_MORNING_IMPLEMENTATION.md:5) | 当前入口仍是27／28分流；当前段落只把首晨列为已迁移的共享选择界面 | 更新顶部当前行为；09-09／09-12历史结果保留日期语境 |
@@ -122,14 +122,14 @@
 | `docs/baselines/airp-style-r8/` | preset运行导入、文风复现和基线校验；已知失败样本也是证据 |
 | 双语实验提示词 | assess-airp-bilingual脚本直接读取；在实验脚本退役前不能删除 |
 | 素材 README／ATTRIBUTION、archive编辑副本 | 来源、授权、校准、未决文案差异的唯一记录 |
-| [多人骰子事件提案](../plans/MULTI_ACTOR_DICE_EVENT_RULES_AND_SAVE_CONTRACT.md) | 未实施但明确区分提案与现行规则；未发现后续方案将其替代 |
+| [多人骰子事件提案](../archive/plans/MULTI_ACTOR_DICE_EVENT_RULES_AND_SAVE_CONTRACT.md) | 未实施但明确区分提案与现行规则；未发现后续方案将其替代 |
 | `ABYSSA_DEMO_NEXT_STEPS.md`／`AIRP_4_IMPLEMENTATION.md`／`DEMO_PROLOGUE_AND_ONBOARDING_PLAN.md` | 几行重定向有来源兼容作用，文档声明存在相邻rp／原稿引用；本轮未核对外仓，先保留薄入口 |
 
 相邻rp声明不等于本轮已经验证其引用。若要取消这些兼容路径，应先查外仓并更新消费者；当前只改过时的短导语。
 
 ## 5. 三处失效链接
 
-1. [AIRP 阅读恢复](../architecture/AIRP_FLOW_AND_RECOVERY.md:45) → 已不存在的 `src/game-client/JournalAppraisal.tsx`。应指向当前 JournalEntries／JournalBrowser 的实际职责，不能只机械改文件名。
+1. [AIRP 阅读恢复](../archive/architecture/AIRP_FLOW_AND_RECOVERY.md:45) → 已不存在的 `src/game-client/JournalAppraisal.tsx`。应指向当前 JournalEntries／JournalBrowser 的实际职责，不能只机械改文件名。
 2. [设施实施](../archive/audits/2026-09-25-mansion-facilities-implementation.md:49) → 已不存在的 `MansionFacilityPanel.tsx`。现由 MansionRoomDrawer／MansionFacilitySections 承载。
 3. 同一设施记录第70行 → 已不存在的 `MansionFacilityPanel.test.tsx`。标明历史测试，提供当前测试入口或改为非链接历史记录。
 

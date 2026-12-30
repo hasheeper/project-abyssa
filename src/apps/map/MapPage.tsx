@@ -1,3 +1,4 @@
+import { manorPreparationHint } from "../../game-client/journal-format";
 import { activeRunId } from "../../game-client/session";
 import { usePlayerName } from "../../shared/domain/PlayerIdentity";
 import manorHallPrint from "../../assets/map/dossier/print-old-manor-hall.webp";
@@ -28,9 +29,12 @@ import { GameProvider, GameGate, useGameSession, useGameState } from "../../game
 import { CampaignPanel } from "../../game-client/CampaignPanel";
 import { AirpPanel } from "../../game-client/AirpPanel";
 import { CommissionList } from "../../game-client/airp-director/CommissionList";
+import { DepartureConfirmation, requestExpedition } from "../../game-client/airp-game/expedition-port";
+import { useSceneBlock } from "../../game-client/airp-director/mansion-port";
+import { RpgHexButton } from "../../shared/ui/primitives/RpgHexButton";
 import { directorCommissions } from "../../game-runtime/airp-commission-view";
 import { gameHref, recordLocator } from "../../game-client/navigation";
-import { gameContent } from "../../game-runtime/views";
+import { gameContent, isAirpGameVersion } from "../../game-runtime/views";
 import { useSortie } from "./sortie/useSortie";
 import { useDepartureLoadout } from "../../game-client/useDepartureLoadout";
 import { departureDestination, departureNodes } from "./sortie/live-destinations";
@@ -60,6 +64,7 @@ function MapPageBody() {
   const supplyTrigger = useRef<HTMLButtonElement>(null);
   const { navigate } = useSceneTransition();
   const session = useGameSession(), game = useGameState(), record = game.record!;
+  const sceneBlock = useSceneBlock();
   const manor = useMemo(() => record.schemaVersion !== 1 ? session.runtime.queries.journey(record) : null, [session, record]);
   const { roster: sortieRoster, leader: sortieLeader } = useMemo(() => liveParty(session.runtime.queries.archive(record), playerName), [session, record, playerName]);
   const loadout = useDepartureLoadout(record,manor);
@@ -72,16 +77,24 @@ function MapPageBody() {
 
   const handleDepart = useCallback(
     (nodeId: MapLocationId, party: SortieParty) => {
-      if (game.status !== "ready" || activeRunId(record) || airpPreparing.current) return;
+      if (sceneBlock || game.status !== "ready" || activeRunId(record) || airpPreparing.current) return;
       const expeditionId = session.runtime.newId();
       if (record.schemaVersion !== 1 && manor) {
         const destination = departureDestination(manor, nodeId);
         if (!destination) return;
-        if (import.meta.env.MODE === "koma") {
-          setAirpError("普通出征需要 GM 安排副本。当前版本可从标题进入岩窟教学。");
+        if (requestExpedition && directorCommissions(record, destination.routeId)?.some(task => task.state === "ready")) {
+          setAirpError("");
+          airpPreparing.current = true;
+          setAirpBusy(true);
+          void requestExpedition({
+            routeId: destination.routeId, partyIds: [manor.leaderId, ...party.memberIds],
+            itemIds, ...(loadout.selection.supplyQuantities ? { supplyQuantities: loadout.selection.supplyQuantities } : {}),
+          }).then(result => {
+            if (!result.ok) setAirpError(result.error ?? "出征安排未保存。");
+          }).finally(() => { airpPreparing.current = false; setAirpBusy(false); });
           return;
         }
-        if (record.schemaVersion === 4 && [22, 24, 26, 28].includes(record.contentRef.contentVersion ?? 0) && "airpGame" in session.runtime) {
+        if (!requestExpedition && record.schemaVersion === 4 && isAirpGameVersion(record.contentRef.contentVersion ?? 0) && "airpGame" in session.runtime) {
           setAirpError("");
           airpPreparing.current = true;
           setAirpBusy(true);
@@ -90,6 +103,7 @@ function MapPageBody() {
             .finally(() => { airpPreparing.current = false; setAirpBusy(false); });
           return;
         }
+        setAirpError("");
         void session.dispatch({type: "start-expedition", runId: expeditionId, routeId: destination.routeId,
           partyIds: [manor.leaderId, ...party.memberIds], itemIds, ...loadout.selection, seed: session.runtime.newSeed(),
         }).then(result => {
@@ -105,7 +119,7 @@ function MapPageBody() {
         if (result?.after.schemaVersion === 1 && result.after.snapshot.expedition?.id === expeditionId) navigate(gameHref("battle", recordLocator(result.after)), { channel: "正在出发", destination: "出征" });
       });
     },
-    [session, game.status, record, itemIds, equipmentIds, navigate, manor, loadout.selection]
+    [session, game.status, record, itemIds, equipmentIds, navigate, manor, loadout.selection, sceneBlock]
   );
 
   const sortie = useSortie({ roster: sortieRoster, nodeIds, onDepart: handleDepart, persistOrder: false, personalOnly: true, initialMemberIds: manor?.initialParty.filter(id => id !== manor.leaderId) });
@@ -117,8 +131,9 @@ function MapPageBody() {
   const supplies: MapLoadoutItem[] = record.schemaVersion !== 1 ? (manor?.items ?? []).map(item => ({
     id: item.id, name: item.name, icon: supplyArt[item.kind]?.icon,
     description: supplyArt[item.kind]?.description ?? "", quantity: loadout.quantities[item.id] ?? item.availableCharges, maximum: item.availableCharges, stock: item.storedCharges,
-    source: item.free ? "免费配给" : "战术补给", selected: itemIds.includes(item.id),
-    blocked: loadoutLocked ?? (!itemIds.includes(item.id) ? !item.availableCharges ? "暂无库存，可返回洋馆补充" : itemIds.length >= loadout.itemLimit ? "行囊已满，请先移出一种" : undefined : undefined),
+    source: item.free ? (record.schemaVersion === 4 && record.contentRef.contentVersion >= 29 ? (item.id === "item.food" ? "厨房被动配给" : item.id === "item.potion" ? "工坊被动配给" : "免费配给") : "免费配给") : "战术补给", selected: itemIds.includes(item.id),
+    blocked: loadoutLocked ?? (item.free && record.schemaVersion === 4 && record.contentRef.contentVersion >= 29
+      ? "每趟自动配给" : !itemIds.includes(item.id) ? !item.availableCharges ? "暂无库存，可前往缇比杂货铺购买" : itemIds.length >= loadout.itemLimit ? "行囊已满，请先移出一种" : undefined : undefined),
   })) : [...record.snapshot.campaign.inventory.items, ...record.snapshot.campaign.inventory.equipment].map(item => {
     const equipment = "durability" in item;
     const ownerReady = !equipment || [gameContent.leaderId, ...sortie.party.memberIds].includes(item.ownerId!);
@@ -185,6 +200,7 @@ function MapPageBody() {
      先取可出发的那条，否则按当前路线的简报认回同一条。 */
   const nodeRoutes = manor && activeNode ? manor.destinations.filter(d => d.nodeId === activeNode) : [];
   const knownRoute = destination ?? nodeRoutes.find(d => d.brief.flavor === manor?.brief.flavor) ?? nodeRoutes[0];
+  const chapter = record.contentRef.contentVersion === 31 ? session.runtime.queries.progression(record)?.chapter : null;
   const commissions = directorCommissions(record, knownRoute?.routeId);
   const dossier = activeLocation && (() => {
     const id = activeLocation.id, plain = findQuestBrief(id);
@@ -198,6 +214,9 @@ function MapPageBody() {
       status, brief,
       route: knownRoute && {layerCount: knownRoute.layerCount, exitLayers: knownRoute.exitLayers, ending: knownRoute.ending},
       notice: status === "closed" ? "此处当前未开放远征。" : status !== "ready" ? null
+        : sceneBlock ? sceneBlock.message
+        : id === "tower" && chapter && (chapter.stage === "reef" || chapter.stage === "gift")
+          ? manorPreparationHint(chapter)
         : !nodeIds.includes(id) ? "此处当前无法出发，请先完成开场或进行中的剧情。" : sortie.rejection,
       resumeLabel: activeRef?.kind === "memory" ? "继续回忆" : "继续远征",
     };
@@ -280,7 +299,9 @@ function MapPageBody() {
                 location={activeLocation}
                 side={activeQuestSide!}
                 {...dossier}
-                commissions={commissions?.some(task => task.active) && <CommissionList tasks={commissions} title="路线委托"/>}
+                commissions={sceneBlock
+                  ? <RpgHexButton size="sm" onClick={sceneBlock.resume}>{sceneBlock.label}</RpgHexButton>
+                  : commissions?.some(task => task.active) && <CommissionList tasks={commissions} title="路线委托"/>}
                 roster={sortieRoster}
                 leader={sortieLeader}
                 party={sortie.party}
@@ -296,13 +317,17 @@ function MapPageBody() {
             </MapPanel>}
             {mode === "loadout" && <MapPanel key="loadout" kind="loadout"><MapLoadoutPanel items={supplies} onQuantity={manor?.facilities ? loadout.setQuantity : undefined}
               limit={record.schemaVersion === 1 ? Math.max(6, supplies.length) : loadout.itemLimit}
-              notice={loadout.storageUnavailable ? "此窗口无法保留方案，请在本页确认后出发。" : record.schemaVersion === 1 ? "携带已编入伙伴的物品与装备；出发前仍可调整。" : record.contentRef.rulesVersion === 4 && record.contentRef.contentVersion >= 3 ? undefined : "出发前将所选配给免费补足。"}
+              notice={loadout.storageUnavailable ? "此窗口无法保留方案，请在本页确认后出发。" : record.schemaVersion === 1 ? "携带已编入伙伴的物品与装备；出发前仍可调整。" : record.contentRef.rulesVersion === 4 && record.contentRef.contentVersion >= 29 ? "厨房与工坊每趟自动免费配给食物与药水；其余战术补给从库存携带，余量留在包中。" : record.contentRef.rulesVersion === 4 && record.contentRef.contentVersion >= 3 ? undefined : "出发前将所选配给免费补足。"}
               onToggle={toggleSupply} onClose={sortie.finishLoadout}/></MapPanel>}
             </AnimatePresence>
           </section>
         </MapWoodFrame>
         </div>
         <CampaignPanel />
+        <DepartureConfirmation names={Object.fromEntries([
+          sortieLeader, ...sortieRoster, ...supplies,
+        ].map(item => [item.id, item.name]).concat((manor?.destinations ?? []).map(route => [route.routeId, route.name])))}
+          onDepart={destination => navigate(gameHref("battle"), {channel: "正在出发", destination, battleEntrance: "open-box"})}/>
         {!commissions && <aside className="airp-map-note"><AirpPanel/></aside>}
       </AbyssaProvider>
     </Stage>

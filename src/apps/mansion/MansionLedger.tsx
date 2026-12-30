@@ -37,31 +37,32 @@ const ornamentPath = [
 ].join(" ");
 
 export interface MansionLedgerProps {
-  publicFund: number;
+  publicFund?: number;
   partyFund: number;
+  showPublicFund?: boolean;
 }
 
 /** 与牌面共用坐标的凹槽，避免文字层和装饰层各自维护尺寸。 */
-function Well({ x }: { x: number }) {
+function Well({ x, width = WELL_W }: { x: number; width?: number }) {
   return (
     <g>
-      <rect x={x} y={WELL_TOP} width={WELL_W} height={WELL_H} fill="var(--mansion-well-fill)" />
+      <rect x={x} y={WELL_TOP} width={width} height={WELL_H} fill="var(--mansion-well-fill)" />
       <path
-        d={`M${x} ${WELL_TOP + WELL_H} V${WELL_TOP} H${x + WELL_W}`}
+        d={`M${x} ${WELL_TOP + WELL_H} V${WELL_TOP} H${x + width}`}
         fill="none"
         stroke="#05090a"
         strokeWidth="1.8"
         opacity=".9"
       />
       <path
-        d={`M${x} ${WELL_TOP + WELL_H} H${x + WELL_W} V${WELL_TOP}`}
+        d={`M${x} ${WELL_TOP + WELL_H} H${x + width} V${WELL_TOP}`}
         fill="none"
         stroke="var(--mansion-well-lip)"
         strokeWidth="1"
         opacity=".48"
       />
       <path
-        d={`M${x + 7} ${WELL_TOP + 5} H${x + WELL_W - 7}`}
+        d={`M${x + 7} ${WELL_TOP + 5} H${x + width - 7}`}
         fill="none"
         stroke="var(--mansion-plate-ornament)"
         strokeWidth=".65"
@@ -72,12 +73,14 @@ function Well({ x }: { x: number }) {
 }
 
 export function MansionLedger({
-  publicFund,
-  partyFund
+  publicFund = 0,
+  partyFund,
+  showPublicFund = true
 }: MansionLedgerProps) {
   const uid = useId().replace(/:/g, "");
   const patternId = `mansion-ledger-pattern-${uid}`;
   const clipId = `mansion-ledger-clip-${uid}`;
+  const fullWellW = W - SIDE_PAD * 2;
 
   return (
     <>
@@ -94,7 +97,7 @@ export function MansionLedger({
           ["--ledger-well-w" as string]: `${WELL_W}px`,
           ["--ledger-well-gap" as string]: `${WELL_GAP}px`,
           ["--ledger-side-pad" as string]: `${SIDE_PAD}px`,
-          ["--ledger-content-w" as string]: `${W - SIDE_PAD * 2}px`
+          ["--ledger-content-w" as string]: `${fullWellW}px`
         }}
       >
         <svg className="mansion-ledger__plate" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
@@ -120,8 +123,14 @@ export function MansionLedger({
           <path d={platePath} fill="none" stroke="var(--abyssa-frame-deep)" strokeWidth="2" />
           <path d={ornamentPath} fill="none" stroke="var(--mansion-plate-ornament)" strokeWidth="1" opacity=".72" />
 
-          <Well x={SIDE_PAD} />
-          <Well x={SIDE_PAD + WELL_W + WELL_GAP} />
+          {showPublicFund ? (
+            <>
+              <Well x={SIDE_PAD} />
+              <Well x={SIDE_PAD + WELL_W + WELL_GAP} />
+            </>
+          ) : (
+            <Well x={SIDE_PAD} width={fullWellW} />
+          )}
 
           <path
             d={`M${W - 20} 20 L${W - 16} 24 L${W - 20} 28 L${W - 24} 24 Z`}
@@ -136,11 +145,13 @@ export function MansionLedger({
           <span aria-hidden="true" />
         </header>
 
-        <dl className="mansion-ledger__funds">
-          <div>
-            <dt>维稳公款</dt>
-            <dd><CurrencyAmount value={publicFund} currency="gold" label="维稳公款" /></dd>
-          </div>
+        <dl className="mansion-ledger__funds" data-single={!showPublicFund || undefined}>
+          {showPublicFund && (
+            <div>
+              <dt>维稳公款</dt>
+              <dd><CurrencyAmount value={publicFund} currency="gold" label="维稳公款" /></dd>
+            </div>
+          )}
           <div>
             <dt>小队资金</dt>
             <dd><CurrencyAmount value={partyFund} currency="gold" label="小队资金" /></dd>

@@ -1,6 +1,6 @@
 # 玩家会话与流程
 
-Title、Menu、Map、Battle、Mansion、Shop 和 CharacterStatus 共用本目录。应用服务与 IndexedDB 中的 GameRecord 是权威状态；React 会话缓存和 Battle 演出副本都不接受资产 patch，也不执行规则。
+Title、Menu、Map、Battle、Mansion、Shop 和 CharacterStatus 共用本目录。Koma 作品经[宿主适配](../koma-app/runtime.ts)读取和提交业务状态。下文的浏览器 Provider、手动槽位复制、后台任务、旧回忆、仓库与数量整备描述适用于原静态版。Koma 的会话、存档与结算看[当前运行链](../../docs/architecture/LLM_AND_AIRP.md)。React 缓存和演出副本只负责表现。
 
 ## 使用
 
@@ -18,7 +18,7 @@ Title、Menu、Map、Battle、Mansion、Shop 和 CharacterStatus 共用本目录
 
 `ReadingPlayer` 提供共享舞台，`StoryReading` 只适配作者内容；首晨保留特殊演出适配但共用底栏、播放时钟及只读回看游标。`AirpReading` 负责进场和玩家 POV（玩家可发言但不上立绘，历史也相同）。AVG／NVL 都使用 `StoryChoices`；LOG 隐藏选项，只显示当前已呈现范围。界面称为 NVL，内部 `RpScene`／`rp-*` 名称与路由保留。
 
-`useReadingPlayback` 等实际文字显示结束后等待 2200ms，提交普通阅读并等待保存；SKIP 顺序读取至下一选择／确认，不再调用“跳过即完成”的业务命令。最终任务确认、进入战斗、结算、生成下一场仍须玩家主动操作。LOG／REPLAY／模式切换／失焦／页面隐藏和业务错误停止播放；`useReadingReview` 独立游标只浏览已呈现内容，不回退存档或重发命令。设置页时长仍是本页预览，未宣称全局接入。见[AIRP 生成反馈、阅读与恢复](../../docs/architecture/AIRP_FLOW_AND_RECOVERY.md)。
+`useReadingPlayback` 等实际文字显示结束后等待 2200ms，提交普通阅读并等待保存；SKIP 顺序读取至下一选择／确认，不再调用“跳过即完成”的业务命令。最终任务确认、进入战斗、结算、生成下一场仍须玩家主动操作。LOG／REPLAY／模式切换／失焦／页面隐藏和业务错误停止播放；`useReadingReview` 独立游标只浏览已呈现内容，不回退存档或重发命令。设置页时长仍是本页预览，未宣称全局接入。见[AIRP 生成反馈、阅读与恢复](../../docs/archive/architecture/AIRP_FLOW_AND_RECOVERY.md)。
 
 共享 RP 样式仍供正式阅读和回想使用；呼吸／摇摆／颤抖的旧 CSS 演示只由 Studio 的 `studio-idle.css` 加载。AirpPanel／AirpPoolPanel 仅呈现委托提示，历史全文与操作由日志和阅读器承载。AirpGameGate 仅为正式内容 22／24／26／28 创建结算 host，旧叙事和普通存档使用各自流程。
 
@@ -59,7 +59,7 @@ CampaignPanel 保留游戏导航；MansionUtilityRail 在右边栏纵排仓库�
 
 三个窗口显式挂载 manor-utility 主题，配色来自 mansion-room-drawer：冷墨底、暖象牙标题、灰白正文、冷灰辅助信息、旧金分区与选中边缘。主题集中在 shared/ui/styles/manor-utility.css，不修改全局 teal 或物品稀有度令牌。三窗通过 opt-in `manor-utility__window` 共用1080×620设计像素的外框和38/32/24内边距，包含分页或操作栏，不以正文高度充当总高度。日志正文无底板，目录与整备左区共用浅边框深色内面板；组件库的槽位与按钮浮雕保持原样。金币、晶石及物品稀有度仍保留各自语义色，洋馆画布和其他页面不继承这套局部主题。
 
-日志条目只给数据（`JournalEntry`：语境、概要 lead、事实 facts、段落、物品 items、开放条件 condition、记录 records、操作 actions），版式由 `JournalRecord` 统一绘制：头部（人物 · 地点 / 标题）→ 概要 → 事实 → 段落 → 物品清单 → 开放条件 → 嵌入件 → 折叠记录。操作不进正文，钉在阅读面板下沿的操作栏：左端是地点（图标只取自 `JOURNAL_PLACE_ICONS`），右端是按钮，主操作在最右；有操作时地点从语境行移到操作栏。自带交互的嵌入件（`DirectorDayLauncher`）进度留在正文，按钮经 `JournalDock` 放进同一操作栏，按钮只打开原生成弹窗。`pendingAppraisalGroups` 的同类合并仅用于显示，保留真实持有批次与未知信息边界。当前阅读边界见[生成反馈与阅读恢复](../../docs/architecture/AIRP_FLOW_AND_RECOVERY.md)；09-25排版咨询与实施原件已归档至文档索引列出的外部备份。
+日志条目只给数据（`JournalEntry`：语境、概要 lead、事实 facts、段落、物品 items、开放条件 condition、记录 records、操作 actions），版式由 `JournalRecord` 统一绘制：头部（人物 · 地点 / 标题）→ 概要 → 事实 → 段落 → 物品清单 → 开放条件 → 嵌入件 → 折叠记录。操作不进正文，钉在阅读面板下沿的操作栏：左端是地点（图标只取自 `JOURNAL_PLACE_ICONS`），右端是按钮，主操作在最右；有操作时地点从语境行移到操作栏。自带交互的嵌入件（`DirectorDayLauncher`）进度留在正文，按钮经 `JournalDock` 放进同一操作栏，按钮只打开原生成弹窗。`pendingAppraisalGroups` 的同类合并仅用于显示，保留真实持有批次与未知信息边界。当前阅读边界见[生成反馈与阅读恢复](../../docs/archive/architecture/AIRP_FLOW_AND_RECOVERY.md)；09-25排版咨询与实施原件已归档至文档索引列出的外部备份。
 
 JournalButton / JournalActionLink 复用 RpgNotchedPillArt 原始 SVG，默认40像素高；14像素 HTML 文字独立于装饰缩放。整备底栏只有「出征编队」保留完整主按钮，「补充物资／查看骰装」使用既有图标与无外框文字入口；加入／移出是数量说明下方144×36像素的低对比局部操作，提示行固定预留，不再形成第二条底栏。金额复用 CurrencyAmount 的金币与晶石图标，公款通过可选冠纹金币区分，三个名称在悬浮或键盘聚焦时显示，读屏名称始终包含账户与真实金额。共享按钮与货币组件的默认外观不变。
 
@@ -67,12 +67,12 @@ JournalButton / JournalActionLink 复用 RpgNotchedPillArt 原始 SVG，默认40
 
 ## 当前内容边界
 
-正常新档统一为规则／应用4、内容28，教学完成／跳过后接正式AIRP；无LLM与商店初见调试使用27。标题先选姓名与起点，确认后建档。当前已接开场与四层教学、普通溶洞／庄园、回忆／成长、九件商店装备、日期货单、出售／鉴定、完整商店首访、[记忆手记／分幕回想](../../docs/architecture/MEMORY_NARRATIVE_AND_REPLAY.md)、[三阶段图鉴收录](../../docs/design/CODEX_PANEL_UI.md)与显示全屏／手机横屏门禁；阅读与交易消费同一正式档案。
+Koma 默认内容 30 和第一章内容 31 共用首晨、教学、洋馆、商店与战斗展示。角色页一人一个通用装备槽，个人成长和艾比希斯的五格分开。章节准入和奖励来自已提交进度。[机制总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md) · [记忆手记](../../docs/architecture/MEMORY_NARRATIVE_AND_REPLAY.md) · [图鉴收录](../../docs/design/CODEX_PANEL_UI.md)
 
-洋馆厨房、温室、工坊与真实库存已经接入，每周公款、首次修缮和升级入口已接入，到账／开工／完工使用通用侧上提示。当前出征按数量扣库存，剩余返还，不再每趟免费补满；正式AIRP的生成反馈、侧栏、阅读锁定与恢复见[生命周期合同](../../docs/architecture/AIRP_FLOW_AND_RECOVERY.md)。完整机制以[总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md)为准。
+Koma 的邀约、续谈、整理与恢复见[运行链](../../docs/architecture/LLM_AND_AIRP.md)。静态版生成侧栏和阅读锁定仅供[历史对照](../../docs/archive/architecture/AIRP_FLOW_AND_RECOVERY.md)。
 
 依赖门禁允许 client → runtime/shared/展示资源，以及 public core/application 类型；禁止 client → app/adapter 或底层反向引用 client。正式入口的传递闭包禁止 `battle/engine.ts` 与 `runtime/legacy-battle.ts`。导航检查沿生产 import 闭包检查路由表，包含共享导航的返回路径。
 
-实施证据见 [ABYSSA 当前机制与游戏闭环总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md)。
+旧设施面板、周款与日期货架见[静态版机制](../../docs/archive/design/STATIC_GAMEPLAY_28.md)。
 
-庄园结局由已提交 terminal／takeover 决定；首通阅读继续／跳过仅确认阅读游标，不重复发收益。终局入账后即使 active run 已清空，匹配该结算 run 的未确认剧情请求仍可重试；不能因此推进另一趟远征。成长／赠物另有显式完成与授予命令，不能把首通阅读规则泛化为所有故事均无结果。
+庄园首通终局先写接管与战果。内容 30／31 在返馆收束读完或跳过时写入归队凭据。未确认的请求绑定原远征，重试仅续接该次剧情。成长与赠物按各自事件单独领取。

@@ -24,22 +24,23 @@ import type { PublicAppraisal } from "../game-core/contracts/expedition-appraisa
 
 /** Presentation projection from one committed record. No page decides rule legality. */
 type ViewRecord = JourneyLogRecord & { head: DemoGameRecord["head"]; contentRef: RuleContext["ref"]; snapshot: { campaign: Pick<DemoGameRecord["snapshot"]["campaign"], "supplies" | "settlements" | "manor">; expedition: DemoExpeditionState<RuleRun> | null } };
-function ruleJourneyView(catalog: RuleContext, record: ViewRecord, selected: ReturnType<ReturnType<typeof createDemoBattleEngine>["select"]> | null, demoPatrol = false) {
+function ruleJourneyView(catalog: RuleContext, record: ViewRecord, selected: ReturnType<ReturnType<typeof createDemoBattleEngine>["select"]> | null, preferredRoute?: string) {
   const c = catalog.data, journey = c.journey;
   if (!journey) return null;
   const expedition = record.snapshot.expedition, run = expedition?.run;
   const room = run ? demoRoom(c, run.routeId, run.layer, run.room) : null;
   const battle = expedition ? asDemoBattle(expedition) : null;
   const takeover = record.snapshot.campaign.manor?.takeover ?? null;
-  const defaultRouteId = c.manor ? takeover || demoPatrol ? c.manor.maintenanceRouteId : c.manor.firstClearRouteId : journey.defaultRouteId;
+  const defaultRouteId = preferredRoute ?? (c.manor ? takeover ? c.manor.maintenanceRouteId : c.manor.firstClearRouteId : journey.defaultRouteId);
   const routeId = run?.routeId ?? defaultRouteId;
   const routes = journeyRoutes(c), route = routes[routeId];
   const maintenance = routeId === c.manor?.maintenanceRouteId;
   const shop = c.rulesVersion === 4 ? c.economy : undefined;
+  const v2UnlimitedBag = catalog.ref.rulesVersion === 4 && catalog.ref.contentVersion >= 29;
   const items = Object.values(journey.items).map(def => {
     const storedCharges = record.snapshot.campaign.supplies.find(i => i.definitionId === def.id)?.charges ?? 0;
     const free = !shop || shop.freeItemIds.includes(def.id);
-    return {...def, storedCharges, storageCapacity: def.capacity, free, availableCharges: free ? def.capacity : storedCharges};
+    return {...def, storedCharges, storageCapacity: v2UnlimitedBag ? 0 : def.capacity, free, availableCharges: free ? def.capacity : Math.min(def.capacity, storedCharges)};
   });
   const supplies = run?.supplies.map(item => {
     const definition = journey.items[item.definitionId];
@@ -70,7 +71,7 @@ function ruleJourneyView(catalog: RuleContext, record: ViewRecord, selected: Ret
     economy: run ? (() => {
       const bonus = Math.min(journey.handBonusCapPercent, Math.round(run.handBonus * 100));
       const depth = journey.depthPercent[run.layer - 1];
-      const earth = run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100;
+      const earth = catalog.ref.rulesVersion === 4 && catalog.ref.contentVersion >= 29 ? 100 : (run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100);
       return {handFactor: 1 + bonus / 100, layerFactor: depth / 100, earthFactor: earth / 100,
         projected: layerGold(run.looseGold, bonus, depth, earth),
         battleGold: "loot" in c && c.loot && room?.kind === "battle" ? (() => {
@@ -109,9 +110,13 @@ export function d5JourneyView(catalog: ValidatedD5Catalog, record: D5GameRecord)
   const selected = run?.kind === "memory" && run.battle ? createD5MemoryEngine(catalog).select(run.battle)
     : run?.kind === "expedition" && run.state.node === "battle" ? createD5BattleEngine(catalog).select(asDemoBattle(run.state)!) : null;
   // Presentation-only shape retains the actual content reference and run configuration.
-  const view = ruleJourneyView(catalog, { head: record.head, contentRef: record.contentRef, snapshot: { campaign: record.snapshot.campaign, expedition }, facts: withMemoryDialogue(record, d5VisibleEvents(record, record.snapshot.campaign.activeRunRef)), retractedFactIds: [] }, selected, hasManorPatrolAccess(record.snapshot.campaign, catalog.data));
+  const campaign = record.snapshot.campaign;
+  const manor = catalog.data.manor!;
+  const preferred = hasManorPatrolAccess(campaign, catalog.data) ? manor.maintenanceRouteId : manor.firstClearRouteId;
+  const fallback = catalog.ref.contentVersion === 31 && !ordinaryExpeditionAvailable(catalog.data, campaign, preferred)
+    ? Object.keys(catalog.data.expeditions!).find(id => ordinaryExpeditionAvailable(catalog.data, campaign, id)) : undefined;
+  const view = ruleJourneyView(catalog, { head: record.head, contentRef: record.contentRef, snapshot: { campaign, expedition }, facts: withMemoryDialogue(record, d5VisibleEvents(record, campaign.activeRunRef)), retractedFactIds: [] }, selected, fallback ?? preferred);
   if (view) {
-    const campaign = record.snapshot.campaign;
     const acquired = [...(expedition?.run.carriedLoot ?? []), ...campaign.settlements.flatMap(s => [...(s.returnedLoot ?? []), ...(s.lootLedger?.banked ?? []), ...(s.lootLedger?.unbanked ?? [])])];
     for (const item of acquired) {
       const copy = publicGameAppraisal(record, item);

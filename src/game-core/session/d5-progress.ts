@@ -76,13 +76,16 @@ function memoryVictory(catalog: ValidatedD5Catalog, battle: D5MemoryBattleState)
 /** Content-aware validation for receipts that do not carry the previous campaign snapshot. */
 export function validateD5EvidenceContent(catalog: ValidatedD5Catalog, entry: D5ProgressEntry, readers: D5RunReaders = {}): void {
   const e = entry.event, spec = catalog.data.progression;
+  if (catalog.ref.contentVersion >= 30 && (e.type === "memory-started" || e.type === "memory-inherited")) {
+    v.invalid("memory", "当前版本由庄园返馆剧情授予归队资格", "command-not-available");
+  }
   if (e.type === "shop-visit-operated") {
     if (catalog.ref.contentVersion < 17) v.invalid("shopVisit", "Unavailable content", "content-unavailable");
   } else if (e.type === "facility-operated") {
     if (!catalog.data.facilities) v.invalid("facilities", "Unavailable content", "content-unavailable");
   } else if (e.type === "game-start-selected") {
     validateGameStart(catalog, e.startAt);
-    if (e.openingFlowVersion !== undefined && (catalog.ref.contentVersion !== 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop")))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
+    if (e.openingFlowVersion !== undefined && (catalog.ref.contentVersion < 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop")))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
   } else if (e.type === "shop-introduction-advanced") {
     validateShopIntroductionAdvance(catalog, e);
   } else if (e.type === "opening-advanced") {
@@ -144,7 +147,13 @@ export function d5EventEligibility(catalog: ValidatedD5Catalog, state: D5Project
   if (state.activeRunRef) v.invalid("activeRunRef", "Operation requires the mansion", "run-active");
   const terminal = state.settlements.find(t => t.id === basisId), start = terminal && starts.get(terminal.runId);
   if (terminal && terminal.routeId === catalog.data.tutorial?.routeId) v.invalid("basisId", "Tutorial returns do not grant growth or equipment");
-  if (!terminal || start === undefined || !ordinaryReturnGrantsGrowth(catalog.data, terminal.routeId) || terminal.outcome === "wipe" || !(terminal.outcome === "extracted" && terminal.deepestLayer === 3 || terminal.outcome === "cleared" && terminal.deepestLayer === 5)) v.invalid("basisId", "No qualifying ordinary return");
+  if (catalog.ref.contentVersion === 31 && state.manor.story?.status === "pending") v.invalid("story", "Finish the manor return first");
+  if (!terminal || start === undefined || !ordinaryReturnGrantsGrowth(catalog.data, terminal.routeId)) v.invalid("basisId", "No qualifying ordinary return");
+  const ordinary = catalog.data.expeditions?.[terminal.routeId];
+  const lastLayer = ordinary ? catalog.data.routes[terminal.routeId].layers.length : 5;
+  const cleared = terminal.outcome === "cleared" && terminal.deepestLayer === lastLayer;
+  const extracted = !ordinary && terminal.outcome === "extracted" && terminal.deepestLayer === 3;
+  if (!cleared && !extracted) v.invalid("basisId", "No qualifying ordinary return");
   if (eventId === spec.gift.eventId) {
     if (state.giftGrantId) v.invalid("gift", "Gift already claimed");
     return spec.gift.lastStep;
@@ -153,6 +162,7 @@ export function d5EventEligibility(catalog: ValidatedD5Catalog, state: D5Project
   if (state.progress.appliedGrowthIds.includes(growth.id) || !terminal.partyIds.includes(growth.ownerId)) v.invalid("growth", "Growth already claimed or character did not participate");
   const previous = state.growthGrants.find(g => g.growthId === `growth.${growth.ownerId}.lv2`);
   if (growth.level === 3 && (!state.manor.takeover || !previous || start <= previous.revision)) v.invalid("growth", "Level 3 requires a new departure after the level 2 claim");
+  if (growth.level === 3 && ordinary && (!state.chapterClaim || start <= state.chapterClaim.revision)) v.invalid("growth", "Pre-takeover cave clears grant level 2 only");
   if (growth.ownerId === "marietta" && (!state.chapterClaim || start <= state.chapterClaim.revision || terminal.routeId !== catalog.data.manor!.maintenanceRouteId)) v.invalid("growth", "Marietta requires an unlocked maintenance return");
   if (start >= at) v.invalid("basisId", "Return must precede the event");
   return event.lastStep;
@@ -186,7 +196,7 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
       if (entry.revision !== 1 || readers.baseline) v.invalid("startAt", "Only a fresh, unplayed save can select its start", "command-not-available");
       applyGameStart(catalog, state, e.startAt, entry.id, e.playerName);
       if (e.openingFlowVersion !== undefined) {
-        if (catalog.ref.contentVersion !== 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop"))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
+        if (catalog.ref.contentVersion < 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop"))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
         state.openingFlowVersion = e.openingFlowVersion;
       }
       if (catalog.data.shop) state.shop = initializeShop(catalog.data.shop, entry.id);
@@ -262,6 +272,13 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
           state.supplies.find(s => s.definitionId === supply.definitionId)!.charges -= supply.charges;
           state.facilities!.reservations[supply.definitionId] = supply.charges;
         }
+      } else if (catalog.ref.contentVersion >= 29) {
+        if (e.routeId !== tutorial?.routeId) for (const supply of selected) {
+          if (catalog.data.economy!.freeItemIds.includes(supply.definitionId)) continue;
+          const stock = state.supplies.find(s => s.definitionId === supply.definitionId)!;
+          stock.charges -= supply.charges;
+          if (stock.charges <= 0) state.supplies = state.supplies.filter(s => s !== stock);
+        }
       } else state.supplies = state.supplies.filter(s => !e.itemIds.includes(s.definitionId));
       runs.set(e.runId, { revision, event: e, supplyIds });
       state.activeRunRef = { kind: "expedition", id: e.runId };
@@ -297,6 +314,13 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
           storeFacilitySupply(state, supply.definitionId, amount, entry.id);
           if (amount < supply.charges && state.facilities) state.facilities.overflow[supply.definitionId] = (state.facilities.overflow[supply.definitionId] ?? 0) + supply.charges - amount;
         }
+      } else if (catalog.ref.contentVersion >= 29) {
+        for (const supply of t.returnedSupplies) {
+          if (catalog.data.economy!.freeItemIds.includes(supply.definitionId) || supply.charges <= 0) continue;
+          const existing = state.supplies.find(s => s.definitionId === supply.definitionId);
+          if (existing) existing.charges += supply.charges;
+          else state.supplies.push(structuredClone(supply));
+        }
       } else state.supplies.push(...structuredClone(t.returnedSupplies));
       state.funds.party += t.totalGold + tutorialGold + applyManorTakeover(catalog.shared, state.manor, t);
       state.clock = nextCampaignClock(state.clock);
@@ -312,6 +336,13 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
       if (e.choice === "skip") { story.step = MANOR_STORY_LAST_STEP; story.status = "skipped"; }
       else if (story.step === MANOR_STORY_LAST_STEP) story.status = "viewed";
       else story.step++;
+      if (catalog.ref.contentVersion >= 30 && story.status !== "pending" && !state.chapterClaim) {
+        const takeover = state.manor.takeover;
+        if (!takeover || takeover.terminalId !== story.terminalId) v.invalid("story", "Missing first-clear return");
+        state.chapterCompletion = {id: entry.id, terminalId: story.terminalId, revision};
+        state.chapterClaim = {id: entry.id, completionId: entry.id, revision};
+        if (!state.availableCharacterIds.includes("marietta")) state.availableCharacterIds.push("marietta");
+      }
     } else if (e.type === "memory-inherited") {
       noRun();
       if (!state.inheritedChapter || !state.manor.takeover || state.manor.story?.status === "pending" || state.activeStoryId || state.chapterCompletion || e.chapterId !== spec.chapter.id || runIds.has(e.runId)) v.invalid("memory", "No eligible inherited chapter");

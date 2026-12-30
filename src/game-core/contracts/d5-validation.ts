@@ -6,6 +6,7 @@ import { sha256 } from "./sha256";
 import { validateManorCatalog, validateOrdinarySharedCatalog } from "./demo-validation";
 import { validateOrdinaryExpeditions } from "./ordinary-expeditions";
 import type { D5Catalog, D5CatalogRef, ValidatedD5Catalog } from "./d5";
+import { isDirectorVersion } from "./d5";
 import { validateTutorialDefinitions } from "./tutorial-validation";
 import { validateAirpContent, validateAirpScript } from "./airp-live-validation";
 import { validateAirpPoolContent } from "./airp-pool-validation";
@@ -22,9 +23,9 @@ export function validateD5Catalog(raw: unknown, expected?: D5CatalogRef): Valida
   v.assertJson(raw);
   const c = v.record(raw, "catalog"), { progression, combat, economy, prologue, opening, tutorial, airp, airpOnline, airpDirect, airpDirector, loot, tutorialSkipReward, shopIntroduction, shop, expeditions, facilities, ...common } = c;
   v.choice(c.rulesVersion, [4], "rulesVersion");
-  const version = v.choice(c.contentVersion, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28], "contentVersion"), clockwork = version >= 3;
+  const version = v.choice(c.contentVersion, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], "contentVersion"), clockwork = version >= 3;
   if (version < 20 && expeditions !== undefined) v.invalid("expeditions", "Ordinary routes require content 20", "content-unavailable");
-  if (version === 19 || version === 22 || version === 24 || version === 26 || version === 28) validateDirectorContent(c as unknown as D5Catalog);
+  if (isDirectorVersion(version)) validateDirectorContent(c as unknown as D5Catalog);
   else if (airpDirector !== undefined) v.invalid("airpDirector", "Director requires content 19", "content-unavailable");
   if (version === 18) {
     const direct = v.record(airpDirect, "airpDirect", ["version", "definitionId", "demoStart", "followup"]);
@@ -138,10 +139,10 @@ export function validateD5Catalog(raw: unknown, expected?: D5CatalogRef): Valida
     const e = v.record(economy, "economy", ["shopId", "quoteVersion", "freeItemIds", "prices", ...(version >= 17 ? ["unit"] : [])]);
     v.choice(e.shopId, ["shop.mansion"], "shopId"); v.choice(e.quoteVersion, [version >= 17 ? 2 : 1], "quoteVersion");
     if (version >= 17) v.choice(e.unit, ["copper-lira"], "economy.unit");
-    if (v.canonicalJson(e.freeItemIds) !== v.canonicalJson(version >= 25 ? [] : ["item.food", "item.potion"])) v.invalid("freeItemIds", "Basic food and healing remain free");
+    if (v.canonicalJson(e.freeItemIds) !== v.canonicalJson(version >= 25 && version < 29 ? [] : ["item.food", "item.potion"])) v.invalid("freeItemIds", "Basic food and healing remain free");
     const prices = v.record(e.prices, "prices");
-    const paid = Object.keys(shared.data.journey!.items).filter(id => !(e.freeItemIds as string[]).includes(id) && !(version >= 25 && id === "item.food")).sort();
-    if (v.canonicalJson(Object.keys(prices).sort()) !== v.canonicalJson(paid)) v.invalid("prices", "Exactly the five tactical supplies are sold");
+    const paid = Object.keys(shared.data.journey!.items).filter(id => !(e.freeItemIds as string[]).includes(id) && !(version >= 25 && version < 29 && id === "item.food")).sort();
+    if (v.canonicalJson(Object.keys(prices).sort()) !== v.canonicalJson(paid)) v.invalid("prices", "Sold tactical supplies differ from catalog items");
     Object.values(prices).forEach(p => v.number(p, "price", 1, version >= 17 ? 50_000 : 100));
     const route = shared.data.routes[shared.data.manor!.maintenanceRouteId], room = shared.data.journey!.rooms[route.layers[4][0]];
     if (room.kind !== "battle" || v.canonicalJson(shared.data.encounters[room.encounterId].enemyIds) !== v.canonicalJson(["enemy.old-manor.clockwork-beast"])) v.invalid("maintenance", "Clockwork beast must close maintenance");
@@ -150,10 +151,10 @@ export function validateD5Catalog(raw: unknown, expected?: D5CatalogRef): Valida
   if (version >= 20) validateOrdinaryExpeditions(c as unknown as D5Catalog);
   if (version >= 23) validateShopContent(shop, c as unknown as D5Catalog);
   else if (shop !== undefined) v.invalid("shop", "Scheduled products require new content", "content-unavailable");
-  if (version >= 25) {
+  if (version >= 25 && version < 29) {
     validateFacilityContent(facilities, c as unknown as D5Catalog);
     if (!!(facilities as import("./facilities").FacilityContent).construction !== (version >= 27)) v.invalid("construction", "Construction must match the published content version");
-  } else if (facilities !== undefined) v.invalid("facilities", "Facilities require a new content version");
+  } else if (facilities !== undefined) v.invalid("facilities", version >= 29 ? "v2 content uses passive estate perks without manual facilities" : "Facilities require a new content version");
   if (expected && v.canonicalJson(expected) !== v.canonicalJson(ref)) v.invalid("contentRef", "D5 content identity differs", "content-mismatch");
   const result = v.freezeData({ data: structuredClone(raw) as D5Catalog, ref, shared });
   validated.set(result.data, result);

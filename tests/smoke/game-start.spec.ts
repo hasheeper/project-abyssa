@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { D5GameRecord } from "../../src/game-application";
+import { decodeStoredRecord } from "../../src/game-application/save-codec";
 import { observeArtifacts } from "./helpers";
 import { depart, ready } from "./playable-helpers";
 import { confirmNewGame, prepareNewGame } from "./new-game-helpers";
-import handbook from "../../src/content/presentation/tutorial/handbook.json" with {type: "json"};
+import { legacyHandbook as handbook } from "../../src/content/presentation/tutorial/handbook-copy";
 
 async function saves(page: Page): Promise<D5GameRecord[]> {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+  const records = await page.evaluate(() => new Promise<unknown[]>((resolve, reject) => {
     const open = indexedDB.open("abyssa-game-v1");
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
@@ -15,6 +16,7 @@ async function saves(page: Page): Promise<D5GameRecord[]> {
       get.onerror = () => { reject(get.error); db.close(); };
     };
   }));
+  return records.map(record => decodeStoredRecord<D5GameRecord>(record)!);
 }
 
 test("new game opens a themed, keyboard-accessible start dialog before any save or prologue", async ({page}, info) => {
@@ -198,6 +200,7 @@ for (const [label, startAt, route] of [
   if (startAt === "tutorial") {
     expect((await saves(page))[0]).toEqual(record);
     await page.getByRole("button", {name: "跳过本段对白", exact: true}).click();
+    await page.getByRole("button", {name: "玩法总览", exact: true}).click();
     await expect(page.getByRole("heading", {name: "战斗与探索规则总览"})).toBeVisible();
     expect((await saves(page))[0]).toEqual(record);
     await page.reload(); await ready(page);
@@ -470,6 +473,7 @@ test("tutorial overview is a five-chapter handbook with annotated detail figures
   await expect(page.locator(".scene-sequence")).toHaveAttribute("data-scene-id", "tutorial:S3-1", {timeout: 30000});
   await expect(page.getByRole("heading", {name: "战斗与探索规则总览"})).toHaveCount(0);
   await page.getByRole("button", {name: "跳过本段对白", exact: true}).click();
+  await page.getByRole("button", {name: "玩法总览", exact: true}).click();
   await expect(page.getByRole("heading", {name: "战斗与探索规则总览"})).toBeVisible();
   const [before] = await saves(page), overview = page.getByRole("main", {name: "战斗与探索规则总览"});
   await expect(overview.getByRole("status")).toHaveCount(0);
@@ -552,7 +556,7 @@ test("tutorial overview is a five-chapter handbook with annotated detail figures
   await expect(overview.getByRole("table").locator("tbody tr")).toHaveCount(10);
   await expect(overview.getByRole("table").getByRole("columnheader")).toHaveCount(3);
   await expect(overview.getByRole("columnheader", {name: "基础加成"})).toBeVisible();
-  await overview.getByRole("button", {name: "总倍率与金币结算", exact: true}).click();
+  await overview.getByRole("button", {name: "总倍率与资金结算", exact: true}).click();
   await expect(overview.locator(".handbook")).toHaveAttribute("data-chapter", "rewards");
   await expect(overview.locator(".handbook")).toHaveAttribute("data-section", "factors");
   expect((await saves(page))[0]).toEqual(before);
@@ -717,6 +721,7 @@ test("tutorial overview is a five-chapter handbook with annotated detail figures
   await page.getByRole("button", {name: "开始战斗", exact: true}).click();
   await expect(overview.getByRole("status")).toContainText("存储空间不足");
   expect((await saves(page))[0]).toEqual(before);
+  await page.getByRole("dialog", {name: "操作未完成"}).getByRole("button", {name: "关闭", exact: true}).click();
   await page.evaluate(() => {IDBObjectStore.prototype.put = (window as any).originalPut;});
   await page.getByRole("button", {name: "重试开始", exact: true}).click();
   await expect(overview).toHaveCount(0);

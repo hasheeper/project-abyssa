@@ -32,8 +32,10 @@ export function validateDemoJourney(catalog: DemoCatalog, ordinaryRoutes = false
     v.choice(e.kind, ["register", "relic", ...(catalog.rulesVersion === 3 ? ["seats"] : [])], id); v.number(e.cost, id, 0, moneyLimit); v.number(e.reward, id, 0, moneyLimit);
     if (e.kind !== "relic" && (e.cost !== 0 || e.reward !== 0)) v.invalid(id, "Reading cannot pay rewards");
   }
-  const kinds = ["food", "potion", "ward", "holy-water", "maintenance-kit", "lucky-charm", "divination-slip"];
-  if (Object.keys(items).length !== kinds.length) v.invalid("items", "Seven supply definitions required");
+  const kinds = catalog.contentVersion >= 29
+    ? ["food", "potion", "ward", "holy-water", "lucky-charm"]
+    : ["food", "potion", "ward", "holy-water", "maintenance-kit", "lucky-charm", "divination-slip"];
+  if (Object.keys(items).length !== kinds.length) v.invalid("items", catalog.contentVersion >= 29 ? "Five supply definitions required" : "Seven supply definitions required");
   for (const [id, raw] of Object.entries(items)) {
     const item = v.record(raw, id, ["id", "name", "kind", "capacity"]);
     v.choice(item.kind, kinds, id); v.text(item.name, id, 100); v.number(item.capacity, id, 1, 4);

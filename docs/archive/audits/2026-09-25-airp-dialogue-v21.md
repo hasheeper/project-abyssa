@@ -9,7 +9,7 @@
 ### 1. 保留反刻板约束，明确人物可以如何表现
 
 新增运行时 `proseVersion: 1`，只由 context21 的新洋馆帧启用。
-[角色规则适配](../../src/game-application/airp-low/prose-v1.ts)成组替换六处相关条款：
+[角色规则适配](../../../src/game-application/airp-low/prose-v1.ts)成组替换六处相关条款：
 
 - 性格、偏好与关系结合处境、所知、目标和心情，影响理解、措辞与选择；同一特质可以不同表现，也可不显露。
 - 日常行为不必处处体现性格，不为证明标签反复安排口癖、招牌动作、夸张反应或固定拌嘴。
@@ -23,10 +23,10 @@
 
 ### 2. 首轮被保护为“继续”时，下一轮计划不再丢失
 
-[新版 GM 提示](../../src/game-application/airp-director/scene-gm-v21.ts)明确首次 offer 必须保留玩家回应机会，
+[新版 GM 提示](../../../src/game-application/airp-director/scene-gm-v21.ts)明确首次 offer 必须保留玩家回应机会，
 因此直接返回 `complete=false`、未尽事项和完整 `next`。
 
-[结果处理](../../src/game-application/airp-director/scene-gm.ts)也补上程序保护：
+[结果处理](../../../src/game-application/airp-director/scene-gm.ts)也补上程序保护：
 
 - 如果首轮仍返回 `complete=true`，覆盖为 false 时同步补上等待实际选择的未尽事项。
 - 若模型随 true 返回了有效计划，保留该计划，包括 develop 和原建议字数。
@@ -38,7 +38,7 @@
 
 ### 3. 无建议时也不会重新套600字／20段
 
-[原生编译](../../src/game-application/airp-low/native.ts)在新模式下统一替换旧篇幅要求：
+[原生编译](../../../src/game-application/airp-low/native.ts)在新模式下统一替换旧篇幅要求：
 
 | 输入情况 | 新行为 |
 | --- | --- |
@@ -46,14 +46,14 @@
 | 新阶段没有 next | 按必要新增内容决定篇幅，不设固定字数／自然段数 |
 | 从旧版本继承 false + next=null | 保留历史评估，新正文采用无定额规则，不再带600字锚点 |
 
-[正文交接](../../src/game-application/airp-director/event-brief-v21.ts)与此保持一致。
+[正文交接](../../../src/game-application/airp-director/event-brief-v21.ts)与此保持一致。
 brief 用于承接态度、简短补充和收尾；develop 用于确有未答问题、新进展或需要进一步交流的人物立场。
 三段结构保留，各段可短，共同完成当前交流，不为每段另外造话题。
 
 ## 版本与上线边界
 
-[配置类型](../../src/game-application/airp-director/contracts.ts)及[命令解析](../../src/game-application/airp-director/parse.ts)支持 context21。
-[日程入口](../../src/game-client/airp-director/useDirector.ts)与[洋馆／日志／阅读分发](../../src/game-client/airp-director/dispatch.ts)
+[配置类型](../../../src/game-application/airp-director/contracts.ts)及[命令解析](../../../src/game-application/airp-director/parse.ts)支持 context21。
+[日程入口](../../../src/game-client/airp-director/useDirector.ts)与[洋馆／日志／阅读分发](../../../src/game-client/airp-director/dispatch.ts)
 为后续新帧启用 context21，继续使用 reader6。
 
 既有请求、已经写好的对白和旧失败重试保持原版本；context20 及更早的保护分支仍按旧规则重放。

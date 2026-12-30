@@ -27,6 +27,7 @@ export type ShopCounterProps = {
   onSell?: (id: string, quantity?: number) => Promise<string | null>;
   navigation?: ReactNode; embedded?: boolean;
   scrapPrice?: number;
+  unlockNote?: string;
   guidedPurchase?: {speech: ShopDialogueLine; onFinish: () => void; error?: string | null};
 };
 const presentLoot = (item: ShopLootItem, owned = true): StockItem => ({
@@ -40,7 +41,7 @@ type Receipt = {kind: "sell" | "appraise"; item: ShopLootItem; total: number; qu
 
 /** Inventory and money are always committed runtime props, never optimistic copies. */
 export function ShopCounter({products, loot, funds, crystals, busy, available, onPurchase, onAppraise, onSell,
-  initialMode = "buy", navigation, embedded, scrapPrice, guidedPurchase}: ShopCounterProps) {
+  initialMode = "buy", navigation, embedded, scrapPrice, unlockNote, guidedPurchase}: ShopCounterProps) {
   const money = useMoney();
   const hasLoot = !!loot && !!onAppraise && !!onSell;
   const entranceProfile = useShopVisitEntrance();
@@ -178,7 +179,13 @@ export function ShopCounter({products, loot, funds, crystals, busy, available, o
       select={select} speech={guidedPurchase ? {line: guidedPurchase.speech, turn: 0} : speech} onContinue={reading ? continueReading : undefined}
       continueLabel={reading && reading.step === reading.item.appraisal.length - 1 ? "收好" : undefined}
       feedback={feedback} onDismiss={id => setFeedback(current => current.filter(entry => entry.id !== id))}
-      footer={scrapPrice !== undefined && <p className="shop-live__scrap">未鉴定物按 {scrapPrice} G 收购。</p>}
+      footer={(scrapPrice !== undefined || unlockNote) && (
+        <p className="shop-live__scrap">
+          {scrapPrice !== undefined && <>未鉴定物按 {scrapPrice} G 收购。</>}
+          {scrapPrice !== undefined && unlockNote && " "}
+          {unlockNote}
+        </p>
+      )}
       navigation={guidedPurchase ? <div className="shop-visit-actions">{guidedPurchase.error && <span role="alert">{guidedPurchase.error}</span>}<button type="button" disabled={working} onClick={guidedPurchase.onFinish}>结束购买</button><span>可以一件不买</span></div> : navigation}
       history={mode === "appraise" && <ShopAppraisalHistory entries={appraisals} busy={working} onSelect={item => {
         setRecallId(item.instanceId); setError(null); read(item);

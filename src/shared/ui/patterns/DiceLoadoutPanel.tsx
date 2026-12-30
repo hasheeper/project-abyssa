@@ -857,6 +857,7 @@ function DiceLoadoutContent({
         <div className="abyssa-dice__lower">
           <div
             className="abyssa-dice__charms"
+            data-slot-count={loadout?.live?.slots.length ?? CHARM_SLOT_COUNT}
             role="group"
             aria-label={loadout?.live ? "装备槽" : "饰品挂坠"}
           >

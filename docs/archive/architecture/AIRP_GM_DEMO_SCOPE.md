@@ -1,6 +1,8 @@
 # AIRP DEMO：GM最小职责定稿
 
-更新：2026-09-25。全局上下文、场景收束和有限记忆纠正已接入；实际调用与内容质量分开判断。当前实现见[运行链](LLM_AND_AIRP.md)，重复接单修正见[context20证据](../archive/audits/2026-09-25-airp-gm-boundary-fix.md)，后续角色条款见[context21](../audits/2026-09-25-airp-dialogue-v21.md)。
+> 静态版历史资料。Koma Stage 0.6 的职责、调用和恢复见[当前运行链](../../architecture/LLM_AND_AIRP.md)。
+
+更新：2026-09-25。全局上下文、场景收束和有限记忆纠正已接入；实际调用与内容质量分开判断。当前实现见[运行链](LLM_AND_AIRP.md)，重复接单修正见[context20证据](../audits/2026-09-25-airp-gm-boundary-fix.md)，后续角色条款见[context21](../audits/2026-09-25-airp-dialogue-v21.md)。
 
 ## 1. 核心分工
 
@@ -106,4 +108,4 @@ context20落点：场景GM同一次评估可附`coveredAcceptance`，只对本�
 
 实施顺序定为：核对同一真实案例及输入 → 补全局上下文 → 调整收束与最小叙事推进 → 修正有效记忆／待办 → 存档恢复与真实流程复验。先验证这三项能否消除当前问题，再讨论新增能力。
 
-上述职责已接入，恢复与回放证据见[存档池化验收](../archive/audits/2026-09-25-airp-save-pooling.md)，接单去重与输入边界见[GM边界修复](../archive/audits/2026-09-25-airp-gm-boundary-fix.md)。技术闭环通过，文本质量仍待验收；本稿不重复累计调用账本或阶段施工日志。
+上述职责已接入，恢复与回放证据见[存档池化验收](../audits/2026-09-25-airp-save-pooling.md)，接单去重与输入边界见[GM边界修复](../audits/2026-09-25-airp-gm-boundary-fix.md)。技术闭环通过，文本质量仍待验收；本稿不重复累计调用账本或阶段施工日志。

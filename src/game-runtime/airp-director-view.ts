@@ -1,10 +1,7 @@
-import { ESTATE_AIRP_CATALOG } from "./estate-context";
-import { FACILITIES_AIRP_CATALOG } from "./facilities-context";
-import { SHOP_AIRP_CATALOG } from "./shop-wave-context";
+import { airpCatalog } from "./airp-catalog";
+import { isDirectorVersion } from "../game-core/contracts";
 import type { AnyGameRecord } from "../game-application";
 import { directorEntrance, projectDirectorContext } from "../game-application/airp-director/context";
-import { AIRP_DIRECTOR_CATALOG } from "./airp-director-context";
-import { AIRP_GAME_CATALOG } from "./airp-game-context";
 import { recordMemoryContext } from "../game-application/airp-memory/d5";
 export { directorHash } from "../game-core/session";
 export { directorStage } from "../game-application/airp-director/jobs";
@@ -24,9 +21,9 @@ export function directorSettlementFeedback(record: AnyGameRecord | null, eventId
 }
 
 export function directorView(record: AnyGameRecord | null) {
-  if (record?.schemaVersion !== 4 || !record.airpDirector || ![19, 22, 24, 26, 28].includes(record.contentRef.contentVersion)) return null;
+  if (record?.schemaVersion !== 4 || !record.airpDirector || !isDirectorVersion(record.contentRef.contentVersion)) return null;
   const state = record.airpDirector, campaign = record.snapshot.campaign;
-  const context = projectDirectorContext(record.contentRef.contentVersion === 28 ? ESTATE_AIRP_CATALOG : record.contentRef.contentVersion === 26 ? FACILITIES_AIRP_CATALOG : record.contentRef.contentVersion === 24 ? SHOP_AIRP_CATALOG : record.contentRef.contentVersion === 22 ? AIRP_GAME_CATALOG : AIRP_DIRECTOR_CATALOG, state, {head: record.head, before: campaign, after: campaign, facts: record.facts, group: [], retracted: record.retractedFactIds,
+  const context = projectDirectorContext(airpCatalog(record.contentRef.contentVersion), state, {head: record.head, before: campaign, after: campaign, facts: record.facts, group: [], retracted: record.retractedFactIds,
     run: record.snapshot.run?.kind === "expedition" ? record.snapshot.run.state : null});
   return {state, context, memoryDiagnostics: recordMemoryContext(record)?.diagnostics, entrances: state.events.flatMap(event => {const entrance = directorEntrance(event, context); return entrance ? [{...entrance, event}] : [];})};
 }

@@ -18,11 +18,15 @@ export function validateGameStart(catalog: ValidatedD5Catalog, startAt: GameStar
     v.invalid("startAt", "AIRP quick start requires the direct release", "content-unavailable");
 }
 
-/** Access is not completion. Growth and memory chapter gates still require the real takeover. */
-export function hasManorPatrolAccess(state: Pick<D5Projection, "manor" | "airpDemoStart" | "tutorial" | "openingFlowVersion">, catalog?: D5Catalog): boolean {
-  const openingFinished = state.openingFlowVersion === 1 && catalog?.contentVersion === 28 && !!catalog.airpDirector &&
+export function completedOpening(state: Pick<D5Projection, "tutorial" | "openingFlowVersion">, catalog?: D5Catalog): boolean {
+  return state.openingFlowVersion === 1 && (catalog?.contentVersion ?? 0) >= 28 && !!catalog?.airpDirector &&
     (state.tutorial?.status === "completed" || state.tutorial?.status === "exempt" && state.tutorial.reason === "player-skipped");
-  return !!openingFinished || !!state.manor.takeover || state.airpDemoStart?.id === "start.airp.patrol";
+}
+
+/** Access is not completion. Growth and memory chapter gates still require the real takeover. */
+export function hasManorPatrolAccess(state: Pick<D5Projection, "manor" | "airpDemoStart" | "tutorial" | "openingFlowVersion" | "chapterClaim">, catalog?: D5Catalog): boolean {
+  if (catalog?.contentVersion === 31) return !!state.manor.takeover && !!state.chapterClaim;
+  return completedOpening(state, catalog) || !!state.manor.takeover || state.airpDemoStart?.id === "start.airp.patrol";
 }
 
 /** The first committed progression owns the skip reward. Its fact identity makes

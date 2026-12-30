@@ -1,6 +1,6 @@
 # Abyssa 游戏内核
 
-纯规则层，不依赖具体内容、浏览器、React、存储或 AI；不进入 `@abyssa/ui` 导出。当前正常新档为规则4／内容28，无LLM与商店初见调试为内容27，实际机制以[当前总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md)为准。
+纯规则层独立于具体内容、浏览器、React、存储和 AI。Koma 默认内容 30 与第一章内容 31 共用规则 4。旧版 reader 仍服务历史对照。实际准入和成长条件见[机制总览](../../docs/GAME_SYSTEMS_AND_CONTENT_SPEC.md)。
 
 ## 正式入口
 

@@ -1,0 +1,33 @@
+:is(.expedition-dialog, .day-plan-dialog) {
+  width: min(490px, 92vw);
+  max-height: 90vh;
+  box-sizing: border-box;
+  margin: auto;
+  padding: clamp(16px, 3vw, 32px);
+  border: 1px solid #b4a078;
+  background: #152328;
+  color: #f6edda;
+  box-shadow: 0 12px 40px #0008, inset 0 0 0 5px #152328, inset 0 0 0 6px #b4a07855;
+  font-size: 17px;
+  line-height: 1.6;
+}
+:is(.expedition-dialog, .day-plan-dialog)::backdrop { background: #071316b8; }
+:is(.expedition-dialog, .day-plan-dialog) h2 { margin: 0 0 20px; color: #efd5a1; font-size: 24px; }
+:is(.expedition-dialog, .day-plan-dialog) dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 20px; line-height: 1.65; }
+:is(.expedition-dialog, .day-plan-dialog) dt { color: #b4cdc8; }
+:is(.expedition-dialog, .day-plan-dialog) dd { margin: 0; }
+:is(.expedition-dialog, .day-plan-dialog) footer { display: flex; justify-content: flex-end; gap: 14px; flex-wrap: wrap; margin-top: 24px; }
+:is(.expedition-dialog, .day-plan-dialog) [role="alert"] { color: #ffb5a8; }
+.expedition-reader { position: fixed; inset: 0; z-index: 700; }
+
+.day-plan-notice {
+  position: fixed;
+  inset: auto 0 8%;
+  margin: auto;
+  width: fit-content;
+  z-index: 10000;
+  padding: 12px 24px;
+  background: #101c20ed;
+  color: #efd5a1;
+  pointer-events: none;
+}

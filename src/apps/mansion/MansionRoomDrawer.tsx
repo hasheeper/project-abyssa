@@ -35,6 +35,8 @@ export type MansionRoomDrawerProps = {
   occupants: MansionCharacter[];
   /** 旧档没有设施视图:设施房间只给一条说明,不画档位与按钮。 */
   facilities: FacilitiesView | null;
+  /** v29+ 被动福利模式：取消手工打卡链与施工读条，仅展示零操作被动福利。 */
+  passiveEstate?: boolean;
   itemIcons: Readonly<Record<string, string>>;
   busy: boolean;
   productionReady: boolean;
@@ -52,6 +54,7 @@ export function MansionRoomDrawer({
   closeButtonRef,
   occupants,
   facilities,
+  passiveEstate = false,
   itemIcons,
   busy,
   productionReady,
@@ -173,8 +176,11 @@ export function MansionRoomDrawer({
         >
           {tab === "overview" && (
             <RoomOverview
+              roomId={region.id}
               detail={detail}
-              legacyFacility={!facilities && (detail.production != null || detail.upgradeCost != null)}
+              passiveEstate={passiveEstate}
+              legacyFacility={!passiveEstate && !facilities && (detail.production != null || detail.upgradeCost != null)}
+              onOpenStock={onOpenStock}
             />
           )}
           {tab === "operation" && room && facilities && (
@@ -198,7 +204,6 @@ export function MansionRoomDrawer({
               className="mansion-room-card__action"
               variant="teal"
               label={detail.actionLabel}
-              disabled={import.meta.env.MODE !== "koma" && detail.href.includes("dice")}
               onClick={() => onNavigate(detail.href!)}
             />
           </footer>
@@ -208,11 +213,41 @@ export function MansionRoomDrawer({
   );
 }
 
-function RoomOverview({ detail, legacyFacility }: { detail: MansionRoomDetail; legacyFacility: boolean }) {
+const PASSIVE_ROOM_PERKS: Readonly<Record<string, string>> = {
+  kitchen: "每次出征自动免费配给食物，无需定时收菜。",
+  greenhouse: "与工坊联动，每次出征自动免费配给基础自制药水，无需种草与加工读条。",
+  workshop: "每次出征自动免费配给基础自制药水；额外战术补给可在缇比杂货铺直接用 G 购买。",
+  storage: "已取消携带种类锁与库存上限，所有买到或领到的补给直接放包、出征直带。",
+};
+
+function RoomOverview({
+  roomId,
+  detail,
+  passiveEstate,
+  legacyFacility,
+  onOpenStock
+}: {
+  roomId: string;
+  detail: MansionRoomDetail;
+  passiveEstate: boolean;
+  legacyFacility: boolean;
+  onOpenStock: () => void;
+}) {
+  const passivePerk = passiveEstate ? PASSIVE_ROOM_PERKS[roomId] : undefined;
   return (
     <>
       {detail.state === "sealed" && <RoomNotice tone="alert">最高禁约 · 仅可查看封印状态</RoomNotice>}
       {detail.state === "provisional" && <RoomNotice glyph={OVERVIEW_GLYPH}>美术补充区域 · 正式设定待确认</RoomNotice>}
+      {passivePerk && (
+        <RoomSection label="被动福利" glyph={FACILITY_ROOM_GLYPHS[roomId] ?? OVERVIEW_GLYPH} tone="production">
+          <p className="mansion-room-card__description">{passivePerk}</p>
+          {roomId === "storage" && (
+            <div className="mansion-room-actions">
+              <RpgNotchedPillButton variant="teal" label="查看库存" onClick={onOpenStock} />
+            </div>
+          )}
+        </RoomSection>
+      )}
       <RoomSection label="房间职能" glyph={OVERVIEW_GLYPH}>
         <p className="mansion-room-card__description">{detail.description}</p>
       </RoomSection>

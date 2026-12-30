@@ -3,14 +3,35 @@ import { failureMessages, type Json, type SurfaceActivity } from "@koma/protocol
 import type { AnyGameRecord, D5Request, D5Receipt, ReceiptError } from "../game-application";
 import { sameHead } from "../game-runtime/views";
 import type { AbyssaView } from "./server-entry";
+import { contentVersion } from "./version";
 
 type Active = Extract<AbyssaView, { record: object }>;
 type Reply = { ok: true; receipt: D5Receipt } | { ok: false; error: ReceiptError };
 export let surface: Awaited<ReturnType<typeof connectSurface<AbyssaView>>>;
 
-let localPlayDepth = 0;
+const LONG_ACTIONS = new Set([
+  "planExpedition",
+  "performEncounter",
+  "planDay",
+  "enterScene",
+  "openScene",
+  "respondScene",
+  "submitSceneSettlement",
+]);
+
+function describeHostedError(reason: unknown): string {
+  if (reason instanceof DOMException && reason.name === "TimeoutError") {
+    return "模型响应超时，后台可能仍在处理，请稍候刷新或重试。";
+  }
+  if (reason instanceof Error && reason.name === "TimeoutError") {
+    return "模型响应超时，后台可能仍在处理，请稍候刷新或重试。";
+  }
+  if (reason instanceof Error && reason.message) return reason.message;
+  return "操作未能完成，请重试。";
+}
 
 const ACTIVITY_LABELS: Record<string, string> = {
+  expedition: "正在安排本趟远征…",
   director: "导演正在统筹当前情境…",
   inspecting: "正在核对当前档案事实…",
   recalling: "正在查阅本场相关往事与世界书…",
@@ -47,6 +68,8 @@ export function clearHostedActivityError() {
   }
 }
 
+let localPlayDepth = 0;
+
 export async function sendHostedCommand(action: string, payload: Json, label = ""): Promise<{ ok: boolean; result?: unknown; error?: string }> {
   if (!surface) return { ok: false, error: "尚未连接 Koma Stage。" };
   if (activity.busy) return { ok: false, error: "已有进行中的操作，请稍候。" };
@@ -66,7 +89,6 @@ export async function sendHostedCommand(action: string, payload: Json, label = "
       throw reason;
     });
     if (epoch !== surface.sessionEpoch) {
-      emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
       return { ok: false, error: "分支已切换。" };
     }
     const res = response.result as { ok?: boolean; error?: { message?: string } } | null;
@@ -78,7 +100,8 @@ export async function sendHostedCommand(action: string, payload: Json, label = "
     emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
     return { ok: true, result: res };
   } catch (reason) {
-    const message = reason instanceof Error && reason.message ? reason.message : "操作未能完成，请重试。";
+    if (epoch !== surface.sessionEpoch) return { ok: false, error: "分支已切换。" };
+    const message = describeHostedError(reason);
     emitActivity({ busy: false, action: null, label: "", error: message, backgroundError: "" });
     return { ok: false, error: message };
   }
@@ -92,17 +115,20 @@ export async function enterAndOpenScene(eventId: string, locationId: string) {
 
 export async function connect() {
   surface = await connectSurface<AbyssaView>({
-    appId: "abyssa", startsAtTitle: true,
+    appId: "abyssa",
+    startsAtTitle: true,
+    timeoutMs: action => LONG_ACTIONS.has(action) ? 600_000 : 30_000,
     decode(value) {
       const view = value as AbyssaView;
       if (!view || (view.record === null ? view.route !== "title" :
-        view.record?.schemaVersion !== 4 || view.record.contentRef.contentVersion !== 28 || !view.queries)) {
+        view.record?.schemaVersion !== 4 || view.record.contentRef.contentVersion !== contentVersion || !view.queries)) {
         throw Error("作品数据版本不匹配");
       }
       return view;
     },
   });
   surface.onSessionReset(() => {
+    localPlayDepth = 0;
     emitActivity({ busy: false, action: null, label: "", error: "", backgroundError: "" });
   });
   surface.onBackgroundError((_id, err) => {
@@ -151,13 +177,16 @@ export function createBrowserGameRuntime() {
     localPlayDepth++;
     try {
       const response = await send().catch(reason => {
-        if (!closed && reason?.name === "TimeoutError") return send();
+        if (!closed && epoch === surface.sessionEpoch && reason?.name === "TimeoutError") return send();
         throw reason;
       });
       if (closed || epoch !== surface.sessionEpoch) return conflict;
       return { ...response.result as Reply, replayed: response.replayed };
+    } catch (reason) {
+      if (closed || epoch !== surface.sessionEpoch) return conflict;
+      throw reason;
     } finally {
-      localPlayDepth--;
+      if (epoch === surface.sessionEpoch) localPlayDepth--;
     }
   }
   return {

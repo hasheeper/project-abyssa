@@ -2,7 +2,7 @@
 
 > 文档整理说明（2026-09-25）：下文按原实施日期理解；已删除的阶段引用改为文字，不改写当时的结果。原引用文件保存在文档索引列出的仓库外备份。
 
-日期：2026-09-25。依据：实施计划（历史稿已清理）、[补给来源](../../design/MANSION_SUPPLY_PRODUCTION.md)、[设施整理稿](../../design/MANSION_FACILITIES_AND_UPKEEP.md)。
+日期：2026-09-25。依据：实施计划（历史稿已清理）、[补给来源](../design/MANSION_SUPPLY_PRODUCTION.md)、[设施整理稿](../design/MANSION_FACILITIES_AND_UPKEEP.md)。
 
 ## 1. 交付范围
 

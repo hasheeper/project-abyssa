@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import type { AnyGameRecord } from "../game-application";
 import { navigateTo } from "../shared/routing/location";
 import { JournalDisclosure } from "./JournalPrimitives";
-import { JOURNAL_STATUS } from "./journal-format";
+import { JOURNAL_STATUS, manorPreparationHint } from "./journal-format";
 import { CampaignJournal, JournalLink, type CampaignReportControls } from "./CampaignJournal";
 import { CampaignReturnRecord, ReturnDepth, type JournalCredit } from "./CampaignReturnRecord";
 import { DeparturePreparation } from "./DeparturePreparation";
@@ -30,7 +30,8 @@ export function CampaignReport({record, view, onViewChange, onPresentChange, ret
   const campaign = record.snapshot.campaign, last = campaign.settlements.at(-1), locator = recordLocator(record);
   // A selected journal row or loadout checkbox is not a new campaign snapshot.
   const {journey, memory, growth, narrative, tutorial} = useMemo(() => ({
-    journey: session.runtime.queries.journey(record), memory: session.runtime.queries.memory(record),
+    journey: session.runtime.queries.journey(record),
+    memory: record.contentRef.contentVersion < 30 ? session.runtime.queries.memory(record) : null,
     growth: session.runtime.queries.progression(record), narrative: session.runtime.queries.narrative(record),
     tutorial: session.runtime.queries.tutorial(record),
   }), [record, session]);
@@ -54,6 +55,19 @@ export function CampaignReport({record, view, onViewChange, onPresentChange, ret
     memory.runRef?.kind === "memory" && {label: "继续回忆", href: gameHref("battle", locator)},
   );
   const entries: JournalEntry[] = [];
+  const chapter = growth?.chapter;
+  if (chapter && chapter.stage !== "opening") {
+    const complete = chapter.stage === "patrol";
+    const returning = chapter.stage === "return" && journey?.takeover;
+    const lead = complete ? "已完成授印，旧庄园巡守开放。"
+      : returning ? "继续家宴落幕，完成返馆交谈。"
+      : chapter.stage === "manor" ? "可前往旧庄园首次探索。"
+      : manorPreparationHint(chapter);
+    entries.push({id:"chapter:manor", title:"旧庄园", source:"小队", category:"milestone",
+      group:complete ? "archive" : "current", status:complete ? JOURNAL_STATUS.done : JOURNAL_STATUS.ongoing,
+      ongoing:!complete, actionable:!!returning, lead,
+      actions:journalActions(returning && {label:"继续家宴落幕", href:gameHref("battle", {...locator, expeditionId:returning.runId})})});
+  }
   const pendingLoot = pendingAppraisalGroups(record.schemaVersion === 4 ? record.snapshot.campaign.loot ?? [] : [], journey?.appraisalLoot);
   if (pendingLoot.length) entries.push({id: "shop:pending-appraisal", title: "待鉴定的收获", source: "缇比", place: "杂货铺",
     category: "appraisal", status: JOURNAL_STATUS.appraise, group: "current", actionable: true,

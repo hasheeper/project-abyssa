@@ -1,3 +1,4 @@
+import { settleStageNode } from "../airp-expedition-play/stage";
 import { gameCommissionRewards } from "../airp-game/rewards";
 import { replayD5Journey, validateD5JourneyEvidence } from "./d5-journey-evidence";
 import type { D5ExpeditionState } from "../../game-core/session";
@@ -44,7 +45,7 @@ const verifiedReplays = new WeakMap<D5GameRecord, VerifiedReplay>();
 /** A verified immutable prefix can accelerate append validation; bytes, not head alone, must match. */
 export function validateD5Record(raw: unknown, catalog: ValidatedD5Catalog, readers: D5RunReaders = {}, prefix?: D5GameRecord): D5GameRecord {
   poolSaveJson(raw); // Charge identical source/evidence blocks once on disk.
-  const r = v.record(raw, "record", ["schemaVersion", "head", "contentRef", "profileId", "snapshot", "commits", "facts", "retractedFactIds", "undoAnchors", "originRef", ...(catalog.data.airp ? ["narrative"] : []), ...(catalog.data.airpOnline ? ["airpOnline"] : []), ...(catalog.data.airpDirect ? ["airpDirect"] : []), ...(catalog.data.airpDirector ? ["airpDirector"] : []), ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? ["airpGame"] : [])]);
+  const r = v.record(raw, "record", ["schemaVersion", "head", "contentRef", "profileId", "snapshot", "commits", "facts", "retractedFactIds", "undoAnchors", "originRef", ...(catalog.data.airp ? ["narrative"] : []), ...(catalog.data.airpOnline ? ["airpOnline"] : []), ...(catalog.data.airpDirect ? ["airpDirect"] : []), ...(catalog.data.airpDirector ? ["airpDirector"] : []), ...(v.isAirpGameVersion(catalog.ref.contentVersion) ? ["airpGame"] : [])]);
   v.choice(r.schemaVersion, [4], "schemaVersion");
   if (!same(r.contentRef, catalog.ref)) v.invalid("contentRef", "Catalog identity differs", "content-mismatch");
   const head = parseHead(r.head), profileId = v.id(r.profileId, "profileId");
@@ -112,8 +113,12 @@ export function validateD5Record(raw: unknown, catalog: ValidatedD5Catalog, read
     if (revision === 0) {
       if (c.kind !== "create" || f.kind !== "save-created" || f.origin !== "present" || f.runRef !== null || !same(f.payload, { profileId })) v.invalid("create", "No valid initial proof");
     } else if (f.kind === "airp-game") {
-      if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || c.kind !== "airp-game" || group.length !== 1 || f.origin !== "present" || f.runRef !== null) v.invalid("airpGame", "Unbound formal AIRP commit");
-      parseAirpGameProof(f.payload);
+      if (!v.isAirpGameVersion(catalog.ref.contentVersion) || c.kind !== "airp-game" || group.length !== 1 || f.origin !== "present" || f.runRef !== null) v.invalid("airpGame", "Unbound formal AIRP commit");
+      const proof = parseAirpGameProof(f.payload);
+      if (proof.kind === "node" && proof.world && director && lastJourney && beforeAirp) {
+        const settled = settleStageNode(catalog, raw as D5GameRecord, director, lastJourney, source, factId, beforeAirp.clock);
+        if (settled && settled.taskId !== settled.job.settlementId) v.invalid("stage.node", "Node settlement receipt differs");
+      }
     } else if (f.kind === "airp-director") {
       if (!catalog.data.airpDirector || c.kind !== "airp-director" || group.length !== 1 || slot !== 0 || f.origin !== "present" || f.runRef !== null) v.invalid("director", "Unbound director transaction");
       parseDirectorIntent(f.payload);
@@ -241,7 +246,7 @@ export function d5EnemyEvidence(record: D5GameRecord): readonly EnemyEvidence[] 
 
 export function validateD5Receipt(raw: unknown, catalog: ValidatedD5Catalog, readers: D5RunReaders = {}): D5Receipt {
   v.assertJson(raw);
-  const r = v.record(raw, "receipt", ["version", "contentRef", "saveId", "epoch", "requestId", "fingerprint", "status", "before", "after", "error", "events", "factIds"], ["combat", "journey", ...(catalog.data.airp ? ["airp", "archiveOperation"] : []), ...(catalog.data.airpOnline ? ["airpOnline"] : []), ...(catalog.data.airpDirect ? ["airpDirect"] : []), ...(catalog.data.airpDirector ? ["airpDirector"] : []), ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? ["airpGame"] : [])]);
+  const r = v.record(raw, "receipt", ["version", "contentRef", "saveId", "epoch", "requestId", "fingerprint", "status", "before", "after", "error", "events", "factIds"], ["combat", "journey", ...(catalog.data.airp ? ["airp", "archiveOperation"] : []), ...(catalog.data.airpOnline ? ["airpOnline"] : []), ...(catalog.data.airpDirect ? ["airpDirect"] : []), ...(catalog.data.airpDirector ? ["airpDirector"] : []), ...(v.isAirpGameVersion(catalog.ref.contentVersion) ? ["airpGame"] : [])]);
   const game = r.airpGame === undefined ? null : parseAirpGameProof(r.airpGame);
   if (game && ["combat", "journey", "airp", "airpOnline", "airpDirect", "airpDirector", "archiveOperation"].some(k => r[k] !== undefined)) v.invalid("receipt", "Mixed AIRP game receipt");
   const airp = r.airp === undefined ? null : airpCommandPayload(r.airp, catalog.data.airp!.version);

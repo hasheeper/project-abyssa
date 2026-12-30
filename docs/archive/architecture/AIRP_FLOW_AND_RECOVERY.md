@@ -1,5 +1,7 @@
 # AIRP 生成反馈、阅读与恢复
 
+> 静态版历史资料。Koma Stage 0.6 的职责、调用和恢复见[当前运行链](../../architecture/LLM_AND_AIRP.md)。
+
 更新：2026-10-02。本文合并生成弹窗、后台提示、阅读过渡、日志排版和通知修复的阶段记录，只描述当前主应用行为。
 
 ## 1. 同一任务的三种呈现
@@ -8,7 +10,7 @@
 - **侧上通知：** 已收起任务与获得道具提示按列叠放，多个任务可以并存；任务身份来自存档与job，不保留离场组件的回调。点击同页任务原地恢复面板，真正跨页才导航。
 - **正式阅读：** 点击开始后，中间的房间背景平滑展开为完整AVG背景，面板淡出，再淡入人物和阅读组件。玻璃模糊用于过渡，不让最终正文一直模糊。
 
-位置来自冻结的场景地点。31处洋馆背景及预览映射在[mansion-backgrounds](../../src/game-client/mansion-backgrounds.ts)，素材来源见[资产说明](../../src/assets/backgrounds/mansion/README.md)。不追加主题大框或第二套演出皮肤。
+位置来自冻结的场景地点。31处洋馆背景及预览映射在[mansion-backgrounds](../../../src/game-client/mansion-backgrounds.ts)，素材来源见[资产说明](../../../src/assets/backgrounds/mansion/README.md)。不追加主题大框或第二套演出皮肤。
 
 ## 2. 阅读与日志
 
@@ -39,11 +41,11 @@
 
 ## 4. 维护入口与验证
 
-- [GenerationFlow](../../src/game-client/airp-generation/GenerationFlow.tsx)：生成／反馈／阅读状态与交接。
-- [GenerationFeedbackScope](../../src/game-client/airp-generation/GenerationFeedbackScope.tsx)、[background-tasks](../../src/game-client/airp-generation/background-tasks.ts)：统一侧栏、任务生命周期与点击约束。
-- [FlowReadingSurface](../../src/game-client/airp-generation/FlowReadingSurface.tsx)、[ReadingControls](../../src/shared/presentation/adv/ReadingControls.tsx)：锁定阅读和通用底栏。
-- [AirpJournalEntries](../../src/game-client/AirpJournalEntries.tsx)、[JournalBrowser](../../src/game-client/JournalBrowser.tsx)、[DirectorDayLauncher](../../src/game-client/airp-director/DirectorDayLauncher.tsx)：日志数据、统一阅读版式与业务入口。
+- [GenerationFlow](../../../src/game-client/airp-generation/GenerationFlow.tsx)：生成／反馈／阅读状态与交接。
+- [GenerationFeedbackScope](../../../src/game-client/airp-generation/GenerationFeedbackScope.tsx)、[background-tasks](../../../src/game-client/airp-generation/background-tasks.ts)：统一侧栏、任务生命周期与点击约束。
+- [FlowReadingSurface](../../../src/game-client/airp-generation/FlowReadingSurface.tsx)、[ReadingControls](../../../src/shared/presentation/adv/ReadingControls.tsx)：锁定阅读和通用底栏。
+- [AirpJournalEntries](../../../src/game-client/AirpJournalEntries.tsx)、[JournalBrowser](../../../src/game-client/JournalBrowser.tsx)、[DirectorDayLauncher](../../../src/game-client/airp-director/DirectorDayLauncher.tsx)：日志数据、统一阅读版式与业务入口。
 
-09-25通知问题在修复前已通过测试复现；后台、侧栏、生成、出征门控在本轮再次通过，并验证保存原稿的后处理、保存失败仅重试提交、AVG入口与阅读位置恢复、正式及旧版建档和继续。完整检查范围见[项目状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)，不累加旧批次次数。没有读取用户浏览器存档、实际付费调用或重新进行视觉验收。
+09-25通知问题在修复前已通过测试复现；后台、侧栏、生成、出征门控在本轮再次通过，并验证保存原稿的后处理、保存失败仅重试提交、AVG入口与阅读位置恢复、正式及旧版建档和继续。完整检查范围见[项目状态](../../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)，不累加旧批次次数。没有读取用户浏览器存档、实际付费调用或重新进行视觉验收。
 
-09-25日志排版曾使用Opus咨询（`c-74193d1b-769e-4781-9e34-c8550a15fd9c`），原答和阶段验证已保存到文档索引列出的外部备份。当前版式由[client日志合同](../../src/game-client/README.md#终局与经历)及正式组件维护；顾问原答不等于用户视觉验收。
+09-25日志排版曾使用Opus咨询（`c-74193d1b-769e-4781-9e34-c8550a15fd9c`），原答和阶段验证已保存到文档索引列出的外部备份。当前版式由[client日志合同](../../../src/game-client/README.md#终局与经历)及正式组件维护；顾问原答不等于用户视觉验收。

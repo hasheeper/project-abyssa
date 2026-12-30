@@ -118,7 +118,7 @@ import "@abyssa/ui/styles.css";
 
 NVL 通过 `RpScene.actions` 自然占位；LOG 隐藏选项并释放高度，同布局来回不重建日志和立绘。正文区与「回到最新」共同留在选项上方。所有整页阅读入口共用 `ReadingControls`、`useReadingPresentation`、`useReadingPlayback`、`useReadingReview` 和 `StoryChoices`。`ReadingPlayer` 是公共舞台，首晨仅保留特殊帧适配；原 NVL 预览也反向使用公共实现。版式切换和回看不推进存档或选择，原局部 `ReadingModeTools`、旧 `StoryChoicePanel` 已移除。
 
-AUTO／SKIP 只有一份普通阅读调度；AVG 由对话打字机报告完成，NVL 观察现有最后一字 CSS 动画的完成 Promise，不另复制字速时钟。无动画／减弱模式直接就绪，SKIP 利用既有 `data-settled` 展开文本。播放在选择、确认、场景末尾、LOG／重播／切换、失焦／隐藏和业务错误处停止。`RpScene`／`rp-*` 保留为内部名称，界面称为 NVL。详见[AIRP 生成反馈、阅读与恢复](../../../../docs/architecture/AIRP_FLOW_AND_RECOVERY.md)。
+AUTO／SKIP 只有一份普通阅读调度；AVG 由对话打字机报告完成，NVL 观察现有最后一字 CSS 动画的完成 Promise，不另复制字速时钟。无动画／减弱模式直接就绪，SKIP 利用既有 `data-settled` 展开文本。播放在选择、确认、场景末尾、LOG／重播／切换、失焦／隐藏和业务错误处停止。`RpScene`／`rp-*` 保留为内部名称，界面称为 NVL。详见[AIRP 生成反馈、阅读与恢复](../../../../docs/archive/architecture/AIRP_FLOW_AND_RECOVERY.md)。
 
 当前横幅为 620×54 设计像素／17px 字，不再重复显示选择提示。已选结果以 `RpMessage.kind = "choice"` 留在阅读流中，沿用已有消息入场／hydrate；不是新的交互按钮，也不改存档结构。角色色由内容适配器传入 `actor.accent`，不与中性选择条的颜色绑定。
 

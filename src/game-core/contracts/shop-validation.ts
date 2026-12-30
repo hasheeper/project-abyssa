@@ -8,13 +8,14 @@ export function validateShopContent(raw: unknown, catalog: D5Catalog): ShopConte
   const products = v.record(shop.products, "shop.products"), definitions = new Set<string>();
   v.list(Object.keys(products), "shop.products", 64);
   for (const [id, value] of Object.entries(products)) {
-    const p = v.record(value, id, ["id", "name", "definitionId", "delivery", "price", "availableFromDay", "mode", "purchaseLimit"]);
+    const p = v.record(value, id, ["id", "name", "definitionId", "delivery", "price", "availableFromDay", "mode", "purchaseLimit"], catalog.contentVersion >= 29 ? ["unlock"] : []);
     if (p.id !== id || !v.id(id, id).startsWith("product.")) v.invalid(id, "Invalid product identity");
     v.text(p.name, id, 40); const definitionId = v.id(p.definitionId, id);
     if (definitions.has(definitionId)) v.invalid(id, "A definition may have only one sales channel");
     definitions.add(definitionId);
     v.choice(p.delivery, ["equipment", "supply"], id); v.number(p.price, id, 1, 50_000);
     v.number(p.availableFromDay, id, 1, 366); v.choice(p.mode, ["fixed", "rotation"], id);
+    if (p.unlock !== undefined) v.choice(p.unlock, ["always", "tide-reef-cleared", "manor-cleared"], id);
     if (p.delivery === "equipment") {
       v.reference(catalog.equipment, definitionId, id); v.choice(p.purchaseLimit, [1], id);
     } else {

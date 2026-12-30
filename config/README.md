@@ -6,7 +6,8 @@
 
 | 命令 | 页面／用途 | 输出 |
 | --- | --- | --- |
-| `npm run build:koma` | Node ESM 规则入口与 React Surface | `dist-koma/abyssa.koma-app` |
+| `npm run build:koma` | 默认试玩，内容 30 | `dist-koma/abyssa.koma-app` |
+| `npm run build:koma -- --chapter` | 第一章机制验证，内容 31 | `dist-koma/chapter/abyssa.koma-app` |
 | `npm run dev` | 组件目录，5173 | — |
 | `npm run dev:game` | 单入口＋十个懒加载路由，5190 | `npm run build:game` → `dist/game` |
 | `npm run dev:lab` | catalog／loading／novel／rp／new-shop／airp等实验页，5191 | `npm run build:lab` → `dist/lab` |
@@ -19,10 +20,18 @@
 
 ### Koma Stage 作品与验收
 
-`npm ci` 通过锁文件安装随仓的 `@koma/protocol` 0.5.22。用 `npm run build:koma` 打包，Vite 在 koma 模式下替换平台入口，服务端 SSR 内联依赖，清单只公开 web，按实际服务端字节写入 SHA-256。运行与验收依赖已安装依赖、已构建的 Koma Stage 0.5.0。验收脚本默认读取相邻的 `../koma-stage`，可通过 `KOMA_STAGE_ROOT` 指向其他检出目录。
+`npm ci` 通过锁文件安装随仓的 `@koma/protocol` 0.6.0。用 `npm run build:koma` 打包，Vite 在 koma 模式下替换平台入口，服务端 SSR 内联依赖，清单只公开 web，按实际服务端字节写入 SHA-256。运行与验收依赖已安装依赖、已构建的 Koma Stage 0.6.0。验收脚本默认读取相邻的 `../koma-stage`，可通过 `KOMA_STAGE_ROOT` 指向其他检出目录。
 
 ```sh
 node ../koma-stage/packages/server/dist/main.js --app dist-koma/abyssa.koma-app --data ../abyssa-stage-data
+```
+
+第一章机制包使用单独的存档线 `abyssa-d5-31`。以下命令从作品根目录执行。[机制与复跑](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md#第一章机制包--内容-31)
+
+```sh
+npm run build:koma -- --chapter
+npm run check:koma -- --chapter
+node ../koma-stage/packages/server/dist/main.js --app dist-koma/chapter/abyssa.koma-app --data ../abyssa-stage-chapter-31
 ```
 
 打开终端打印的大厅地址。专项测试各用独立临时目录，退出时清理。修改生产代码后先重新构建，以下命令都读取磁盘上的作品包。
@@ -35,11 +44,13 @@ npm run check:koma -- --commission
 npm run check:koma -- --writer
 npm run check:koma -- --daily
 npm run check:koma -- --scene
+npm run check:koma -- --capacity
+npm run check:koma -- --switch
 ```
 
-第一条验证宿主账本、存读和 32 个不同进度下的目录响应。第二条用正式规则接纳测试计划，对照统一开局的两条路线与历史开局的首通、回忆和成长。第三条启动真实大厅和 Chromium（含 2C/2D 浏览器流，亦可单跑 `--daily`），端口默认 45771、45772，`ABYSSA_STAGE_TEST_PORT` 可调整首个端口。浏览器可用 `npx playwright install --only-shell chromium` 安装，或用 `ABYSSA_BROWSER_EXECUTABLE` 指向现有可执行文件。第四条使用内容 28 离线委托票据，验证同步提交、真实 SQLite 重启、分叉与第三层目标绑定。
+第一条验证宿主账本、存读和 32 个不同进度下的目录响应。第二条用正式规则接纳测试计划，对照统一开局的两条路线与历史开局的首通、返馆归队和成长。第三条启动真实大厅和 Chromium（含 2C/2D 浏览器流，可单跑 `--daily`、`--story` 与 `--recovery`），端口默认 45771、45772，`ABYSSA_STAGE_TEST_PORT` 可调整首个端口。浏览器可用 `npx playwright install --only-shell chromium` 安装，或用 `ABYSSA_BROWSER_EXECUTABLE` 指向现有可执行文件。当前包和账本夹具使用内容 30、`abyssa-d5-30`。旧 29 库用原包回放。`--expedition --direct` 验无委托直出，`--expedition` 显式请求规划并验两条路线各三种终局。`--story` 默认临时生成同版 04 槽，也可用 `ABYSSA_STAGE_SOURCE` 指向同存档线返程库目录。交接档和浏览器复跑命令见 [2G 第二批](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md#第二批--日度编排与恢复)。
 
-`--writer` 在临时目录装载独立包，用已开放的内容 28 邀约验证宿主离线 GM → Writer、原稿与阅读块、错误回滚、修复和读档。`--daily` 从正式自由行动新档验证显式日度安排（含留白与 64 日冷却）、`agent.stateVfs` 六人/五人区分与缺席者私密视角隔离、邀约可恢复阅读／暂缓／拒绝／明确承接分叉及 SQLite 重启。`--scene` 验证宿主单激活子区 `activeZone`、零轮撤回与未开场恢复、多轮双串行（自由输入走 `agent` / 确定续轮走 `direct_writer`）、GM 工具（`add_zone_note` / `activate_lore_entry` / `curate_scene_context`）、部分阅读防泄漏、双向汇合分幕结算（含跨幕事件好感上限 2、失败重试、仅记程序事实回退与半结算分叉）及多轮容量冷读实测。另用临时设置检查 Fast 绑定与回落。核对主书来源和预设顺序可查看构建生成的 `dist-koma/assembly.json`。下一步 2E 正式出征、战斗节点与拾取见[执行交接](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md) · [验收记录](../docs/audits/2026-12-27-koma-stage-acceptance.md)
+`--writer` 在临时目录装载独立包，用已开放的内容 30 邀约验证宿主离线 GM → Writer、原稿与阅读块、错误回滚、修复和读档。`--daily` 从正式自由行动新档验证每日自动安排、跳过与补排、双人站位、留白与 64 日冷却、`agent.stateVfs` 六人/五人区分与缺席者私密视角隔离、邀约可恢复阅读／暂缓／拒绝／明确承接分叉及 SQLite 重启。`--scene` 验证宿主单激活子区 `activeZone`、零轮撤回与未开场恢复、多轮双串行（自由输入走 `agent` / 确定续轮走 `direct_writer`）、GM 工具（`add_zone_note` / `activate_lore_entry` / `curate_scene_context`）、部分阅读防泄漏、双向汇合分幕结算（含跨幕事件好感上限 2、失败重试、仅记程序事实回退与半结算分叉）及多轮容量冷读实测。另用临时设置检查旧 Fast 到 Writer Lite 的映射、空位回落、显式绑定错误和换绑。GM Lite 可单独绑定，核验命令见宿主 `docs/kernel-0.6-plan.md` 第 7～8 节。核对主书来源和预设顺序可查看构建生成的 `dist-koma/assembly.json`。0.6 内核与 2D-Fix 的先后顺序见[执行交接](../docs/plans/KOMA_STAGE_REMAINING_HANDOFF.md) · [验收记录](../docs/audits/2026-12-27-koma-stage-acceptance.md)
 
 ### 静态版对照与工具
 

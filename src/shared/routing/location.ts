@@ -8,10 +8,12 @@ export function routeHref(page: GameRoute, search = "") { return `#/${page}${sea
 /** Hash routes also work on static hosts and under any deployment subdirectory. */
 export function readRoute(url = new URL(window.location.href)): RouteLocation | null {
   const hash = /^#\/([^?]+)(\?.*)?$/.exec(url.hash);
-  if (hash) return gameRoutes.includes(hash[1] as GameRoute) ? {page: hash[1] as GameRoute, search: hash[2] ?? ""} : null;
-  const legacy = /\/([^/]+)\.html$/.exec(url.pathname)?.[1];
-  if (legacy && gameRoutes.includes(legacy as GameRoute)) return {page: legacy as GameRoute, search: url.search};
-  if (!url.hash && (!legacy || legacy === "index")) return {page: "title", search: url.search};
+  const page = hash?.[1] ?? /\/([^/]+)\.html$/.exec(url.pathname)?.[1];
+  if (import.meta.env.MODE === "koma" && page === "dice") return null;
+  if (page && gameRoutes.includes(page as GameRoute)) {
+    return {page: page as GameRoute, search: hash ? hash[2] ?? "" : url.search};
+  }
+  if (!url.hash && (!page || page === "index")) return {page: "title", search: url.search};
   return null;
 }
 export function routeSearch() { return readRoute()?.search ?? window.location.search; }

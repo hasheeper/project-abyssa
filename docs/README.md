@@ -1,14 +1,18 @@
 # ABYSSA 文档索引与维护规范
 
-更新：2026-12-27。当前主线为 Koma Stage 作品包。旧静态版正常起点统一使用内容 28，教学完成／跳过后接正式 AIRP；无 LLM 与商店初见调试使用 27。当前线上编号版本为 `v0.1.0-alpha.5`（源码 `6b52618`）。先读当前状态，再按专题查看合同与来源，历史记录只证明写作当时的范围。
+2026-12-30 · Koma Stage / SDK 0.6.0。默认试玩用内容 30，第一章打磨用独立包 31。接手先查[当前状态](DESIGN_DECISIONS_AND_CURRENT_STATUS.md)，再看[第一批范围与验收](plans/CHAPTER_ONE_POLISH_PLAN.md#第一批--从首次出征到再次整备)。内容 27／28 的浏览器实现与旧设计集中在[历史索引](archive/README.md)。
 
 ## 项目入口
 
 | 文档 | 维护什么 |
 | --- | --- |
+| [**项目最高宪法与叙事总纲**](ABYSSA_CONSTITUTION.md) | 最高设计宪章，涵盖五阶主线、冰山法则与纯 AVG 轻交互、人物演绎与工程边界 |
+| [**主线剧情大纲与补充设定**](design/MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md) | 五阶暗线总纲、双主角内轴与成长法则、四天王体制、第一章案情与自然收束、缇比正传／DLC 定位与外部伏笔 |
+| [**v2 机制减法与现版本裁剪定稿**](design/V2_MECHANICS_SUBTRACTION_AND_SCOPE_CUT.md) | 现版本明确砍除与大瘦身清单（去公款／明暗骰／裁席／回忆战／收菜打卡／散场审批／普通本强制等 GM 等）与四核极简闭环 |
 | [项目 README](../README.md) | 项目介绍、启动、目录与快速入口 |
 | [当前状态与下一步](DESIGN_DECISIONS_AND_CURRENT_STATUS.md) | 唯一完成度、已知债务、限制和优先级 |
-| [游戏机制总览](GAME_SYSTEMS_AND_CONTENT_SPEC.md) | 当前玩法、经济、掉落、设施、系统页与版本 |
+| [游戏机制总览](GAME_SYSTEMS_AND_CONTENT_SPEC.md) | 两条存档线、战斗、经济、装备、成长、授印与存档 |
+| [第一章与 DEMO 打磨计划](plans/CHAPTER_ONE_POLISH_PLAN.md) | 八批交付顺序、首趟溶洞待定取舍、体验与验证要求 |
 | [运行与构建](../config/README.md) | 命令、端口、入口、产物与工程边界 |
 | [发布台账](deployment/AIRP_STATIC_HTTPS.md) | 唯一线上运行源码、部署 ID、清单与验收记录（机器台账见 [game-releases.json](deployment/game-releases.json)） |
 
@@ -19,16 +23,16 @@
 | 第一章／教学 | [剧情与分工](design/CHAPTER_ONE_AND_TUTORIAL.md) · [规则与恢复](architecture/TUTORIAL_RULES_AND_RECOVERY.md) · [首晨实现](design/FIRST_MORNING_IMPLEMENTATION.md) |
 | 记忆 | [视觉与交互](design/MEMORY_PANEL_UI.md) · [事件／幕／切片、来源与回想](architecture/MEMORY_NARRATIVE_AND_REPLAY.md) · [三张原始参考](design/memory-journal-2026-09-30/README.md) |
 | 图鉴 | [观察草图、布局与收录存档合同](design/CODEX_PANEL_UI.md) · [设计参考与 AI 线稿来源](design/codex-concept-2026-10-02/README.md)；正式入口与三阶段收录已接入 |
-| 经济／商店 | [经济 B 定稿](design/ECONOMY_BASELINE_B.md) · [九件装备](design/SHOP_FIRST_WAVE_ITEMS.md) · [日期货架](design/SHOP_SCHEDULE.md) · [正式首访](archive/audits/2026-09-25-shop-first-visit-alignment.md) |
+| 经济／商店 | [货币设定与旧数值基线](design/ECONOMY_BASELINE_B.md) · [九件装备与进度货架](design/SHOP_FIRST_WAVE_ITEMS.md) · [战备、交易与结算](GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算) |
 | 普通远征 | [溶洞路线与美术](design/TIDE_REEF_DUNGEON.md) · [正式掉落表](design/ORDINARY_DUNGEON_DROPS.md) · [庄园设计来源](design/OLD_MANOR_DESIGN.md) |
-| 洋馆 | [设施与修缮](design/MANSION_FACILITIES_AND_UPKEEP.md) · [原材料与补给](design/MANSION_SUPPLY_PRODUCTION.md) · [材质处理](design/MANSION_MATERIAL_PASS.md) |
-| AIRP | [运行链与权限](architecture/LLM_AND_AIRP.md) · [连接设置](architecture/AIRP_CONNECTION_SETTINGS.md) · [生成／侧栏／阅读恢复](architecture/AIRP_FLOW_AND_RECOVERY.md) |
-| GM 架构 | [事件流设计](architecture/AIRP_DIRECTOR_AND_EVENT_FLOW.md) · [最小职责](architecture/AIRP_GM_DEMO_SCOPE.md) · [运行指导原文](../st/setting/airp_household_guidance.md)（历史接入记录见 [六人调度与双库](archive/plans/2026-09-25-airp-household-cast.md)） |
+| 洋馆 | [日度编排与动态站位](design/MANSION_DAILY_ROLLOVER_AND_DYNAMIC_SCHEDULE.md) · [材质处理](design/MANSION_MATERIAL_PASS.md) |
+| AIRP | [宿主、双串行、交付与恢复](architecture/LLM_AND_AIRP.md) · [模型和真实请求复核](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md) |
+| GM 与写手 | [作品导演手册](../src/koma-app/SKILL.md) · [写手预设](../src/koma-app/writer-preset.ts) · [世界书投影](../src/koma-app/lore.ts) · [生活指导原文](../st/setting/airp_household_guidance.md) |
 | AIRP 奇物 | 现行规则见 [机制总览](GAME_SYSTEMS_AND_CONTENT_SPEC.md#73-出售鉴定与首访) 与 [运行链](architecture/LLM_AND_AIRP.md#2-当前正式闭环)；历史实施与验证见 [奇物计划](archive/plans/2026-09-25-gm-special-appraisal.md) · [接入验证](archive/audits/2026-09-25-gm-special-appraisal.md) |
 | 演出／美术 | [AVG JSON](design/AVG_JSON_AND_GENERATION_CONTRACT.md) · [情绪词](design/AVG_EMOTION_CUE_CONTRACT.md) · [战斗交接](design/BATTLE_AVG_SCENE_HANDOFF.md) · [敌方舞台](design/ENEMY_STAGE_INTEGRATION.md) · [素材命名](design/ART_ASSET_NAMING_CONTRACT.md) |
 | 发布与审查 | [安全审计](audits/2026-09-25-release-security.md) · [静态发布台账](deployment/AIRP_STATIC_HTTPS.md) · [Alpha 1–5 发布审查汇编](audits/2026-10-alpha-releases.md) · [2026-10-03 封存审查](audits/2026-10-03-project-archive.md) |
-| Koma Stage 迁移中 | [迁移规格](plans/KOMA_STAGE_MIGRATION_PLAN.md) · [架构评审](audits/2026-12-27-koma-stage-migration-review.md) · [Stage 0 / 1 验收记录](audits/2026-12-27-koma-stage-acceptance.md) · [Stage 2 / 3 执行交接](plans/KOMA_STAGE_REMAINING_HANDOFF.md) |
-| 独立待实施方案 | [多人骰子事件](plans/MULTI_ACTOR_DICE_EVENT_RULES_AND_SAVE_CONTRACT.md) |
+| Koma Stage 设计 | [迁移规格](plans/KOMA_STAGE_MIGRATION_PLAN.md) · [演区与导演交付方案](plans/KOMA_STAGE_ZONE_DELIVERY_ARCHITECTURE.md) · [宿主能力对照](plans/KOMA_STAGE_REMAINING_HANDOFF.md#koma-stage-能力与接入顺序) · 宿主开发树见 `../koma-stage/docs/kernel-0.6-plan.md` |
+| Koma Stage 复跑与交付 | [Stage 0 / 1 验收](audits/2026-12-27-koma-stage-acceptance.md) · [第一章机制](plans/KOMA_STAGE_REMAINING_HANDOFF.md#第一章机制包--内容-31) · [2H 容量与恢复](plans/KOMA_STAGE_REMAINING_HANDOFF.md#2h--验收与容量) · [Stage 3 退役与交付](plans/KOMA_STAGE_REMAINING_HANDOFF.md#stage-3--退役与交付) |
 
 ## 作者来源、运行输入与冻结资料
 
@@ -54,7 +58,7 @@
 
 ## 历史与文档整治记录
 
-- 活跃 [audits/](audits) 证据由 [状态页](DESIGN_DECISIONS_AND_CURRENT_STATUS.md#3-最近收口与证据) 索引；已完成的历史实施日志与旧仓验收位于 [archive/](archive/README.md)。
+- 本轮[文档整治记录](audits/2026-12-30-documentation-audit.md)列出归档去向、保留理由和待核项。历次审计由[状态页](DESIGN_DECISIONS_AND_CURRENT_STATUS.md#3-最近收口与证据)索引，旧静态版与已关闭提案见[归档索引](archive/README.md)。
 - 历史文档整治：2026-09-25（仓外备份 `abyssa-docs-20260925-q29uc52g`）、2026-10-02（仓外备份 `abyssa-docs-20261002-0hlyytk3`，见 [10-02 文档审计](audits/2026-10-02-documentation-audit.md)）、2026-12-27（仓外备份 `abyssa-docs-backup-20261227`，见 [12-27 文档审计](audits/2026-12-27-documentation-audit.md)）。外部备份与忽略报告不参与运行或发布。
 
 ## 工程维护入口

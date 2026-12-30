@@ -6,7 +6,7 @@ import type { DirectorSource } from "./contracts";
 /** Public opening history for the day planner and later scenes. The skip receipt
  * grants the same authored premise; it never asserts a player choice or a battle reward. */
 export function tutorialMemories(catalog: ValidatedD5Catalog, input: AirpReplayInput): DirectorSource[] {
-  if (input.after.openingFlowVersion !== 1 || catalog.ref.contentVersion !== 28 || !catalog.data.tutorial || !catalog.data.opening) return [];
+  if (input.after.openingFlowVersion !== 1 || catalog.ref.contentVersion < 28 || !catalog.data.tutorial || !catalog.data.opening) return [];
   const sources: DirectorSource[] = [];
   const party = [...catalog.data.tutorial.partyIds];
   const add = (episode: "departure" | "return", fact: AirpReplayInput["facts"][number], skipped: boolean) => {

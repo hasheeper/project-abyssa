@@ -54,6 +54,7 @@ const FIRST_X = (BAR_W - TRACK_W) / 2;
 const DAY_PLATE = "M8 3 H54 L59 8 V58 L54 63 H8 L3 58 V8 Z";
 
 export interface MansionPhaseBarProps {
+  activityPhases?: number[];
   advanceDisabled?: boolean;
   advanceHint?: string;
   phases: MansionPhase[];
@@ -126,6 +127,7 @@ function Facet({ state }: { state: "current" | "elapsed" | "coming" }) {
 }
 
 export function MansionPhaseBar({
+  activityPhases,
   advanceDisabled = false,
   advanceHint,
   phases,
@@ -135,6 +137,7 @@ export function MansionPhaseBar({
 }: MansionPhaseBarProps) {
   const uid = useId().replace(/:/g, "");
   const railClip = `mansion-rail-clip-${uid}`;
+  const endDay = activityPhases && value === "night" ? `结束今日 · 进入第 ${day + 1} 天` : null;
   const activeIndex = phases.findIndex((phase) => phase.id === value);
   const lastX = slotCenter(phases.length - 1);
   const railLeft = FIRST_X - RAIL_OVERHANG;
@@ -204,6 +207,7 @@ export function MansionPhaseBar({
 
       <div className="mansion-phasebar__slots" role="group" aria-label="生活相位">
         {phases.map((phase, index) => {
+          const active = activityPhases?.includes((day - 1) * 4 + index);
           const state =
             phase.id === value ? "current" : index < activeIndex ? "elapsed" : "coming";
           return (
@@ -213,7 +217,8 @@ export function MansionPhaseBar({
               className="mansion-phasebar__slot"
               data-state={state}
               style={{ left: `${(slotCenter(index) / BAR_W) * 100}%` }}
-              aria-label={phase.label}
+              data-activity={active || undefined}
+              aria-label={active ? `${phase.label}有动静` : phase.label}
               aria-pressed={phase.id === value}
               disabled
             >
@@ -261,9 +266,10 @@ export function MansionPhaseBar({
         className="mansion-phasebar__advance"
         disabled={advanceDisabled}
         onClick={onAdvance}
-        aria-label="推进相位"
+        aria-label={endDay ?? "推进相位"}
         title={advanceHint}
       >
+        {endDay && <span>{endDay}</span>}
         <svg viewBox="0 0 50 50" aria-hidden="true">
           <circle cx="25" cy="25" r="20" fill="#070c0d" opacity=".6" transform="translate(0 2.5)" />
           <circle cx="25" cy="25" r="20" fill="var(--mansion-slot-fill)" />

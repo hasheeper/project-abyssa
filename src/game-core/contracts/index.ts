@@ -10,6 +10,7 @@ export type * from "./demo";
 export { validateDemoContent, validateDemoCatalog, validateManorCatalog } from "./demo-validation";
 export { demoRoom, demoEncounterId } from "./demo-journey-validation";
 export type * from "./d5";
+export { isAirpGameVersion, isDirectorVersion } from "./d5";
 export type * from "./loot";
 export type * from "./tutorial-guide";
 export { validateD5Catalog } from "./d5-validation";

@@ -49,7 +49,20 @@ export function validateExpeditionGMSnapshot(s: ExpeditionGMSnapshot) {
     if (j.status === "started" && (!j.startFactId || !j.departureTicket)) fail("Started plan lacks real departure proof/ticket");
     if (j.prepared) {
       const f = currentExpeditionFrame(j), planAttempt = j.attempts.filter(a => a.frame === j.frames.length - 1 && a.stage === "plan" && a.status === "succeeded").at(-1);
-      if (!planAttempt?.output || !hashEqual(parseExpeditionPlan(correctionEnvelope(parseJson(planAttempt.output), !!f.context.gmContext?.memoryContext)), j.prepared.proposal)) fail("Plan differs from original model output");
+      if (j.stageRequestId !== undefined) {
+        if (!j.stageRequestId || j.stageRequestId !== f.departure.runId || j.attempts.length || j.frames.length !== 1 ||
+          j.prepared.proposal.events.length || f.context.rules.commissionRewardVersion !== 1 ||
+          f.context.rules.appraisalPlanVersion !== 1 || !["accepted", "started", "cancelled"].includes(j.status) ||
+          !j.acceptedAt || !withinEvidenceHead(j.acceptedAt, limits)) fail("Invalid Stage expedition submission");
+        const ticket = j.departureTicket;
+        if (ticket && (j.status === "cancelled" || ticket.proposalHash !== j.prepared.proposalHash ||
+            ticket.commandHash !== f.context.rules.departure.commandHash ||
+            !sameHead(ticket.expectedHead, {...j.acceptedAt!, revision: j.acceptedAt!.revision + 1})))
+          fail("Stage departure ticket differs from its accepted plan");
+        if (j.status === "started" && !s.startProofs.some(proof => proof.factId === j.startFactId &&
+            proof.runId === j.stageRequestId && proof.commandHash === ticket!.commandHash &&
+            sameHead(proof.beforeHead, ticket!.expectedHead))) fail("Stage departure lacks its original start fact");
+      } else if (!planAttempt?.output || !hashEqual(parseExpeditionPlan(correctionEnvelope(parseJson(planAttempt.output), !!f.context.gmContext?.memoryContext)), j.prepared.proposal)) fail("Plan differs from original model output");
       if (j.prepared.review) {
         const a = j.attempts.filter(a => a.frame === j.frames.length - 1 && a.stage === "review" && a.status === "succeeded").at(-1);
         if (!a?.output || !hashEqual(parseExpeditionThemeReview(parseJson(a.output)), j.prepared.review)) fail("Review lacks independent response");

@@ -103,7 +103,7 @@ export function createD5LineageApplication(catalog: ValidatedD5Catalog, store: D
         const evidence = withCopyEvidence(record);
         const reduced = reduceAirpApplicationCommit(catalog, baseline.narrative ?? emptyAirp(catalog), catalog.data.airpOnline ? emptyAirpOnline() : undefined, { head, originHeads: copyOriginHeads(record), before: baseline.campaign, after: baseline.campaign, run: baseline.run?.kind === "expedition" ? baseline.run.state : null, facts: evidence.facts, group: record.facts, retracted: evidence.retractedFactIds }, source.schemaVersion === 4 ? source.airpDirect : undefined, source.schemaVersion === 4 ? source.airpDirector : undefined);
         record.narrative = reduced.narrative; if (reduced.online) record.airpOnline = reduced.online; if (reduced.direct) record.airpDirect = reduced.direct; if (reduced.director) record.airpDirector = reduced.director;
-        if ([22, 24, 26, 28].includes(catalog.ref.contentVersion)) {
+        if (v.isAirpGameVersion(catalog.ref.contentVersion)) {
           record.airpGame = source.schemaVersion === 4 ? structuredClone(source.airpGame ?? null) : null;
           rebaseAirpGame(record);
         }

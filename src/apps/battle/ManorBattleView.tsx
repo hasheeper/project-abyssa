@@ -376,6 +376,6 @@ export function ManorBattleView({presentation: p, scene, sceneReady = true, room
       }
       overlays={<>{memory && p.memory?.memory?.node !== "battle" ? null : overlay}{slots?.feedback}</>}
     />
-    <HandbookModal open={handbookOpen} onClose={() => setHandbookOpen(false)}/></>
+    <HandbookModal open={handbookOpen} contentVersion={v.contentRef.contentVersion} onClose={() => setHandbookOpen(false)}/></>
   );
 }

@@ -1,3 +1,4 @@
+import { additionalMeetingRooms } from "../../content/gameplay/airp-director/meeting-rooms";
 import type { D5Fact, D5GameRecord } from "../../game-application/versions/d5-contracts";
 import type { ValidatedD5Catalog } from "../../game-core/contracts";
 import { sha256 } from "../../game-core/contracts";
@@ -10,7 +11,7 @@ export type JournalFact = JournalRecord & { fact: D5Fact; sequence: number };
 export const headKey = (head: D5GameRecord["head"]) => JSON.stringify([head.saveId, head.epoch, head.revision]);
 export const phaseNames = { dawn: "清晨", day: "白昼", dusk: "黄昏", night: "夜晚" };
 const residentNames: Record<string, string> = { tibby: "缇比", abyssa: "艾比希斯", alvitr: "阿尔薇特", lenore: "蕾诺尔", vivienne: "薇薇安" };
-const places: Record<string, string> = { maid: "女仆长室", dining: "餐厅", array: "结界核心", abyssa: "魔王的房间", terrace: "露台", plaza: "小广场", greenhouse: "温室药圃", elora: "艾洛拉的房间", eustice: "尤斯缇丝的房间", kororo: "柯萝萝的房间", norma: "诺玛的房间", tibby: "缇比的杂货铺", "mansion.common-room": "公共休息室" };
+const places: Record<string, string> = { ...additionalMeetingRooms, maid: "女仆长室", dining: "餐厅", array: "结界核心", abyssa: "魔王的房间", terrace: "露台", plaza: "小广场", greenhouse: "温室药圃", elora: "艾洛拉的房间", eustice: "尤斯缇丝的房间", kororo: "柯萝萝的房间", norma: "诺玛的房间", tibby: "缇比的杂货铺", "mansion.common-room": "公共休息室" };
 export const journalLocation = (id: string) => places[id];
 
 /** Fact ownership and commit membership matter even for inherited snapshots. */

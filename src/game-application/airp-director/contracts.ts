@@ -165,7 +165,7 @@ export type DirectorState = {
   /** Lightweight Koma Stage post-scene settlement state (validated by prepareAirpSettlement). */
   stageSettlement?: StageSettlementState;
   jobs: DirectorJob[]; events: DirectorEvent[]; budgets: DirectorDayBudget[];
-  days: {day: number; jobId: string; entryIds: string[]}[];
+  days: ({day: number; jobId: string; entryIds: string[]} & Pick<DirectorPlanProposal, "scheduleOverrides" | "morningNote">)[];
   memories: DirectorSource[];
   cursors: Record<string, number>;
   reading: {eventId: string; jobId: string; cursor: number; paused: boolean; completed?: boolean} | null;
@@ -186,13 +186,18 @@ export type DirectorCommand = DirectorJobCommand
   | {type: "airp-director-accept-day"; jobId: string}
   | {type: "airp-director-open"; eventId: string}
   | {type: "airp-director-stage-day"; planId: string; proposal: DirectorPlanProposal; review?: DirectorThemeReview; residentCast?: import("../../game-core/contracts").DirectorResidentCast}
-  | {type: "airp-director-stage-read"; eventId: string; sceneId: string; floorId: string; locationId: string; actorIds: string[]; lines: {speaker: string; emotion: string; text: string}[]; attitude?: {index: number; text: string}; turn?: number; playerInput?: string; playerOrigin?: "option" | "free_text" | "action"}
+  | {type: "airp-director-stage-finish"; eventId: string; sceneId: string; homeVersion?: 1}
+  | {type: "airp-director-stage-deliver"; eventId: string; returnFactId: string}
+  | {type: "airp-director-stage-progress"; eventId: string; decisionId: string}
+  | {type: "airp-director-stage-read"; eventId: string; sceneId: string; floorId: string; locationId: string; actorIds: string[];
+      step?: {role: "action" | "feedback" | "result" | "followup"; actionIndex: number; occurrence: number};
+      lines: {speaker: string; emotion: string; text: string}[]; attitude?: {index: number; text: string}; turn?: number; playerInput?: string; playerOrigin?: "option" | "free_text" | "action"}
   | {type: "airp-director-stage-settle"; decisionId: string; zoneId: string; eventId: string; sceneId: string; floorId: string; mode: "model" | "program-only"; actorIds: string[]; actorCardDigests: {actorId: string; digest: string}[]; evidence: import("../../game-core/contracts").SettlementEvidence[]; proposal: import("../../game-core/contracts").SettlementProposal; episodes: StageSceneEpisode[]; title: string; overview?: string}
   | {type: "airp-director-pause"}
   | {type: "airp-director-show"; jobId: string}
   | {type: "airp-director-prepare-memory"; jobId: string}
   | {type: "airp-director-read"; jobId: string; cursor: number}
-  | {type: "airp-director-choose"; eventId: string; choiceId: string}
+  | {type: "airp-director-choose"; eventId: string; choiceId: string; actionChoiceId?: string}
   | {type: "airp-director-deliver"; eventId: string}
   | {type: "airp-director-defer" | "airp-director-decline"; eventId: string};
 export type DirectorIntent = {version: 1; command: DirectorCommand; gmShare?: import("../airp-game/gm-share-contracts").GMShare};

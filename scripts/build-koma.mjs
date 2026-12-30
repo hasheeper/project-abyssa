@@ -7,7 +7,9 @@ import { mansionRuntimeFiles } from '../config/vite/game-startup.mjs';
 import { createTargetConfig } from '../config/vite/create-config.mjs';
 import { buildKomaAssets } from './lib/koma-assets.mjs';
 
-const root = resolve('dist-koma/abyssa.koma-app');
+const chapter = process.argv.includes('--chapter');
+const define = {'import.meta.env.ABYSSA_CHAPTER': chapter ? '"1"' : '"0"'};
+const root = resolve(chapter ? 'dist-koma/chapter/abyssa.koma-app' : 'dist-koma/abyssa.koma-app');
 const web = resolve(root, 'web');
 const server = resolve(root, 'server');
 const webManifest = resolve(web, '.vite/manifest.json');
@@ -23,6 +25,7 @@ const bindings = {
   'game-client/observe-commits': 'koma-app/runtime.ts',
   'game-client/SaveSlotsPanel': 'koma-app/Slots.tsx',
   'game-runtime/airp-commission-view': 'koma-app/commissions.ts',
+  'game-client/airp-game/expedition-port': 'koma-app/ExpeditionPort.tsx',
   'game-client/airp-director/mansion-port': 'koma-app/MansionPort.tsx',
   'game-client/airp-director/DirectorScene': 'koma-app/MansionOfferOverlay.tsx',
   'game-client/airp-director/DirectorJournal': 'koma-app/DirectorJournal.tsx',
@@ -36,6 +39,7 @@ if (!process.argv.includes('--server')) {
   await rm(root, { recursive: true, force: true });
   const config = createTargetConfig('game');
   config.mode = 'koma';
+  config.define = {...config.define, ...define};
   config.build.outDir = web;
   config.build.copyPublicDir = false;
   config.build.assetsInlineLimit = 0;
@@ -92,10 +96,9 @@ if (!process.argv.includes('--server')) {
 // The same authored images are used in replays and on the surface. Resolve
 // their Vite URLs against the already emitted artwork instead of copying it.
 const assets = JSON.parse(await readFile(webManifest, 'utf8'));
-const preset = await buildKomaAssets(root);
+await buildKomaAssets(root);
 await build({
-  configFile: false, mode: 'koma', publicDir: false, logLevel: 'error',
-  define: { __ABYSSA_R8__: JSON.stringify(preset) },
+  configFile: false, mode: 'koma', define, publicDir: false, logLevel: 'error',
   ssr: { noExternal: true },
   plugins: [{
     name: 'abyssa-replay-assets', enforce: 'pre',
@@ -113,7 +116,7 @@ await build({
 });
 const sha256 = createHash('sha256').update(await readFile(resolve(root, entry))).digest('hex');
 const info = manifest.parse({
-  appId: 'abyssa', release: JSON.parse(await readFile('config/game-release.json', 'utf8')).version, saveLine: 'abyssa-d5-28', minStageVersion: '0.5.0',
+  appId: 'abyssa', release: JSON.parse(await readFile('config/game-release.json', 'utf8')).version, saveLine: chapter ? 'abyssa-d5-31' : 'abyssa-d5-30', minStageVersion: '0.6.0',
   protocolVersion: 1, viewSchemaVersion: 1, catalog: { title: '伺候魔王也算拯救世界吗？' },
   entries: { surface: 'web/index.html', publicDirs: ['web'], lorebooks: 'lorebooks', server: {path: entry, sha256} },
 });

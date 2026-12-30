@@ -57,7 +57,8 @@ export function validateJourneyRun(catalog: ValidatedDemoCatalog, r: Record<stri
   if (new Set(layerResults.map(x => x.layer)).size !== layerResults.length) v.invalid("layerResults", "Duplicate layer payout");
   for (const x of layerResults) {
     if (x.layer > run.layer || !run.roomIds[x.layer - 1].includes(x.roomId) || !completed.includes(x.roomId)) v.invalid("layerResult", "Unfinished layer payout");
-    if (x.earthPercent !== (run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100)) v.invalid("earthPercent", "Wrong frozen resonance");
+    const expectedEarth = catalog.ref.rulesVersion === 4 && catalog.ref.contentVersion >= 29 ? 100 : (run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100);
+    if (x.earthPercent !== expectedEarth) v.invalid("earthPercent", "Wrong frozen resonance");
   }
   if (catalog.data.journey && (v.canonicalJson(run.settledLayers) !== v.canonicalJson(layerResults.map(x => x.layer)) || run.bankedGold !== layerResults.reduce((n, x) => n + x.gold, 0))) v.invalid("bankedGold", "Banked ledger differs");
   const eventRooms = new Set<string>();

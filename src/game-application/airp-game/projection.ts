@@ -31,7 +31,8 @@ export function projectGameGm(r: D5GameRecord, catalog: ValidatedD5Catalog, refr
   if (!s.preparation) throw Error("尚未选择出征路线与队伍。");
   const departure = s.preparation.departure;
   const started = s.gm.jobs.find(j => j.frames.at(-1)!.departure.runId === departure.runId && j.status === "started");
-  const inRun = !!r.snapshot.run || projectD5DepartureProofs(r).some(p => p.runId === departure.runId);
+  const startProofs = projectD5DepartureProofs(r);
+  const inRun = !!r.snapshot.run || startProofs.some(p => p.runId === departure.runId);
   const frozen = (started ?? s.gm.jobs.at(-1))?.frames.at(-1);
   const sameTrip = frozen?.departure.runId === departure.runId;
   // GM's own bookkeeping/acceptance must not invalidate or expand its frozen input.
@@ -41,9 +42,10 @@ export function projectGameGm(r: D5GameRecord, catalog: ValidatedD5Catalog, refr
   const memoryVersion = sameTrip ? frozen?.context.gmContext?.memoryContext ? 19 as const : undefined : (r.airpDirector?.lowContextVersion ?? 0) >= 19 ? 19 as const : undefined;
   const commissionRewardVersion = refresh ? 1 as const : sameTrip && frozen ? frozen.context.rules.commissionRewardVersion : s.preparation.commissionRewardVersion;
   const appraisalPlanVersion = sameTrip && frozen ? frozen.context.rules.appraisalPlanVersion : s.preparation.appraisalPlanVersion;
-  const packet = (inRun || frozenGlobal && !refresh) && frozen ? { context: frozen.context, documents: frozen.documents, departure: frozen.departure }
+  const hosted = sameTrip && s.gm.jobs.at(-1)?.stageRequestId;
+  const packet = (inRun || (hosted || frozenGlobal) && !refresh) && frozen ? { context: frozen.context, documents: frozen.documents, departure: frozen.departure }
     : projectD5ExpeditionPreparation({ catalog, record: { ...r, head: s.worldHead }, gmRecord: r, ...s.preparation, settlement: s.settlement, limits: { nodes: 4, events: 0, definitions: commissionRewardVersion ? 4 : 0 }, checkAvailability: false, gmContextVersion, memoryVersion, commissionRewardVersion, appraisalPlanVersion });
-  return { ...packet, head: r.head, originHeads: copyOriginHeads(r), ledger: s.gm, activeRunId: r.snapshot.run?.id ?? null, startProofs: projectD5DepartureProofs(r), itemDefinitions: s.gm.jobs.filter(j => ["accepted", "started"].includes(j.status)).flatMap(j => j.prepared?.itemDefinitions ?? []) };
+  return { ...packet, head: r.head, originHeads: copyOriginHeads(r), ledger: s.gm, activeRunId: r.snapshot.run?.id ?? null, startProofs, itemDefinitions: s.gm.jobs.filter(j => ["accepted", "started"].includes(j.status)).flatMap(j => j.prepared?.itemDefinitions ?? []) };
 }
 export function currentGamePlan(r: D5GameRecord): ExpeditionJob | undefined {
   const runId = r.snapshot.run?.kind === "expedition" ? r.snapshot.run.id : r.airpGame?.preparation?.departure.runId;
@@ -56,5 +58,6 @@ export function projectGameNode(r: D5GameRecord, catalog: ValidatedD5Catalog, pl
   const ledger = s.nodes[plan.id] ?? { version: 1 as const, jobs: [] };
   const memoryView = recordMemoryContext(r);
   return { head: r.head, worldHead: s.worldHead, originHeads: copyOriginHeads(r), originWorldHead: copyWorldHead(r) ?? s.worldHead, plan, program, ledger, material: s.material, settlement: s.settlement, ...(memoryView ? {memoryView} : {}),
+    ...(r.airpDirector?.stageSettlement && { stageReceipts: r.airpDirector.stageSettlement.receipts }),
     grants: Object.fromEntries(ledger.jobs.map(j => [j.node.id, gameNodeGrants(s.settlement, j)])) };
 }

@@ -3,6 +3,7 @@ import * as v from "./validation";
 
 export function validateOrdinaryExpeditions(catalog: D5Catalog) {
   const entries = v.record(catalog.expeditions, "expeditions");
+  if (catalog.contentVersion === 31) v.reference(entries, "tide-reef.ordinary", "expeditions");
   const reserved = [catalog.manor!.firstClearRouteId, catalog.manor!.maintenanceRouteId, catalog.tutorial!.routeId, catalog.combat.memory.routeId];
   const nodes = new Set(["tower", "church"]);
   for (const [id, raw] of Object.entries(entries)) {
@@ -15,7 +16,8 @@ export function validateOrdinaryExpeditions(catalog: D5Catalog) {
     v.text(d.name, id, 100); v.text(d.englishName, id, 100);
     v.choice(d.skin, ["timber", "hero-party"], id);
     v.choice(d.unlock, ["after-tutorial"], id); v.choice(d.ending, ["plain"], id);
-    if (d.grantsGrowth !== false) v.invalid(id, "Ordinary growth rewards are not installed");
+    const growth = catalog.contentVersion === 31 && id === "tide-reef.ordinary";
+    if (d.grantsGrowth !== growth || growth && route.layers.length !== 3) v.invalid(id, "Invalid ordinary growth route");
     const brief = v.record(d.brief, id, ["flavor", "threats"]);
     v.text(brief.flavor, id, 400);
     v.list(brief.threats, id, 4).forEach(text => v.text(text, id, 100));

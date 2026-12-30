@@ -1,4 +1,5 @@
 import { expandedEquipment } from "../game-core/contracts/equipment";
+import { chapterProgress } from "../game-core/session";
 import { d5EncounterView } from "./d5-views";
 import type { AnyGameRecord } from "../game-application";
 import { projectCharacterHistory } from "../game-application";
@@ -17,6 +18,8 @@ export function createCharacterArchiveQuery(registry: CatalogRegistry) {
     const base = {
       head: record.head,
       contentRef: record.contentRef,
+      sealLevel: entry.version === 4 && record.schemaVersion === 4
+        ? chapterProgress(entry.catalog.data, record.snapshot.campaign)?.sealLevel ?? null : null,
       runRef: record.schemaVersion === 4 ? record.snapshot.campaign.activeRunRef : record.schemaVersion === 1 ? record.snapshot.expedition ? {kind: "expedition" as const, id: record.snapshot.expedition.id} : null : record.snapshot.campaign.activeRunRef,
       simulation: record.contentRef.catalogId.startsWith("abyssa.fixture."),
     };

@@ -33,7 +33,10 @@ export function useDepartureLoadout(record: AnyGameRecord, journey: DepartureJou
   const itemLimit = journey?.itemLimit ?? DEPARTURE_ITEM_LIMIT;
   const [draft, setDraft] = useState(() => ({key, ids:readDraft(key,journey)}));
   const [failedKey, setFailedKey] = useState<string | null>(null);
-  const ids = availableLoadout(draft.key === key ? draft.ids : readDraft(key,journey), journey?.items ?? [], itemLimit);
+  const selected = draft.key === key ? draft.ids : readDraft(key,journey);
+  const allowance = record.schemaVersion === 4 && record.contentRef.contentVersion >= 29
+    ? journey?.items.filter(item => item.free).map(item => item.id) ?? [] : [];
+  const ids = availableLoadout([...allowance, ...selected], journey?.items ?? [], itemLimit);
   const setIds = (update: SetStateAction<string[]>) => {
     const next = availableLoadout(typeof update === "function" ? update(ids) : update, journey?.items ?? [], itemLimit);
     setDraft({key,ids:next});

@@ -1,3 +1,4 @@
+import { isAirpGameVersion } from "./d5";
 import * as v from "./validation";
 import { sha256 } from "./sha256";
 type CommissionRewardContext = {
@@ -31,7 +32,7 @@ export function parseCommissionRewards(raw: unknown): CommissionReward[] {
 }
 export function validateCommissionPlacements(catalog: CommissionRewardContext, routeId: string, raw: unknown): CommissionReward[] {
   const manifest = parseCommissionRewards(raw);
-  if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || !("airpDirector" in catalog.data) || !catalog.data.airpDirector)
+  if (!isAirpGameVersion(catalog.ref.contentVersion) || !("airpDirector" in catalog.data) || !catalog.data.airpDirector)
     return v.invalid("commissionRewards", "Quest rewards require the formal commission capability");
   for (const r of manifest) {
     const o = catalog.data.airpDirector.capabilities.objectives[r.objectiveId];

@@ -1,17 +1,28 @@
 import type { D5GameRecord } from "../versions/d5-contracts";
 import { projectD5SettlementBoundary } from "../airp-settlement/d5-source";
+import { pendingStageFinish } from "../airp-director/stage-progress";
 import { gameGrants } from "./policy";
 import { recordMemoryContext } from "../airp-memory/d5";
 
-export type HomeBoundary = { factId: string; kind: "action" | "event"; eventId: string; actorIds: string[]; title: string };
+export type HomeBoundary = { factId: string; kind: "action" | "event"; stage?: true; eventId: string; actorIds: string[]; title: string };
 /** Derived from complete read/decline commands. Generation alone never creates a checkpoint. */
 export function pendingHomeBoundary(r: D5GameRecord): HomeBoundary | null {
-  if (!r.airpGame || !r.airpDirector) return null;
+  if (!r.airpDirector) return null;
+  for (const event of r.airpDirector.events) {
+    if (!["feedback", "ready", "offered"].includes(event.status)) continue;
+    const finish = pendingStageFinish(event, r.facts, r.retractedFactIds);
+    if (!finish) continue;
+    return {factId: finish.id, stage: true, kind: event.role === "feedback" ? "action" : "event",
+      eventId: event.id, actorIds: event.card.actorIds, title: event.card.title};
+  }
+  if (!r.airpGame) return null;
   for (const f of r.facts) {
     if (f.kind !== "airp-director" || r.retractedFactIds.includes(f.id) || r.airpGame.settlement.jobs.some(j => j.status === "applied" && j.frames.at(-1)!.input.scope.boundaryId === f.id)) continue;
     const c = f.payload.command;
     if (c.type === "airp-director-decline") {
       const e = r.airpDirector.events.find(e => e.id === c.eventId)!;
+      if (r.facts.some(read => read.kind === "airp-director" && read.payload.command.type === "airp-director-stage-read" &&
+        read.payload.command.eventId === e.id && !r.retractedFactIds.includes(read.id))) continue;
       if (r.airpDirector.jobs.some(j => j.scene?.eventId === e.id && j.scene.role === "declined" && (j.lowContextVersion ?? 0) >= 11)) continue;
       return { factId: f.id, kind: "event", eventId: e.id, actorIds: e.card.actorIds, title: e.card.title };
     }

@@ -1,3 +1,4 @@
+import { isAirpGameVersion } from "../../game-runtime/views";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useGameSession, useGameState } from "../react";
 import { airpGameView, nodeStage, pendingHomeBoundary } from "../../game-runtime/airp-game-runtime";
@@ -40,7 +41,7 @@ export function AirpGameGate({ children }: { children: ReactNode }) {
     const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn);
   }, [hasUnsavedRequest]);
-  const formal = record?.schemaVersion === 4 && [22, 24, 26, 28].includes(record.contentRef.contentVersion ?? 0) ? record : null;
+  const formal = record?.schemaVersion === 4 && isAirpGameVersion(record.contentRef.contentVersion ?? 0) ? record : null;
   useEffect(() => {
     if (!flow || !formal || working) return;
     let alive = true;

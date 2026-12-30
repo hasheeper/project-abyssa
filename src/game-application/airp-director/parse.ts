@@ -34,13 +34,33 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
       ...(c.residentCast === undefined ? {} : {residentCast: parseResidentCast(c.residentCast)}),
     };
   }
+  if (type === "airp-director-stage-progress") {
+    v.record(c, "command", ["type", "eventId", "decisionId"]);
+    return {type, eventId: v.id(c.eventId, "eventId"), decisionId: v.id(c.decisionId, "decisionId")};
+  }
+  if (type === "airp-director-stage-finish") {
+    v.record(c, "command", ["type", "eventId", "sceneId"], ["homeVersion"]);
+    if (c.homeVersion !== undefined && c.homeVersion !== 1) v.invalid("homeVersion", "Unknown home settlement version");
+    return {type, eventId: v.id(c.eventId, "eventId"), sceneId: v.id(c.sceneId, "sceneId"),
+      ...(c.homeVersion === 1 && {homeVersion: 1 as const})};
+  }
+  if (type === "airp-director-stage-deliver") {
+    v.record(c, "command", ["type", "eventId", "returnFactId"]);
+    return {type, eventId: v.id(c.eventId, "eventId"), returnFactId: v.id(c.returnFactId, "returnFactId")};
+  }
   if (type === "airp-director-stage-read") {
-    v.record(c, "command", ["type", "eventId", "sceneId", "floorId", "locationId", "actorIds", "lines"], ["attitude", "turn", "playerInput", "playerOrigin"]);
+    v.record(c, "command", ["type", "eventId", "sceneId", "floorId", "locationId", "actorIds", "lines"], ["step", "attitude", "turn", "playerInput", "playerOrigin"]);
+    const step = c.step === undefined ? undefined : v.record(c.step, "step", ["role", "actionIndex", "occurrence"]);
     const rawLines = v.list(c.lines, "lines", 256);
     if (!rawLines.length) v.invalid("lines", "Expected read lines");
     const lines = rawLines.map((line, i) => {
       const l = v.record(line, `lines.${i}`, ["speaker", "emotion", "text"]);
-      return {speaker: v.id(l.speaker, `lines.${i}.speaker`), emotion: v.id(l.emotion, `lines.${i}.emotion`), text: v.text(l.text, `lines.${i}.text`, 12000)};
+      // Stage checks the actor's portrait profile. A display trigger such as >_< is not a domain ID.
+      return {
+        speaker: v.id(l.speaker, `lines.${i}.speaker`),
+        emotion: v.text(l.emotion, `lines.${i}.emotion`, 160),
+        text: v.text(l.text, `lines.${i}.text`, 12000),
+      };
     });
     const attitude = c.attitude === undefined ? undefined : (() => {
       const a = v.record(c.attitude, "attitude", ["index", "text"]);
@@ -57,6 +77,11 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
       locationId: v.id(c.locationId, "locationId"),
       actorIds: v.ids(c.actorIds, "actorIds", 6),
       lines,
+      ...(step && {step: {
+        role: v.choice(step.role, ["action", "feedback", "result", "followup"] as const, "step.role"),
+        actionIndex: v.number(step.actionIndex, "step.actionIndex"),
+        occurrence: v.number(step.occurrence, "step.occurrence"),
+      }}),
       ...(attitude === undefined ? {} : {attitude}),
       ...(turn === undefined ? {} : {turn}),
       ...(playerInput === undefined ? {} : {playerInput}),
@@ -138,9 +163,10 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
   if (type === "airp-director-accept-day" || type === "airp-director-show" || type === "airp-director-prepare-memory") {v.record(c, "command", ["type", "jobId"]); return {type, jobId: v.id(c.jobId, "jobId")};}
   if (type === "airp-director-read") {v.record(c, "command", ["type", "jobId", "cursor"]); return {type, jobId: v.id(c.jobId, "jobId"), cursor: v.number(c.cursor, "cursor", 0, 255)};}
   if (["airp-director-open", "airp-director-choose", "airp-director-defer", "airp-director-decline", "airp-director-deliver"].includes(type)) {
-    v.record(c, "command", ["type", "eventId", ...(type === "airp-director-choose" ? ["choiceId"] : [])]);
+    v.record(c, "command", ["type", "eventId", ...(type === "airp-director-choose" ? ["choiceId"] : [])], type === "airp-director-choose" ? ["actionChoiceId"] : []);
     const eventId = v.id(c.eventId, "eventId");
-    if (type === "airp-director-choose") return {type, eventId, choiceId: v.id(c.choiceId, "choiceId")};
+    if (type === "airp-director-choose") return {type, eventId, choiceId: v.id(c.choiceId, "choiceId"),
+      ...(c.actionChoiceId === undefined ? {} : {actionChoiceId: v.id(c.actionChoiceId, "actionChoiceId")})};
     return {type: type as "airp-director-open" | "airp-director-defer" | "airp-director-decline" | "airp-director-deliver", eventId};
   }
   return v.invalid("director.command", "Unknown command");

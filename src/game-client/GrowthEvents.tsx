@@ -15,9 +15,10 @@ export function growthJournalEntries(view: GrowthView | null, session: GameSessi
     const actor = meta.partnerId === "marietta" ? "玛丽埃塔" : AIRP_ACTOR_NAMES[meta.partnerId ?? ""] ?? "同伴";
     const status = event.completed ? JOURNAL_STATUS.done : !available ? JOURNAL_STATUS.locked
       : !view.canMove ? JOURNAL_STATUS.frozen : event.session ? JOURNAL_STATUS.resume : JOURNAL_STATUS.available;
-    const condition = event.kind === "gift" ? "需要一次第三层撤离或五层通关。"
+    const condition = event.kind === "gift" ? view.chapter ? "通关一次潮声溶洞。" : "需要一次第三层撤离或五层通关。"
       : event.ownerId === "marietta" ? "开放亲征后参加维护归来；Lv.3 还需 Lv.2 后的新一趟。"
-      : event.level === 3 ? "接管庄园，并在 Lv.2 后新出发归来。" : "本人参加第三层撤离或五层通关。";
+      : event.level === 3 ? "接管庄园，并在 Lv.2 后新出发归来。"
+      : view.chapter ? "本人参加溶洞通关、庄园第三层撤离或五层通关。" : "本人参加第三层撤离或五层通关。";
     const gifts = event.completed && event.kind === "gift" && !!view.inventory.length;
     return {id: event.eventId, title: meta.title, source: actor,
       category: event.kind === "gift" ? "gift" : "companion", status,

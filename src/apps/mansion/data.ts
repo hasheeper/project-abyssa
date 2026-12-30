@@ -107,8 +107,7 @@ export const MANSION_ROOM_DETAILS: Record<string, MansionRoomDetail> = {
     "OLD DOCK",
     "驻在：—",
     "缇比的私人水路，「特殊进货」都从这里上岸。据说有些货箱里会传出呼吸声。",
-    "木牌写着「最终解释权归缇比所有」。上一个讨价还价的外地商人，最后把船抵给了她。",
-    { href: "dice.html", actionLabel: "前往码头骰局" }
+    "木牌写着「最终解释权归缇比所有」。上一个讨价还价的外地商人，最后把船抵给了她。"
   ),
   abyssa: room(
     "ABYSSA'S CHAMBER",

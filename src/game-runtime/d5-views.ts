@@ -5,7 +5,7 @@ import type { D5GameRecord, AnyReceipt } from "../game-application";
 import type { DemoEvent } from "../game-core/battle";
 import type { ValidatedD5Catalog } from "../game-core/contracts";
 import type { D5RunRef } from "../game-core/session";
-import { d5EventEligibility, fromDemoBattle } from "../game-core/session";
+import { chapterProgress, d5EventEligibility, fromDemoBattle } from "../game-core/session";
 
 /** Read-only display shape; the record and its v4 identity are never rewritten. */
 export function d5EncounterView(record: D5GameRecord) {
@@ -14,7 +14,7 @@ export function d5EncounterView(record: D5GameRecord) {
 }
 export function d5MemoryView(record: D5GameRecord) {
   const campaign = record.snapshot.campaign, memory = campaign.memory;
-  const available = !!campaign.manor.takeover && campaign.manor.story?.status !== "pending";
+  const available = record.contentRef.contentVersion < 30 && !!campaign.manor.takeover && campaign.manor.story?.status !== "pending";
   return { memory, chapterId: "chapter.marietta.memory", available,
     canInherit: available && !!campaign.inheritedChapter && !campaign.chapterCompletion && !campaign.activeRunRef && !campaign.activeStoryId,
     canBegin: available && !campaign.activeRunRef && !campaign.activeStoryId && (!memory || memory.node === "completed"),
@@ -45,11 +45,12 @@ export function d5ProgressionView(catalog: ValidatedD5Catalog, record: D5GameRec
     return { ...base, completed, session: session ? { id: session.id, basisId: session.basisId, step: session.step, lastStep: session.lastStep, deferred: session.deferred } : null,
       basisId: completed ? null : session?.basisId ?? claimable(base.eventId) };
   });
-  const mansion = !campaign.activeRunRef;
+  const chapter = chapterProgress(catalog.data, campaign);
+  const mansion = !campaign.activeRunRef && chapter?.stage !== "return";
   const occupied = new Set(campaign.inventory.flatMap(i => i.location.kind === "inventory" ? [] : [i.location.ownerId]));
   const applicableOwners = campaign.availableCharacterIds.filter(id => Object.values(catalog.data.equipment).some(def => equipmentTargets(catalog.data, id, def).length > 0));
   return {
-    events,
+    events, chapter,
     activeStoryId: campaign.activeStoryId,
     canBegin: mansion && !campaign.activeStoryId,
     teamMilestone: campaign.teamMilestone,

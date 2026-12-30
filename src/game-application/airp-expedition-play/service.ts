@@ -15,7 +15,7 @@ import { compareEvidenceHeads, withinEvidenceHead } from "../versions/d5-copy-ev
 
 export const emptyNodeLedger = (): NodeLedger => ({ version: 1, jobs: [] });
 const readerVersion = (j: NodeJob) => j.postprocessVersion ?? j.writingRevalidation?.readerVersion ?? j.frame?.readerVersion;
-const withPlanNodes = (s: NodeSnapshot) => {
+export const withPlanNodes = (s: NodeSnapshot) => {
   const next = cloneLow(s.ledger);
   for (const node of s.plan.prepared!.proposal.nodes) if (!next.jobs.some(j => j.node.id === node.id)) next.jobs.push({ id: nodeJobId(s.plan.id, node.id), planId: s.plan.id, proposalHash: s.plan.prepared!.proposalHash, node, status: "waiting", frame: null, frozenWorld: null, triggerSources: [], attempts: [], text: null, writingWarnings: [], reads: [], selected: null, settlementId: null, skipReason: null });
   return next;
@@ -55,13 +55,25 @@ export function validateNodeSnapshot(s: NodeSnapshot) {
       const a = j.attempts.find(a => a.id === j.formattingRevalidation!.attemptId);
       check(j.formatVersion !== undefined && j.formattingRevalidation.formatVersion === j.formatVersion && a?.stage === "formatting" && a.status === "failed" && a.diagnostics?.code === "invalid-output" && a.output && j.text, "Invalid offline formatting revalidation");
     }
-    if (j.text) { const raw = j.attempts.find(a => a.stage === "formatting" && (a.status === "succeeded" || a.id === j.formattingRevalidation?.attemptId))?.output; check(raw && lowHash(acceptLowText(raw, nodeWriting(j), j.frame!, readerVersion(j), j.formatVersion)) === lowHash(j.text), "AVG differs from raw formatter"); }
+    if (j.stage) {
+      check(s.plan.stageRequestId && !j.frame && !j.attempts.length && j.stage.zoneId && j.stage.floorId &&
+        j.frozenWorld && withinEvidenceHead(j.frozenWorld, limits) && j.triggerSources.length === 1 &&
+        j.triggerSources[0].runId === s.program.runId && j.text && j.stage.textHash === lowHash(j.text) &&
+        j.text.lines.length && j.shown && j.text.choices.length >= 2 && j.text.choices.length <= 3 &&
+        (j.status === "completed") === !!j.selected &&
+        j.text.lines.every(line => line.speaker === "narrator" || j.node.actorIds.includes(line.speaker)),
+        "Invalid Stage encounter performance");
+    } else if (j.text) { const raw = j.attempts.find(a => a.stage === "formatting" && (a.status === "succeeded" || a.id === j.formattingRevalidation?.attemptId))?.output; check(raw && lowHash(acceptLowText(raw, nodeWriting(j), j.frame!, readerVersion(j), j.formatVersion)) === lowHash(j.text), "AVG differs from raw formatter"); }
     check(lowHash(j.writingWarnings) === lowHash(nodeWriting(j) ? acceptLowDraft(nodeWriting(j), j.frame!, readerVersion(j)).warnings : []), "Writing protocol warnings were concealed");
     check(!j.reads.length || j.text && j.reads.length <= j.text.lines.length, "Read cursor exceeds saved text");
     check(j.shown === undefined || j.shown === true && !!j.text && ["open", "completed"].includes(j.status), "Reader entry lacks a readable scene");
     check(j.reads.every((head, index) => withinEvidenceHead(head, limits) && (!index || compareEvidenceHeads(head, j.reads[index - 1], limits) > 0)), "Unproved read cursor");
     if (j.selected) check(j.text && j.reads.length === j.text.lines.length && j.text.choices[j.selected.index] === j.selected.text && withinEvidenceHead(j.selected.head, limits) && compareEvidenceHeads(j.selected.head, j.reads.at(-1)!, limits) > 0, "Unproved player selection");
-    if (j.status === "completed") {
+    if (j.status === "completed" && j.stage) {
+      const selected = j.selected;
+      check(selected && s.stageReceipts?.some(r => r.taskId === j.settlementId && sameHead(r.committedHead, selected.head)),
+        "Stage encounter lacks a matching settlement receipt");
+    } else if (j.status === "completed") {
       const task = s.settlement.jobs.find(task => task.id === j.settlementId), input = task?.frames.at(-1)?.input;
       check(j.selected && task?.status === "applied" && input?.scope.boundaryId === j.id && s.settlement.receipts.some(r => r.taskId === task.id), "Node completed without matching settlement receipt");
       check(j.reads.every((head, i) => input.evidence.some(e => e.id === `read:${j.id}:${i}` && sameHead(e.head, head))), "Completed node omitted read evidence");

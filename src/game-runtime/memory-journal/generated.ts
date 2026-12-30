@@ -31,7 +31,7 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
     for (const event of record.airpDirector?.events ?? []) events.set(event.id, event);
   }
   const cursors = new Map<string, number>(), latest = new Map<string, DirectorJob>();
-  const stageLatest = new Map<string, { sceneId: string; event: DirectorEvent; locationId: string; actorIds: string[]; phase: number }>();
+  const stageLatest = new Map<string, DirectorJournalScene & { sceneId: string }>();
   for (const item of facts) {
     if (item.fact.kind !== "airp-director") continue;
     const c = item.fact.payload.command;
@@ -39,8 +39,9 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
       const event = events.get(c.eventId);
       if (!event) { out.issue("洋馆对话", "部分对话缺少对应的事件记录，暂未完整收录。"); continue; }
       const phase = airpPhaseIndex(item.fact.worldTime.day, item.fact.worldTime.phase);
-      const scene = { eventId: event.id, card: event.card, locationId: c.locationId, actorIds: c.actorIds, phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
-      stageLatest.set(event.id, { sceneId: c.sceneId, event, locationId: c.locationId, actorIds: c.actorIds, phase });
+      const scene = { eventId: event.id, card: event.card, locationId: c.locationId, actorIds: c.actorIds, phase,
+        ...(c.step ?? { role: "offer" as const, actionIndex: 0, occurrence: 0 }) };
+      stageLatest.set(event.id, { ...scene, sceneId: c.sceneId });
       const narrative = directorNarrative(scene);
       narrative.complete = false;
       const base = { kind: "director" as const, occurrence: event.id, episode: true, narrative, sceneId: c.sceneId, title: event.card.title,
@@ -62,12 +63,22 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
         out.add(item, { ...base, lineId: `${prefix}response`, order: item.sequence + (offset + c.lines.length + 1) / denom,
           blocks: [{ text: c.attitude.text, kind: "choice", choice: { choiceId: `${c.sceneId}:${prefix}attitude`, optionId: `attitude:${c.attitude.index}` }, stage: { background, offstageActorId: "kael" } }] });
       }
+    } else if (c.type === "airp-director-stage-deliver") {
+      const event = events.get(c.eventId);
+      if (!event || event.delivery?.confirmedFactId !== item.fact.id) continue;
+      const locationId = event.card.locationId;
+      const phase = airpPhaseIndex(item.fact.worldTime.day, item.fact.worldTime.phase);
+      const text = `确认交付「${event.card.title}」`;
+      out.add(item, {kind: "director", occurrence: event.id, episode: true,
+        narrative: directorNarrative({...event, eventId: event.id, actorIds: [event.card.giverId], locationId, phase, role: "result"}),
+        sceneId: item.fact.id, lineId: "delivery", title: event.card.title, summary: text,
+        participantIds: [event.card.giverId], location: journalLocation(locationId),
+        blocks: [{text, kind: "choice", choice: {choiceId: item.fact.id, optionId: "deliver"},
+          stage: {background: {kind: "mansion", locationId, phase}, offstageActorId: "kael"}}]});
     } else if (c.type === "airp-director-stage-settle") {
       const staged = stageLatest.get(c.eventId);
-      const event = staged?.event ?? events.get(c.eventId);
-      if (!staged || !event) continue;
-      const stageScene = { eventId: event.id, card: event.card, locationId: staged.locationId, actorIds: staged.actorIds, phase: staged.phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
-      const narrative = directorNarrative(stageScene);
+      if (!staged || staged.sceneId !== c.sceneId) continue;
+      const narrative = directorNarrative(staged);
       narrative.complete = true;
       const links = c.episodes.map(ep => ({
         decisionId: c.decisionId,
@@ -83,13 +94,13 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
       // Attach episode links via receipt without duplicating scene prose or replacing source blocks.
       out.add(item, {
         kind: "director",
-        occurrence: event.id,
+        occurrence: staged.eventId,
         episode: true,
         narrative,
         sceneId: c.sceneId,
         lineId: `settle:${c.decisionId}`,
-        title: event.card.title,
-        summary: c.overview || directorSummary(stageScene),
+        title: staged.card.title,
+        summary: c.overview || directorSummary(staged),
         participantIds: c.actorIds,
         location: journalLocation(staged.locationId),
         sceneEpisodes: links,
@@ -118,7 +129,8 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
     } else if (c.type === "airp-director-choose") {
       const job = latest.get(c.eventId), scene = job?.scene;
       const staged = stageLatest.get(c.eventId);
-      const choice = events.get(c.eventId)?.selected.find(s => s.sourceId === item.fact.id && s.id === c.choiceId);
+      const choice = events.get(c.eventId)?.selected.slice().reverse().find(s =>
+        s.sourceId === item.fact.id && s.id === (c.actionChoiceId ?? c.choiceId));
       if (job && scene && choice && cursors.get(job.id) === job.text?.lines.length && job.lowPhase?.complete !== false) {
         const narrative = directorNarrative(scene);
         // A GM-covered acceptance has no additional prose. The actual player
@@ -129,11 +141,10 @@ export function directorJournal(records: readonly JournalRecord[], facts: readon
           summary: directorSummary(scene), participantIds: scene.actorIds,
           blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${scene.eventId}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: scene.locationId, phase: scene.phase }, offstageActorId: "kael" } }] });
       } else if (staged && choice) {
-        const stageScene = { eventId: staged.event.id, card: staged.event.card, locationId: staged.locationId, actorIds: staged.actorIds, phase: staged.phase, role: "offer" as const, actionIndex: 0, occurrence: 0 };
-        const narrative = directorNarrative(stageScene);
-        out.add(item, { kind: "director", occurrence: staged.event.id, episode: true, narrative, sceneId: staged.sceneId, lineId: `choice:${item.fact.id}`, title: staged.event.card.title,
-          summary: directorSummary(stageScene), participantIds: staged.actorIds, location: journalLocation(staged.locationId),
-          blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${staged.event.id}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: staged.locationId, phase: staged.phase }, offstageActorId: "kael" } }] });
+        const narrative = directorNarrative(staged);
+        out.add(item, { kind: "director", occurrence: staged.eventId, episode: true, narrative, sceneId: staged.sceneId, lineId: `choice:${item.fact.id}`, title: staged.card.title,
+          summary: directorSummary(staged), participantIds: staged.actorIds, location: journalLocation(staged.locationId),
+          blocks: [{ text: choice.label, kind: "choice", choice: { choiceId: `${staged.eventId}:decision`, optionId: choice.id }, stage: { background: { kind: "mansion", locationId: staged.locationId, phase: staged.phase }, offstageActorId: "kael" } }] });
       } else out.issue("洋馆对话", "部分行动选择缺少对应的对话来源，暂未收录。");
     }
   }
@@ -176,7 +187,7 @@ export function expeditionJournal(records: readonly JournalRecord[], facts: read
     const plan = owner.record.airpGame?.gm.jobs.find(plan => plan.id === planId);
     const frame = plan?.frames.at(-1), slot = frame?.context.rules.slots.find(slot => slot.id === job.node.slotId);
     if (!job.reads.length) continue;
-    if (!frame || !slot || !job.frame) { out.issue("远征对话"); continue; }
+    if (!frame || !slot || !job.frame && !job.stage) { out.issue("远征对话"); continue; }
     const route = commissionRouteName(frame.departure.routeId), link = job.node.link;
     const event = link?.kind === "new-event" ? plan?.prepared?.events.find(e => e.key === link.eventKey) : undefined;
     const commission = link?.kind === "commission" ? frame.context.rules.commissions.find(c => c.eventId === link.eventId) : undefined;

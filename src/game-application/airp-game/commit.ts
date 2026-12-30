@@ -4,6 +4,7 @@ import type { HeadRef } from "../contracts";
 import type { ExpeditionGMCommit } from "../airp-expedition-gm/contracts";
 import type { NodeCommit } from "../airp-expedition-play/contracts";
 import type { SettlementHostCommit } from "../airp-settlement/contracts";
+import { settleStageNode } from "../airp-expedition-play/stage";
 import { shareSettlement } from "../airp-settlement/share";
 import { sameHead } from "../transaction";
 import type { D5GameRecord, D5Receipt } from "../versions/d5-contracts";
@@ -29,6 +30,8 @@ function applyChange(record: D5GameRecord, change: AirpGameChange) {
   if (change.kind === "gm") {
     if (change.command.change?.plan.events.length) throw Error("本批只关联已有委托，不发布GM新卡。");
     game.gm = gameClone(change.command.next);
+    // Hosted jobs can only confirm or cancel this immutable frame. Keep its originals once.
+    if (game.preparation && currentGamePlan(record)?.stageRequestId) game.preparation.documents = [];
     return;
   }
   if (change.kind === "node") {
@@ -60,6 +63,12 @@ export function reduceAirpGameCommit(
   const world = (change.kind === "node" && change.command.kind === "observation")
     || (change.kind === "settlement" && change.command.kind === "settlement");
   if (world) rebaseAirpGame(next);
+  const { saveId, epoch, revision } = next.head;
+  const factId = d5FactId(saveId, epoch, revision, 0);
+  if (world && change.kind === "node" && next.airpDirector && next.snapshot.run?.kind === "expedition") {
+    const settled = settleStageNode(catalog, next, next.airpDirector, next.snapshot.run.state, next.head, factId, next.snapshot.campaign.clock);
+    if (settled) settled.job.settlementId = settled.taskId;
+  }
   const game = next.airpGame!;
   const proof: AirpGameProof = { version: 1, kind: change.kind, world, stateHash: airpGameHash(game) };
   const previousShare = readGMShare(before.facts, before.retractedFactIds);
@@ -73,10 +82,8 @@ export function reduceAirpGameCommit(
   }
 
   // One Stage request can contain several D5 steps. Each step has its own replay identity.
-  const { saveId, epoch, revision } = next.head;
   const fingerprint = gameHash({ expected, proof });
   const requestId = `airp-game:${fingerprint}`;
-  const factId = d5FactId(saveId, epoch, revision, 0);
   next.facts.push({
     version: 4, id: factId, source: next.head, origin: "present", runRef: null, originRef: null,
     worldTime: next.snapshot.campaign.clock, visibility: "party", kind: "airp-game", payload: proof,

@@ -24,7 +24,7 @@ export function initialD5Record(catalog: ValidatedD5Catalog, saveId: string, epo
     commits: [{ ref: head, previous: null, requestId, kind: "create", factIds: [factId] }],
     facts: [{ version: 4, id: factId, source: head, origin: "present", runRef: null, originRef: null, worldTime: campaign.clock, visibility: "party", kind: "save-created", payload: { profileId } }],
     retractedFactIds: [], undoAnchors: [], originRef: null,
-    ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? { airpGame: null } : {}),
+    ...(v.isAirpGameVersion(catalog.ref.contentVersion) ? { airpGame: null } : {}),
   };
   if (catalog.data.airp) {
     const reduced = reduceAirpApplicationCommit(catalog, emptyAirp(catalog), catalog.data.airpOnline ? emptyAirpOnline() : undefined, { head, before: campaign, after: campaign, run: null, facts: record.facts, group: record.facts, retracted: [] });

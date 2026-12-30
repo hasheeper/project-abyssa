@@ -1,15 +1,15 @@
 import type { StateNode } from "@koma/protocol/state-vfs";
-import { HOUSEHOLD_RESIDENT_CAST } from "../content/gameplay/airp-director/residents";
-import { airpPhaseIndex, directorActorLocation, directorDay } from "../game-core/session";
+import { airpPhaseIndex, chapterProgress, directorDay } from "../game-core/session";
 import type { D5GameRecord } from "../game-application";
 import { airpEligible } from "../game-application/versions/airp-boundary";
 import { registeredPatrol } from "../game-application/airp-director/commissions";
+import type { DirectorEvent } from "../game-application/airp-director/contracts";
+import { ongoingDirectorEvent } from "../game-application/airp-director/context";
 import { directorActorNames } from "../game-application/airp-director/scene";
-import { withResidentCapabilities } from "../game-application/airp-director/residents";
 import { gameAppraisal } from "../game-application/airp-game/appraisals";
 import { currentGamePlan } from "../game-application/airp-game/projection";
-import { ESTATE_AIRP_CATALOG as catalog } from "../game-runtime/estate-context";
-import { effectiveDirectorContext } from "./daily";
+import { catalog } from "./catalog";
+import { currentActorLocations, dailyWeather, effectiveDirectorContext } from "./daily";
 
 const PHASE_LABELS: Record<string, string> = { dawn: "清晨", day: "白昼", dusk: "黄昏", night: "夜晚" };
 
@@ -18,6 +18,17 @@ export type ActiveSceneScope = {
   locationId: string;
   actorIds: string[];
 };
+
+// Being the intended recipient of a later errand does not make someone a witness to the invitation.
+export function sharedActiveTask(record: D5GameRecord, event: DirectorEvent, audience: readonly string[]) {
+  if (!audience.length || !["accepted", "waiting-action", "feedback", "ready"].includes(event.status)) return false;
+  return record.facts.some(fact => {
+    if (fact.kind !== "airp-director" || !event.evidenceIds.includes(fact.id) || record.retractedFactIds.includes(fact.id)) return false;
+    const command = fact.payload.command;
+    return command.type === "airp-director-stage-read" && !command.step && command.eventId === event.id &&
+      audience.every(id => command.actorIds.includes(id));
+  });
+}
 
 /**
  * Derive the entire Koma Stage state VFS from the single authoritative D5 record.
@@ -28,28 +39,22 @@ export type ActiveSceneScope = {
  */
 export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope | null): StateNode[] {
   const campaign = record.snapshot.campaign;
+  const chapter = chapterProgress(catalog.data, campaign);
   const clock = campaign.clock;
+  const weather = dailyWeather(record);
   const phaseIndex = airpPhaseIndex(clock.day, clock.phase);
   const day = directorDay(phaseIndex);
   const eligible = airpEligible(campaign, catalog);
   const director = record.airpDirector;
   const directorCtx = effectiveDirectorContext(record);
-  const residentCast = director?.residentCast ?? (eligible ? HOUSEHOLD_RESIDENT_CAST : undefined);
-  const capabilities = withResidentCapabilities(catalog.data.airpDirector!.capabilities, residentCast);
-
   const presentSet = new Set<string>(["kael", ...(scene?.actorIds ?? [])]);
   const presentNpcs = scene?.actorIds ?? [];
   const visibleToPresent = (knownBy: readonly string[]) =>
     presentNpcs.length > 0 && presentNpcs.every(id => knownBy.includes(id));
 
   const combatActorIds = [...campaign.availableCharacterIds];
-  const narrativeActorIds = [...capabilities.actorIds];
-  const actorLocations = Object.fromEntries(
-    narrativeActorIds.map(id => [
-      id,
-      directorCtx ? directorActorLocation(capabilities, directorCtx.world, id, phaseIndex) : null,
-    ]),
-  );
+  const actorLocations = currentActorLocations(directorCtx);
+  const narrativeActorIds = Object.keys(actorLocations);
 
   const facilities = campaign.facilities;
   const facilityLevels = facilities ? { ...facilities.levels } : {};
@@ -58,7 +63,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
     : null;
 
   const events = director?.events ?? [];
-  const publicEvents = events.filter(e => !["planned", "cancelled", "reserve"].includes(e.status));
+  const publicEvents = events.filter(ongoingDirectorEvent);
   const questItems = (director?.questItems ?? []).map(q => ({
     instanceId: q.item.instanceId,
     eventId: q.item.eventId,
@@ -106,11 +111,11 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
       tier: "persistent",
       visibility: "public",
       focusable: true,
-      persist: () => ({ day: clock.day, phase: clock.phase, phaseIndex }),
+      persist: () => ({ day: clock.day, phase: clock.phase, weather, phaseIndex }),
       read: {
         0: () => `第 ${clock.day} 天 · ${PHASE_LABELS[clock.phase] ?? clock.phase}`,
-        1: () => ({ day: clock.day, phase: clock.phase, phaseIndex }),
-        2: () => ({ day: clock.day, phase: clock.phase, phaseIndex, eligible, playerName: campaign.playerName ?? "凯尔" }),
+        1: () => ({ day: clock.day, phase: clock.phase, weather, phaseIndex }),
+        2: () => ({ day: clock.day, phase: clock.phase, weather, phaseIndex, eligible, playerName: campaign.playerName ?? "凯尔" }),
       },
     },
     {
@@ -118,11 +123,17 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
       tier: "persistent",
       visibility: "public",
       focusable: true,
-      persist: () => ({ levels: facilityLevels, construction: facilityConstruction }),
+      persist: () => facilities
+        ? { levels: facilityLevels, construction: facilityConstruction }
+        : { mode: "passive", perks: ["kitchen:food", "workshop:potion", "storage:unlimited"] },
       read: {
-        0: () => Object.entries(facilityLevels).map(([k, lvl]) => `${k}:Lv.${lvl}`).join(" / ") || "基础洋馆",
-        1: () => ({ levels: facilityLevels, construction: facilityConstruction }),
-        2: () => facilities ?? null,
+        0: () => facilities
+          ? (Object.entries(facilityLevels).map(([k, lvl]) => `${k}:Lv.${lvl}`).join(" / ") || "基础洋馆")
+          : "被动福利（出征自动配餐与基础药水，无库存上限）",
+        1: () => facilities
+          ? { levels: facilityLevels, construction: facilityConstruction }
+          : { mode: "passive", perks: ["厨房：每趟出征自动免费配餐", "温室与工坊：每趟出征自动免费配给自制药水", "储藏室：无携带种类锁与库存上限"] },
+        2: () => facilities ?? { mode: "passive" },
       },
     },
     {
@@ -166,6 +177,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
         appliedGrowthIds: [...campaign.progress.appliedGrowthIds],
         giftGrantId: campaign.giftGrantId ?? null,
         mariettaCombatUnlocked: combatActorIds.includes("marietta"),
+        ...(chapter && {chapter}),
       }),
       read: {
         0: () => `已生效成长 ${campaign.progress.appliedGrowthIds.length} 项`,
@@ -178,13 +190,14 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           progress: campaign.progress,
           giftGrantId: campaign.giftGrantId ?? null,
           chapterCompletion: campaign.chapterCompletion ?? null,
+          ...(chapter && {chapter}),
         }),
       },
       writer: {
         0: () => undefined,
         1: () => {
           const relevant = campaign.progress.appliedGrowthIds.filter(id =>
-            presentNpcs.some(actorId => id.includes(actorId)),
+            presentNpcs.length > 0 && presentNpcs.every(actorId => id.includes(actorId)),
           );
           return relevant.length ? { appliedGrowthIds: relevant } : undefined;
         },
@@ -197,21 +210,20 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
       focusable: true,
       persist: () => ({
         partyFunds: campaign.funds.party,
-        publicFunds: campaign.funds.public,
         equipmentCount: campaign.inventory.length,
         lootCount: (campaign.loot ?? []).length,
         questItems,
       }),
       read: {
-        0: () => `小队资金 ${campaign.funds.party} G / 公款 ${campaign.funds.public} G`,
+        0: () => `小队资金 ${campaign.funds.party} G`,
         1: () => ({
           partyFunds: campaign.funds.party,
-          publicFunds: campaign.funds.public,
           supplies: campaign.supplies,
           questItems,
         }),
         2: () => ({
-          funds: campaign.funds,
+          partyFunds: campaign.funds.party,
+          crystals: campaign.funds.crystals,
           supplies: campaign.supplies,
           inventory: campaign.inventory,
           loot: (campaign.loot ?? []).map(item => ({
@@ -228,7 +240,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           const ownedForPresent = questItems.filter(q => {
             if (q.status !== "owned") return false;
             const owner = events.find(e => e.id === q.eventId);
-            return !!owner && presentNpcs.includes(owner.card.giverId);
+            return !!owner && visibleToPresent([owner.card.giverId]);
           });
           return ownedForPresent.length
             ? { carryingQuestItems: ownedForPresent.map(q => q.label) }
@@ -275,7 +287,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
         0: () => undefined,
         1: () => {
           // Only expose expedition outcomes that present actors actually participated in.
-          if (!lastSettlement || !presentNpcs.some(id => lastSettlement.partyIds?.includes(id))) return undefined;
+          if (!lastSettlement || !visibleToPresent(lastSettlement.partyIds)) return undefined;
           return {
             recentExpedition: {
               routeId: lastSettlement.routeId,
@@ -314,41 +326,11 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           registeredPatrol: registeredPatrol(e),
           closeReason: e.closeReason,
         })),
-        2: () => events.map(e => ({
-          id: e.id,
-          cardId: e.card.id,
-          title: e.card.title,
-          giverId: e.card.giverId,
-          actorIds: e.card.actorIds,
-          status: e.status,
-          role: e.role,
-          fromPhase: e.fromPhase,
-          throughPhase: e.throughPhase,
-          publishedPhase: e.publishedPhase,
-          expiresPhase: e.expiresPhase,
-          deferredUntil: e.deferredUntil,
-          actionPhase: e.actionPhase,
-          registeredPatrol: registeredPatrol(e),
-          readSceneIds: e.readSceneIds,
-          delivery: e.delivery ?? null,
-          closeReason: e.closeReason,
-        })),
+        2: () => publicEvents.map(e => ({ id: e.id, path: `/events/${e.id}`, status: e.status })),
       },
       writer: {
         0: () => undefined,
-        1: () => {
-          // Writer only sees visible events involving present actors — never internal slot IDs or absent NPCs' tasks.
-          const visible = publicEvents.filter(e =>
-            e.status !== "closed" &&
-            (presentNpcs.includes(e.card.giverId) || e.card.actorIds.some(id => presentNpcs.includes(id))),
-          );
-          if (!visible.length) return undefined;
-          return visible.map(e => ({
-            title: e.card.title,
-            giver: directorActorNames[e.card.giverId] ?? e.card.giverId,
-            status: e.status,
-          }));
-        },
+        1: () => undefined,
       },
     },
     // GM-only authoritative planner constraints (physically invisible to Writer).
@@ -413,13 +395,65 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
     },
   ];
 
+  for (const event of events) {
+    const current = scene?.eventId === event.id && ongoingDirectorEvent(event);
+    const relatedActive = !current && sharedActiveTask(record, event, presentNpcs);
+    nodes.push({
+      path: `/events/${event.id}`,
+      tier: "persistent",
+      visibility: "masked",
+      knownBy: current || relatedActive ? presentNpcs : [],
+      focusable: true,
+      touched: current || relatedActive,
+      persist: () => ({ status: event.status, role: event.role, actionPhase: event.actionPhase }),
+      read: {
+        0: () => `${event.card.title} · ${event.status}`,
+        1: () => ({ title: event.card.title, giverId: event.card.giverId, status: event.status, role: event.role }),
+        2: () => event,
+      },
+      writer: {
+        0: () => (current || relatedActive) ? event.card.title : undefined,
+        1: () => current
+          ? { status: event.status, role: event.role, form: event.card.form }
+          : relatedActive
+            ? { title: event.card.title, status: event.status, form: event.card.form, synopsis: event.card.synopsis }
+            : undefined,
+      },
+    });
+  }
+
+  // Merge directorCtx.memories (which includes authored opening:departure / opening:return & shared memories)
+  // with persisted director.memories, deduplicated by id so Writer never misses opening history.
+  const allDirectorMemories = (() => {
+    const merged = new Map<string, { id: string; phase: number; knownBy: readonly string[]; text: string }>();
+    for (const m of directorCtx?.memories ?? []) merged.set(m.id, m);
+    for (const m of director?.memories ?? []) {
+      if (!merged.has(m.id)) merged.set(m.id, m);
+    }
+    return [...merged.values()];
+  })();
+
+  const projectedMemories = new Set<string>();
+  const projectedThreads = new Set<string>();
   // Per-actor relation & memory nodes (6-person narrative cast, strictly masked by presence).
   for (const actorId of narrativeActorIds) {
     const actorState = mergedActorState(actorId);
     const affinity = mergedAffinity(actorId);
-    const memories = (director?.memories ?? []).filter(m => m.knownBy.includes(actorId));
+    const memories = allDirectorMemories.filter(m => m.knownBy.includes(actorId));
     const threads = stageOpenThreads.filter(t => t.knownBy.includes(actorId));
     const isPresent = presentSet.has(actorId);
+    // The host owns archived episodes. Current read paragraphs belong only in chat_history.
+    const shared = memories.filter(m => {
+      if (!isPresent || !visibleToPresent(m.knownBy) || projectedMemories.has(m.id)) return false;
+      if (/^(?:(?:memory|player):.*:t\d+$|settled:)/u.test(m.id)) return false;
+      projectedMemories.add(m.id);
+      return true;
+    });
+    const visibleThreads = threads.filter(t => {
+      if (!isPresent || !visibleToPresent(t.knownBy) || projectedThreads.has(t.id)) return false;
+      projectedThreads.add(t.id);
+      return true;
+    });
     nodes.push({
       path: `/relations/${actorId}`,
       tier: "persistent",
@@ -457,12 +491,12 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
         0: () => isPresent ? `${directorActorNames[actorId] ?? actorId}` : undefined,
         1: () => {
           if (!isPresent) return undefined;
-          const shared = memories.filter(m => visibleToPresent(m.knownBy));
-          if (!shared.length) return undefined;
+          if (!shared.length && !visibleThreads.length) return undefined;
           return {
             actorId,
             name: directorActorNames[actorId] ?? actorId,
-            sharedMemories: shared.map(m => m.text),
+            ...(shared.length ? { sharedMemories: shared.slice(-6).map(m => ({ id: m.id, text: m.text })) } : {}),
+            ...(visibleThreads.length ? { openThreads: visibleThreads.slice(-4).map(t => ({ id: t.id, text: t.text })) } : {}),
           };
         },
       },
@@ -491,6 +525,10 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
     },
   );
 
+  for (const node of nodes) {
+    if (node.visibility === "public") node.knownBy = "*";
+    if (node.visibility === "masked") node.knownBy ??= presentNpcs;
+  }
   return nodes;
 }
 

@@ -3,7 +3,7 @@ import { lootQuantity } from "../game-core/contracts/loot";
 import { supplyStorageCapacity, supplyStorageRoom } from "../game-core/session/facilities";
 import { equipmentPreview } from "./equipment-view";
 import { expandedEquipment } from "../game-core/contracts/equipment";
-import { offeredProducts, productRemaining } from "../game-core/session/shop-schedule";
+import { offeredProducts, productRemaining, productUnlocked } from "../game-core/session/shop-schedule";
 import { shopIntroductionView } from "../game-core/session/shop-introduction";
 import { d5EncounterView, d5MemoryView, d5ProgressionView } from "./d5-views";
 import { tutorialView } from "./tutorial-view";
@@ -109,13 +109,18 @@ export function createVersionedQueries(registry: CatalogRegistry) {
           }),
           history: c.lootTrades!.map(trade => ({...trade, generatedAppraisal: publicGameAppraisal(record, trade.item), definition: entry.catalog.data.loot!.definitions[trade.item.definitionId]})),
         }} : {}),
-        products: entry.catalog.data.shop ? (c.shop ? offeredProducts(entry.catalog.data.shop, c.shop).map(product => {
+        ...((() => {
+          const lockedEquipmentCount = entry.catalog.data.shop ? Object.values(entry.catalog.data.shop.products).filter(p => p.delivery === "equipment" && !productUnlocked(p, c)).length : 0;
+          return lockedEquipmentCount > 0 ? { lockedEquipmentCount } : {};
+        })()),
+        products: entry.catalog.data.shop ? (c.shop ? offeredProducts(entry.catalog.data.shop, c.shop, c).map(product => {
           const gear = product.delivery === "equipment", supply = entry.catalog.data.journey!.items[product.definitionId];
           const stored = gear ? c.inventory.filter(i => i.definitionId === product.definitionId).length : c.supplies.find(s => s.definitionId === product.definitionId)?.charges ?? 0;
           const remaining = product.mode === "rotation" ? c.shop!.offers.find(o => o.productId === product.id)!.remaining : productRemaining(c.shop!, product);
+          const v2Unlimited = record.contentRef.contentVersion >= 29;
           return {id: product.id, definitionId: product.definitionId, name: product.name, kind: gear ? "equipment" : supply.kind, delivery: product.delivery,
-            price: product.price, stored, isNew: product.availableFromDay === c.shop!.day, capacity: gear ? undefined : supplyStorageCapacity(entry.catalog, c, product.definitionId), remaining,
-            purchaseMaximum: gear ? remaining ?? 0 : supplyStorageRoom(entry.catalog, c, product.definitionId),
+            price: product.price, stored, isNew: v2Unlimited ? false : product.availableFromDay === c.shop!.day, capacity: gear || v2Unlimited ? undefined : supplyStorageCapacity(entry.catalog, c, product.definitionId), remaining,
+            purchaseMaximum: gear ? remaining ?? 0 : v2Unlimited ? 99 : supplyStorageRoom(entry.catalog, c, product.definitionId),
             preview: gear ? equipmentPreview(entry.catalog, c, product.definitionId) : undefined};
         }) : []) : Object.entries(e.prices).map(([id, price]) => ({...entry.catalog.data.journey!.items[id], definitionId: id, delivery: "supply" as const, price, stored: c.supplies.find(s => s.definitionId === id)?.charges ?? 0, remaining: null, isNew: false, purchaseMaximum: undefined, preview: undefined}))};
     },

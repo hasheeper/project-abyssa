@@ -55,7 +55,7 @@ export function projectCharacterHistory(
         if(entries.length) return entries;
       }
       const kind = e.type === "memory-ended" && e.terminal.finalBattle.run.party.some(p => p.id === characterId) && e.terminal.finalBattle.encounter.outcome === "victory" ? "memory-completed"
-        : e.type === "story-completed" && f.id === record.snapshot.campaign.chapterClaim?.id && characterId === "marietta" ? "marietta-sortie-unlocked" : null;
+        : (e.type === "story-completed" || e.type === "manor-story") && f.id === record.snapshot.campaign.chapterClaim?.id && characterId === "marietta" ? "marietta-sortie-unlocked" : null;
       return kind ? [{id:f.id,sourceFactIds:[f.id],runId:f.runRef?.id??null,encounterId:null,worldTime:f.worldTime,kind,origin:f.origin,memoryTemplate:record.contentRef.contentVersion >= 3 ? "clockwork" : "marietta",count:1,amount:0}] : [];
     });
     const previous = record.originRef && record.originRef.kind !== "cycle" ? projectCharacterHistory(record.originRef.source,characterId).filter(e=>!e.sourceFactIds.some(id=>record.retractedFactIds.includes(id))) : [];

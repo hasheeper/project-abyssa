@@ -1,4 +1,4 @@
-import { canonicalJson, demoRoom, type ValidatedD5Catalog } from "../../game-core/contracts";
+import { canonicalJson, isAirpGameVersion, isDirectorVersion, demoRoom, type ValidatedD5Catalog } from "../../game-core/contracts";
 import { airpPhaseIndex, expeditionPlanHash } from "../../game-core/session";
 import { check } from "../airp-generation/contracts";
 import type { HeadRef } from "../contracts";
@@ -13,7 +13,7 @@ import { publicGameAppraisal } from "../airp-game/appraisals";
 export type NodeProgramCommit = { head: HeadRef; before: HeadRef; factIds: string[]; gameplayHead: HeadRef };
 export function projectD5NodeProgram(options: { catalog: ValidatedD5Catalog; record: D5GameRecord; plan: ExpeditionJob; commits: NodeProgramCommit[] }): NodeProgram {
   const { catalog, record, plan, commits } = options;
-  check([19, 22, 24, 26, 28].includes(catalog.ref.contentVersion) && expeditionPlanHash(record.contentRef) === expeditionPlanHash(catalog.ref), "Use validated content19 or formal content22 adapter");
+  check(isDirectorVersion(catalog.ref.contentVersion) && expeditionPlanHash(record.contentRef) === expeditionPlanHash(catalog.ref), "Use validated content19 or formal content22 adapter");
   const frame = plan.frames.at(-1)!, runId = frame.departure.runId;
   const effective = record.facts.filter(f => f.runRef?.id === runId && !record.retractedFactIds.includes(f.id) && record.commits.some(c => sameHead(c.ref, f.source) && c.factIds.includes(f.id)));
   const mapped = (factId: string) => { const f = effective.find(f => f.id === factId), c = commits.find(c => c.factIds.includes(factId) && f && sameHead(c.gameplayHead, f.source)); check(f && c, "Missing atomic owner/gameplay provenance"); return c; };
@@ -37,7 +37,7 @@ export function projectD5NodeProgram(options: { catalog: ValidatedD5Catalog; rec
     text: canonicalJson({ kind: "actual-current-room", routeId: state.run.routeId, roomDefinitionId: room.id, sceneId: room.sceneId, layer: state.run.layer, room: state.run.room, node: state.node,
       party: state.run.party.map(p => ({ id: p.id, hp: p.hp, maxHp: p.config.maxHp })), supplies: state.run.supplies.map(s => ({ definitionId: s.definitionId, charges: s.charges })), eventClosed: false, objectiveProgress,
       ...(state.node === "finished" ? { actualOutcome: state.result.outcome, unperformedActionsRemainUnperformed: true } : {}),
-      ...([22, 24, 26, 28].includes(catalog.ref.contentVersion) ? { actualLoot: (state.run.carriedLoot ?? []).map(drop => ({ instanceId: drop.instanceId, roomId: drop.roomId,
+      ...(isAirpGameVersion(catalog.ref.contentVersion) ? { actualLoot: (state.run.carriedLoot ?? []).map(drop => ({ instanceId: drop.instanceId, roomId: drop.roomId,
         knownResultId: catalog.data.loot!.definitions[drop.definitionId].initiallyKnown ? catalog.data.loot!.definitions[drop.definitionId].resultId : null,
         ...(frame.context.rules.appraisalPlanVersion === 1 ? (() => { const copy = publicGameAppraisal(record, drop); return copy ? {unknownName: copy.unknownName, appearance: copy.appearance} : {}; })() : {}) })),
         ...(state.run.commissionRewards ? {questItems: state.run.commissionRewards.items, questReturn: state.node === "finished" ? state.result.commissionRewards?.returned : null} : {}),

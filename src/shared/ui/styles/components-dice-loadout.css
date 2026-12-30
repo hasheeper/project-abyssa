@@ -405,6 +405,10 @@
   background: color-mix(in srgb, var(--dice-pit) 72%, transparent);
   overflow: hidden;
 }
+.abyssa-dice__charms[data-slot-count="1"] {
+  grid-template-rows: 1fr;
+  align-items: center;
+}
 /* 外框内侧的四个 L 形角标，仅表达几何，不引入装饰图片。 */
 .abyssa-dice__charms::before {
   position: absolute;

@@ -3,11 +3,19 @@ import type { TutorialDefinitions } from "./tutorial";
 import type { AirpContent, AirpScript } from "./airp-live";
 import type { AirpPoolContent } from "./airp-pool";
 
+export function isAirpGameVersion(version: number) {
+  return [22, 24, 26, 28, 29, 30, 31].includes(version);
+}
+
+export function isDirectorVersion(version: number) {
+  return version === 19 || isAirpGameVersion(version);
+}
+
 /** Versioned identity, access and presentation for additional ordinary routes. */
 export type OrdinaryExpeditionDefinition = {
   id: string; nodeId: string; name: string; englishName: string;
   skin: "timber" | "hero-party";
-  unlock: "after-tutorial"; ending: "plain"; grantsGrowth: false;
+  unlock: "after-tutorial"; ending: "plain"; grantsGrowth: boolean;
   brief: {flavor: string; threats: string[]};
 };
 
@@ -41,7 +49,7 @@ export type D5Definitions = {
 };
 export type D5Catalog = Omit<DemoCatalog, "rulesVersion" | "contentVersion"> & {
   rulesVersion: 4;
-  contentVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
+  contentVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31;
   facilities?: import("./facilities").FacilityContent;
   shop?: import("./shop").ShopContent;
   expeditions?: Record<string, OrdinaryExpeditionDefinition>;
@@ -65,7 +73,7 @@ export type D5CombatDefinitions = {
 };
 export type D5CatalogRef = Omit<DemoCatalogRef, "rulesVersion" | "contentVersion"> & {
   rulesVersion: 4;
-  contentVersion: 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28;
+  contentVersion: D5Catalog["contentVersion"];
 };
 export type ValidatedD5Catalog = {
   readonly data: D5Catalog;

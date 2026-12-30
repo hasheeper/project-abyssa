@@ -2,7 +2,9 @@ import { afterEach, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import copy from "../../../content/presentation/tutorial/handbook.json";
+import { handbook, legacyHandbook as copy } from "../../../content/presentation/tutorial/handbook-copy";
+import { CHAPTER_CATALOG, DAILY_AIRP_CATALOG } from "../../../game-runtime/estate-context";
+import { G2Recorder } from "../../../game-core/session/testing/tide-guided-g2";
 import guidedCopy from "../../../content/presentation/tutorial/guided-tide.json";
 import basicCopy from "../../../content/presentation/tutorial/battle-basics.json";
 import tideCopy from "../../../content/presentation/tutorial/tide-cave.json";
@@ -22,9 +24,9 @@ const section = (chapter: string, id: string) => {
   if (!found) throw Error(`${chapter}/${id}`);
   return found;
 };
-function Reader() {
+function Reader({contentVersion = 11}: {contentVersion?: number}) {
   const [page, setPage] = useState<HandbookPage>({chapter: 0, section: 0});
-  return <HandbookReader page={page} onPage={setPage}/>;
+  return <HandbookReader page={page} onPage={setPage} contentVersion={contentVersion}/>;
 }
 
 it("uses teaching copy without welcome or reassurance fields", () => {
@@ -57,8 +59,9 @@ it("has five navigable chapters with unique sections, rectangular tables and a p
         for (const icon of s.rowIcons!) expect(EXPEDITION_DIE_STAMP_ICONS).toHaveProperty(icon);
       }
       if ("itemIcons" in s) {
-        expect(s.itemIcons).toHaveLength(s.rows!.length);
-        for (const icon of s.itemIcons!) expect(supplyArt).toHaveProperty(icon);
+        const icons: string[] = s.itemIcons!;
+        expect(icons).toHaveLength(s.rows!.length);
+        for (const icon of icons) expect(supplyArt).toHaveProperty(icon);
       }
       if ("table" in s) expect(copy.tables).toHaveProperty(s.table!);
       if ("links" in s) for (const link of s.links!) expect(section(link.chapter, link.section)).toBeTruthy();
@@ -133,7 +136,7 @@ it("locates the UI and teaches a complete round with control and target details"
   expect(flow).toHaveTextContent("对应骰子会变灰");
   expect(flow).toHaveTextContent("仍然存活的敌人执行意图");
   expect(flow).toHaveTextContent("击败最后一个敌人时，系统会自动完成回合收尾");
-  expect(within(flow).getByRole("img", {name: "敌人头顶：生命与本轮攻击"})).toBeVisible();
+  expect(within(flow).getByRole("img", {name: "敌方攻击意图与生命"})).toBeVisible();
   expect(within(flow).getByRole("img", {name: "队员卡与下方行动骰一一对应"})).toBeVisible();
   expect(article).toHaveTextContent("格挡点对应的攻击意图");
   expect(article).toHaveTextContent("左侧菜单可展开名称");
@@ -433,7 +436,60 @@ it("pins the handbook's quantitative reference to the shipped catalog and hand r
   expect(copy.figures["event-detail"].labels).toEqual([]);
 });
 
-it("the tutorial's worked two-pair example is the real before/after application result", async () => {
+for (const rules of [DAILY_AIRP_CATALOG, CHAPTER_CATALOG]) {
+  it(`shows the current rules and supplies for content ${rules.ref.contentVersion}`, async () => {
+    render(<Reader contentVersion={rules.ref.contentVersion}/>);
+    const user = userEvent.setup();
+    const open = (name: string) => user.click(screen.getByRole("button", {name}));
+    const article = () => screen.getByRole("article");
+    expect(screen.getByRole("img", {name: "战斗界面 · 区域位置"})).toHaveAttribute("src", expect.stringContaining("v2/intents.jpg"));
+    await open("生命与力竭");
+    expect(article()).toHaveTextContent("越限治疗恢复 2 点生命");
+    expect(article()).toHaveTextContent("雨夜之盟");
+    await open("倍率机制");
+    expect(article()).toHaveTextContent("锈铭 −0.10");
+    await open("总倍率与资金结算");
+    expect(article()).toHaveTextContent("总倍率 ＝ 牌型倍率 × 层深倍率");
+    expect(article()).toHaveTextContent("总倍率由 ×1.50 升至 ×1.95");
+    expect(screen.getByAltText("结算前总倍率 ×1.50")).toHaveAttribute("src", expect.stringContaining("v2/factor-detail.png"));
+    await open("其他机制");
+    expect(article()).toHaveTextContent("诺玛");
+    expect(article()).toHaveTextContent("旧宅遗物册");
+    expect(screen.getByRole("img", {name: "个人骰面适配"})).toHaveAttribute("src", expect.stringContaining("v2/event-detail.png"));
+    await open("道具与补给");
+    const items = Object.values(rules.data.journey!.items);
+    const rows = within(article()).getAllByRole("rowheader");
+    expect(rows.map(row => row.textContent)).toEqual(items.map(item => item.name));
+    for (const [i, item] of items.entries()) {
+      const price = rules.data.economy!.prices[item.id];
+      const source = rows[i].nextElementSibling!;
+      expect(source.textContent).toMatch(new RegExp(`^${item.capacity}\\D`));
+      expect(source).toHaveTextContent(price ? `${price} G` : "免费配给");
+      expect(rows[i].querySelector("i")!.style.maskImage).toContain(supplyArt[item.kind].icon);
+    }
+    expect(JSON.stringify(handbook)).not.toMatch(/临时锈|大地倍率|昂贵治疗|保养工具|卦签|多人配合|×2\.97|×3\.30/);
+  });
+}
+
+it("matches the four-floor tutorial's event and third battle in the current manual", () => {
+  const rules = CHAPTER_CATALOG;
+  const recorder = new G2Recorder(rules);
+  recorder.until(state => rules.data.tutorial!.guide!.steps[state.tutorial!.guide!.cursor]?.id === "T3.R1.end");
+  const {run} = recorder.state;
+  expect(run.eventResults).toMatchObject([{actorId: "norma", method: "strong", cost: 0, reward: 0}]);
+  const norma = run.party.find(member => member.id === "norma")!;
+  expect(norma.config.faces.filter(face => eventFaceMethod(rules.data, face) !== "failed")).toHaveLength(4);
+  expect(run).toMatchObject({layer: 3, handBonus: 0});
+  const depth = rules.data.journey!.depthPercent[run.layer - 1] / 100;
+  expect(depth).toBe(1.5);
+  expect(recorder.next().events).toContainEqual(expect.objectContaining({
+    type: "hand-settled", payload: expect.objectContaining({name: "两对", bonus: 0.3}),
+  }));
+  expect((1 + recorder.state.run.handBonus) * depth).toBeCloseTo(1.95);
+  expect(guidedCopy.observations.twoPairs.text).toContain("本轮合计 +0.30");
+}, 15000);
+
+it("the content 11 worked two-pair example is the real before/after application result", async () => {
   const f = await tideClientFixture(11);
   try {
     await f.start();

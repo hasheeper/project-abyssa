@@ -1,4 +1,5 @@
-import { z, type EpisodeStep, type LoreCatalog, type Recap } from "@koma/protocol";
+import { z, type EpisodeStep, type LoreCatalog, type Recap, type ToolRejection } from "@koma/protocol";
+import { isEpisodeDigest } from "@koma/protocol/state-vfs";
 import { partitionEpisodes } from "@koma/protocol/zone";
 import {
   sha256,
@@ -8,11 +9,12 @@ import {
   type SettlementProposal,
   type SettlementTimedState,
 } from "../game-core/contracts";
-import { airpPhaseIndex, prepareAirpSettlement, settlementTaskIdentity } from "../game-core/session";
+import { airpPhaseIndex, MissingSettlementMemory, prepareAirpSettlement, settlementTaskIdentity } from "../game-core/session";
 import type { D5GameRecord } from "../game-application";
 import type { StageSceneEpisode } from "../game-application/airp-director/contracts";
-import { gameGrants, gameSettlementPolicy } from "../game-application/airp-game/policy";
-import { ESTATE_AIRP_CATALOG as catalog } from "../game-runtime/estate-context";
+import { stageBoundary } from "../game-application/airp-director/stage-progress";
+import { stageSceneGrants, gameSettlementPolicy } from "../game-application/airp-game/policy";
+import { catalog } from "./catalog";
 import { primaryBook } from "./lore";
 
 const readLineSchema = z.strictObject({
@@ -53,7 +55,7 @@ const settleEpisodeInputSchema = z.strictObject({
   startTurn: z.int().positive(),
   endTurn: z.int().positive(),
   summary: z.string().trim().min(1).max(1000),
-  digest: z.string().trim().min(1).max(300),
+  digest: z.string().trim(),
   quote: z.string().trim().min(1).max(400),
   touch: z.array(z.string().startsWith("/")).max(2).default([]),
   deltas: z.array(z.strictObject({ label: z.string().min(1), value: z.string().min(1) })).default([]),
@@ -120,7 +122,7 @@ export const pendingSceneSettlementSchema = z.strictObject({
   title: z.string().min(1),
   locationId: z.string().min(1),
   actorIds: z.array(z.string().min(1)).min(1).max(6),
-  decision: z.enum(["accept", "defer", "decline"]),
+  decision: z.enum(["accept", "defer", "decline", "finish"]),
   choiceId: z.string().min(1).optional(),
   decisionLabel: z.string().min(1),
   totalZoneTurns: z.int().min(2),
@@ -143,9 +145,14 @@ function actorCardDigestsFromLore(loreCatalog: LoreCatalog, actorIds: readonly s
   const primary = loreCatalog.find(book => book.bookId === primaryBook && book.scope === "primary");
   if (!primary) throw Error("主世界书缺失，无法校验结算角色卡摘要");
   return actorIds.map(actorId => {
-    const entry = primary.entries.find(e => e.id === actorId);
-    if (!entry?.body?.trim()) throw Error(`主世界书缺少角色卡原文 ${actorId}`);
-    return { actorId, digest: sha256(entry.body) };
+    // Settlement requires the whole card, independently of the current Writer audience.
+    const parts = ["", "-relations", "-past", "-abilities", "-examples"].map(suffix => {
+      const id = actorId + suffix;
+      const entry = primary.entries.find(e => e.id === id);
+      if (!entry?.body.trim()) throw Error(`主世界书缺少角色卡原文 ${id}`);
+      return entry.body;
+    });
+    return { actorId, digest: sha256(JSON.stringify(parts)) };
   });
 }
 
@@ -234,11 +241,30 @@ function buildSettlementInput(
   const policy = gameSettlementPolicy(catalog, director?.residentCast);
   const ss = director?.stageSettlement;
   const receipts = ss?.receipts ?? [];
+  const event = director!.events.find(e => e.id === pending.eventId)!;
+  const { scope, lifecycle, source, deliveryId } = stageBoundary(event, pending.decisionId, record.facts, record.retractedFactIds);
   const grants = mode === "program-only"
     ? []
-    : gameGrants({ policy, receipts }, pending.actorIds, pending.decisionId, pending.eventId, false, true);
+    : stageSceneGrants({ policy, receipts }, pending.actorIds, scope, event.delivery?.status === "pending");
   const actorCardDigests = mode === "program-only" ? [] : actorCardDigestsFromLore(loreCatalog, pending.actorIds);
   const { evidence, texts } = buildAuthoritativeEvidence(record, pending);
+  for (const row of evidence) row.runId = scope.runId;
+  function addSource(id: string, factId: string, text: string) {
+    const fact = record.facts.find(f => f.id === factId && !record.retractedFactIds.includes(f.id));
+    if (!fact) throw Error("缺少归档凭据");
+    evidence.push({
+      id, kind: "program-fact", factId, head: fact.source,
+      phase: airpPhaseIndex(fact.worldTime.day, fact.worldTime.phase),
+      eventId: event.id, actionId: pending.decisionId, runId: scope.runId,
+      role: "current", authority: "fact", speakerId: null, knownBy: ["kael", ...pending.actorIds],
+    });
+    texts[id] = text;
+  }
+  if (source?.kind === "progression" && source.payload.type === "expedition-settled") {
+    const terminal = source.payload.terminal;
+    addSource("home:return", source.id, `本趟${terminal.routeId}，${terminal.outcome}，委托目标${event.delivery ? "已带回" : "未带回"}。`);
+  }
+  if (deliveryId) addSource("home:delivery", deliveryId, `玩家已将「${event.card.title}」的目标交给委托人。`);
   const phase = airpPhaseIndex(record.snapshot.campaign.clock.day, record.snapshot.campaign.clock.phase);
   const input: SettlementInput = {
     state: {
@@ -250,13 +276,8 @@ function buildSettlementInput(
       actors: structuredClone(ss?.actors ?? []),
     },
     policy,
-    scope: {
-      kind: "action",
-      boundaryId: pending.decisionId,
-      eventId: pending.eventId,
-      actionId: pending.decisionId,
-      runId: null,
-    },
+    scope,
+    ...(lifecycle && {lifecycle}),
     evidence,
     grants,
     fullActorCards: actorCardDigests,
@@ -271,9 +292,9 @@ function normalizeQuote(text: string) {
   return text.trim().replace(/^[「『"']+|[」』"']+$/gu, "").trim();
 }
 
-function verifyQuoteInRange(pending: PendingSceneSettlement, startTurn: number, endTurn: number, quote: string) {
+function verifyQuoteInRange(pending: PendingSceneSettlement, startTurn: number, endTurn: number, quote: string): string | null {
   const needle = normalizeQuote(quote);
-  if (!needle) throw Error("分幕引文不能为空");
+  if (!needle) return "分幕引文不能为空";
   const haystack: string[] = [];
   for (const turn of pending.readTurns) {
     if (turn.turn < startTurn || turn.turn > endTurn) continue;
@@ -287,9 +308,7 @@ function verifyQuoteInRange(pending: PendingSceneSettlement, startTurn: number, 
     const clean = normalizeQuote(source);
     return source.includes(needle) || clean.includes(needle);
   });
-  if (!matched) {
-    throw Error(`分幕引文未出现在第 ${startTurn}-${endTurn} 轮已读原文中：${quote}`);
-  }
+  return matched ? null : `分幕引文未出现在第 ${startTurn}-${endTurn} 轮已读原文中（须逐字摘自该轮范围）`;
 }
 
 function resolveGrantId(rawGrantId: string, kind: "affinity" | "actor", grants: readonly SettlementGrant[]) {
@@ -321,6 +340,8 @@ export function buildSettlementContext(
   );
   return {
     task: "scene-settlement",
+    scope: input.scope,
+    lifecycle: input.lifecycle,
     decisionId: pending.decisionId,
     eventId: pending.eventId,
     title: pending.title,
@@ -333,11 +354,7 @@ export function buildSettlementContext(
       turn: turn.turn,
       mode: turn.mode,
       ...(turn.playerInput ? { playerInput: turn.playerInput, playerOrigin: turn.playerOrigin } : {}),
-      lines: turn.lines.map((line, index) => ({
-        evidenceId: `turn:${turn.turn}:line:${index}`,
-        speaker: line.speaker,
-        text: line.text,
-      })),
+      lineIds: turn.lines.map((_, index) => `turn:${turn.turn}:line:${index}`),
     })),
     leaveTurn: {
       turn: pending.totalZoneTurns,
@@ -375,34 +392,22 @@ export function validateAndStageSettlement(
   rawInput: unknown,
   loreCatalog: LoreCatalog,
   validTouchPaths: readonly string[],
-): StagedSettlement {
+): StagedSettlement | ToolRejection {
   const parsed = settleSceneToolSchema.parse(rawInput);
   const validPathSet = new Set(validTouchPaths);
 
-  // Check raw bounds before partitionEpisodes so omitted/out-of-range proposals are caught explicitly.
+  // 1. Hard permission boundary FIRST: private /gm/* touch paths must fail immediately without retry.
   for (const ep of parsed.episodes) {
-    if (ep.startTurn < 1 || ep.endTurn < ep.startTurn || ep.endTurn > pending.totalZoneTurns) {
-      throw Error(`分幕轮次越界：${ep.id} (${ep.startTurn}..${ep.endTurn} / ${pending.totalZoneTurns})`);
-    }
-    if (ep.touch.length > 2) throw Error("每幕最多两条高光路径");
     for (const path of ep.touch) {
-      if (!validPathSet.has(path)) throw Error(`越权或未知的高光路径：${path}`);
+      if (path.startsWith("/gm/")) {
+        throw Error(`越权的高光路径：${path}`);
+      }
     }
-  }
-  const ordered = [...parsed.episodes].sort((a, b) => a.startTurn - b.startTurn || a.endTurn - b.endTurn);
-  if (ordered[0].startTurn !== 1 || ordered.at(-1)!.endTurn !== pending.totalZoneTurns) {
-    throw Error("分幕必须完整覆盖第 1 轮至离场轮");
-  }
-  for (let i = 1; i < ordered.length; i++) {
-    if (ordered[i].startTurn !== ordered[i - 1].endTurn + 1) {
-      throw Error("分幕之间存在重叠或遗漏轮次");
-    }
-  }
-  const partitioned = partitionEpisodes(ordered, pending.totalZoneTurns);
-  for (const ep of partitioned) {
-    verifyQuoteInRange(pending, ep.startTurn, ep.endTurn, ep.quote);
   }
 
+  // 2. Hard D5 authorization/attribution/budget check BEFORE returning any soft rejection,
+  //    so security violations (absent-actor grant, widened knownBy, unknown basisId, cap overflow)
+  //    never get downgraded into a retryable slip. Only MissingSettlementMemory is collected as correctable.
   const { input, grants, receipts, actorCardDigests } = buildSettlementInput(record, pending, loreCatalog, "model");
   const task = settlementTaskIdentity(input);
   const proposal: SettlementProposal = {
@@ -431,14 +436,109 @@ export function validateAndStageSettlement(
     },
   };
 
-  // Run authoritative core settlement policy & budget validation before staging!
-  const check = prepareAirpSettlement(input, proposal, {
-    head: record.head,
-    originHeads: [],
-    receipts,
-    appliedItemOperations: [],
-  });
-  if (check.status !== "prepared") throw Error("该场景结算任务已经生效");
+  const corrections: Array<{ code: string; path: string; text: string }> = [];
+  try {
+    const check = prepareAirpSettlement(input, proposal, {
+      head: record.head, originHeads: [], receipts, appliedItemOperations: [],
+    });
+    if (check.status !== "prepared") throw Error("该场景结算任务已经生效");
+  } catch (error) {
+    if (!(error instanceof MissingSettlementMemory)) throw error;
+    const bases = error.changes.map(change => `[${change.basisIds.join(", ")}]`);
+    corrections.push({
+      code: "missing_memory_basis",
+      path: "memoryPoints",
+      text: `memoryPoints 中每项变化须有单条记忆覆盖整组 basisIds：${bases.join("、")}。无法举证时删除对应变化。`,
+    });
+  }
+
+  // 3. Collect correctable formatting / range / quoting / touch / digest slips into ONE K1 rejection.
+  let rangeInvalid = false;
+  for (let i = 0; i < parsed.episodes.length; i++) {
+    const ep = parsed.episodes[i];
+    if (ep.startTurn < 1 || ep.endTurn < ep.startTurn || ep.endTurn > pending.totalZoneTurns) {
+      rangeInvalid = true;
+      corrections.push({
+        code: "invalid_episode_range",
+        path: `episodes[${i}]`,
+        text: `episodes[${i}] 轮次越界（允许 1..${pending.totalZoneTurns}）。`,
+      });
+    }
+    if (ep.touch.length > 2) {
+      corrections.push({
+        code: "invalid_touch_path",
+        path: `episodes[${i}].touch`,
+        text: `episodes[${i}].touch 最多 2 条。`,
+      });
+    }
+    const badTouch = ep.touch.filter(path => !validPathSet.has(path));
+    if (badTouch.length) {
+      corrections.push({
+        code: "invalid_touch_path",
+        path: `episodes[${i}].touch`,
+        text: `episodes[${i}].touch 含未知路径（${badTouch.join("、")}），须取自 validTouchPaths。`,
+      });
+    }
+  }
+
+  const ordered = [...parsed.episodes].sort((a, b) => a.startTurn - b.startTurn || a.endTurn - b.endTurn);
+  if (!rangeInvalid) {
+    if (ordered[0].startTurn !== 1 || ordered.at(-1)!.endTurn !== pending.totalZoneTurns) {
+      rangeInvalid = true;
+      corrections.push({
+        code: "invalid_episode_range",
+        path: "episodes",
+        text: `episodes 须完整覆盖第 1 轮至第 ${pending.totalZoneTurns} 轮（含离场轮）。`,
+      });
+    } else {
+      for (let i = 1; i < ordered.length; i++) {
+        if (ordered[i].startTurn !== ordered[i - 1].endTurn + 1) {
+          rangeInvalid = true;
+          corrections.push({
+            code: "invalid_episode_range",
+            path: "episodes",
+            text: `episodes 存在重叠或遗漏轮次，须连续无缺口覆盖 1..${pending.totalZoneTurns}。`,
+          });
+          break;
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < parsed.episodes.length; i++) {
+    const ep = parsed.episodes[i];
+    if (ep.startTurn >= 1 && ep.endTurn >= ep.startTurn && ep.endTurn <= pending.totalZoneTurns) {
+      const quoteErr = verifyQuoteInRange(pending, ep.startTurn, ep.endTurn, ep.quote);
+      if (quoteErr) {
+        corrections.push({
+          code: "quote_not_found",
+          path: `episodes[${i}].quote`,
+          text: `episodes[${i}].quote：${quoteErr}。`,
+        });
+      }
+    }
+  }
+
+  const badDigests = parsed.episodes.flatMap((ep, i) =>
+    isEpisodeDigest(ep.digest) && !ep.digest.includes("\0") ? [] : [`episodes[${i}].digest`]);
+  if (badDigests.length) {
+    corrections.push({
+      code: "invalid_digest",
+      path: badDigests[0],
+      text: `${badDigests.join("、")} 须为 1～25 个字符的非空短句。`,
+    });
+  }
+
+  if (corrections.length) {
+    const primary = corrections[0];
+    return { rejected: {
+      code: primary.code,
+      path: primary.path,
+      message: ("请一次改正以下问题并重新提交完整提案。" + corrections.map(c => c.text).join("")).slice(0, 512),
+    } };
+  }
+
+  const partitioned = partitionEpisodes(ordered, pending.totalZoneTurns);
 
   return {
     mode: "model",
@@ -456,7 +556,7 @@ export function validateAndStageSettlement(
       digest: ep.digest,
       quote: ep.quote,
       touch: [...ep.touch],
-      deltas: [...ep.deltas],
+      deltas: [],
     })),
   };
 }
@@ -516,8 +616,8 @@ export function buildProgramOnlySettlement(
       title: ep.title,
       startTurn: ep.startTurn,
       endTurn: ep.endTurn,
-      summary: `玩家完成「${pending.title}」并选择：${pending.decisionLabel}。`,
-      digest: `${pending.title}：${pending.decisionLabel}`,
+      summary: `玩家为「${pending.title}」选择了「${pending.decisionLabel}」。`,
+      digest: Array.from(pending.decisionLabel).slice(0, 25).join(""),
       quote: pending.decisionLabel,
       touch,
       deltas: [{ label: "程序决定", value: pending.decisionLabel }],
@@ -541,10 +641,25 @@ export function buildRecap(staged: StagedSettlement): Recap {
   };
 }
 
+export function sceneDelivery(zoneId: string, staged: StagedSettlement) {
+  return {
+    scope: { kind: "zone" as const, zoneId },
+    retrospect: true as const,
+    presentation: {
+      title: staged.title,
+      summary: staged.overview,
+      items: staged.episodes.map(ep => ({
+        label: ep.title, value: ep.summary, episodeId: ep.sourceEpisodeId,
+      })),
+    },
+  };
+}
+
 export function buildEpisodeSteps<S>(
   beforeState: S,
   finalState: S,
   staged: StagedSettlement,
+  actorIds: string[],
 ): EpisodeStep<S>[] {
   return staged.episodes.map((ep, index) => ({
     sourceEpisodeId: ep.sourceEpisodeId,
@@ -555,6 +670,7 @@ export function buildEpisodeSteps<S>(
     digest: ep.digest,
     quote: ep.quote,
     touch: ep.touch,
+    knownBy: actorIds,
     after: index === staged.episodes.length - 1 ? finalState : beforeState,
   }));
 }

@@ -36,7 +36,7 @@ export function presentCharacterChronicle(characterId: string, history: readonly
     } else if (event.kind === "marietta-sortie-unlocked") {
       key = event.kind;
       content = {
-        title: "名单上的一行", body: "谈起旧日交锋后，玛丽埃塔决定与大家一同出征。",
+        title: "名单上的一行", body: "玛丽埃塔决定与大家一同出征。",
         categories: ["bond"], marker: "milestone", tone: "accent",
       };
     } else continue;

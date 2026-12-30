@@ -47,7 +47,10 @@ export type DirectorTheme = {
 };
 /** Narrative residents do not grant combat availability. Frozen by an explicit configure fact. */
 export type DirectorResidentCast = {version: 1; locations: DirectorCapabilities["locations"]};
+export type DirectorScheduleOverride = {actorId: string; slot: AirpPhase; locationId: string};
+export type DirectorMeeting = {eventId: string; phase: number; actorIds: string[]; locationId: string};
 export type DirectorWorld = {
+  schedule?: {overrides: DirectorScheduleOverride[]; meetings: DirectorMeeting[]};
   head: AirpHead; phase: number; eligible: boolean; availableActorIds: string[];
   occupiedActorIds: string[]; sourceIds: string[];
   existing: { id: string; load: "focus" | "light"; status: "offered" | "accepted" | "ready"; form: AirpForm }[];
@@ -64,6 +67,8 @@ export type DirectorPlanProposal = {
   version: 1; day: number; reason: string;
   focus: { kind: "existing" | "story" | "new"; id: string } | null;
   entries: DirectorEntryProposal[];
+  scheduleOverrides?: DirectorScheduleOverride[];
+  morningNote?: string;
 };
 export type DirectorThemeReview = {
   version: 1; planHash: string;

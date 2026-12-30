@@ -1,34 +1,40 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { createServer } from 'vite';
 
 // Use the installed Stage checkout's loader and SQLite ledger, never a mock port.
 const stage = resolve(process.env.KOMA_STAGE_ROOT ?? '../koma-stage');
 const requireStage = createRequire(resolve(stage, 'package.json'));
-const { tsImport } = requireStage('tsx/esm/api');
-const source = name => tsImport(resolve(stage, 'packages/server/src/' + name + '.ts'), import.meta.url);
+// The package loader and ledger must share Stage's version / save-line registry.
+const { register } = requireStage('tsx/esm/api');
+const stageSource = register({namespace:'abyssa-check'});
+const source = name => stageSource.import(resolve(stage, 'packages/server/src/' + name + '.ts'), import.meta.url);
 const { database } = await source('database');
 const { Ledger } = await source('ledger');
 const { loadApp } = await source('app-package');
-const { extension, info } = await loadApp(resolve('dist-koma/abyssa.koma-app'));
+const legacyRoutes = process.argv.includes('--routes') && process.env.ABYSSA_STAGE_LEGACY_29;
+const chapter = process.argv.includes('--chapter');
+const appPath = resolve(legacyRoutes || (chapter ? 'dist-koma/chapter/abyssa.koma-app' : 'dist-koma/abyssa.koma-app'));
+const { extension, info, samples } = await loadApp(appPath);
 const directory = await mkdtemp(resolve(tmpdir(), 'abyssa-stage-'));
 const file = resolve(directory, 'stage.sqlite');
-const vite = await createServer({configFile: false, optimizeDeps: {noDiscovery: true}, server: {middlewareMode: true, ws: false, hmr: false, watch: null}, appType: 'custom'});
+const vite = await createServer({configFile: false, define:{'import.meta.env.ABYSSA_CHAPTER':chapter ? '"1"' : '"0"'}, optimizeDeps: {noDiscovery: true}, server: {middlewareMode: true, ws: false, hmr: false, watch: null}, appType: 'custom'});
 const load = name => vite.ssrLoadModule('/src/' + name + '.ts');
-const { ESTATE_AIRP_CATALOG: catalog } = await load('game-runtime/estate-context');
-assert.equal(catalog.ref.digest, '0da4d991f84bd129d6bf12cc254caaa4790d73e8a715ef4046bb64ca2a584e25');
+const catalogs = await load('game-runtime/estate-context');
+const catalog = legacyRoutes ? catalogs.V2_AIRP_CATALOG : chapter ? catalogs.CHAPTER_CATALOG : catalogs.DAILY_AIRP_CATALOG;
+assert.equal(info.saveLine, 'abyssa-d5-' + catalog.ref.contentVersion);
+assert.match(catalog.ref.digest, /^[0-9a-f]{64}$/);
 const { householdDirectorDocuments } = await load('content/presentation/airp/household-documents');
 const { tibbyAppraisalReference } = await load('content/presentation/airp/appraisal-reference');
 const digest = text => createHash('sha256').update(text).digest('hex');
 assert.equal(householdDirectorDocuments.length, 19);
 for (const document of householdDirectorDocuments) assert.equal(digest(document.text), document.sha256, document.path);
 assert.equal(digest(tibbyAppraisalReference.text), tibbyAppraisalReference.digest);
-console.log('Content 28 and 20 author source checksums passed');
+console.log('Content', catalog.ref.contentVersion, 'and 20 author source checksums passed');
 let db = database(file);
 let ledger = new Ledger(db, extension, info.release);
 let current;
@@ -55,11 +61,16 @@ async function start(startAt) {
   assert.equal(current.view.record.contentRef.digest, catalog.ref.digest);
   assert.equal(current.view.record.snapshot.campaign.playerName, '旅人');
 }
-function checkPatrolAccess() {
+function checkOpeningAccess() {
   const {record, queries} = current.view;
   assert.equal(record.snapshot.campaign.manor.takeover, null);
-  assert.equal(queries.journey.defaultRouteId, 'old-manor.maintenance');
+  assert.equal(queries.journey.defaultRouteId, chapter ? 'tide-reef.ordinary' : 'old-manor.maintenance');
+  if (chapter) {
+    assert.deepEqual(queries.journey.destinations.filter(d => d.available).map(d => d.routeId), ['tide-reef.ordinary']);
+    assert.equal(queries.progression.chapter.reefClears, 0);
+  }
   assert.equal(queries.memory.canBegin, false);
+  if (catalog.ref.contentVersion >= 30) assert.equal(current.view.mansion.autoPlanDay, true);
   assert.ok(!queries.journey.destinations.some(d => d.routeId === 'old-manor.first-clear' && d.available));
 }
 async function tutorial() {
@@ -82,8 +93,12 @@ async function tutorial() {
   }
   const {snapshot} = current.view.record;
   assert.equal(snapshot.run, null);
-  assert.equal(snapshot.campaign.funds.public, 500000);
-  checkPatrolAccess();
+  assert.equal(snapshot.campaign.funds.public, 0);
+  assert.equal(snapshot.campaign.tutorial.status, 'completed');
+  assert.equal(snapshot.campaign.funds.party, snapshot.campaign.settlements.at(-1).totalGold + catalog.data.tutorial.reward.gold);
+  assert.ok(snapshot.campaign.supplies.every(s => !catalog.data.economy.freeItemIds.includes(s.definitionId)));
+  console.log('Tutorial party / supplies', snapshot.campaign.funds.party, snapshot.campaign.supplies.map(s => [s.definitionId, s.charges]));
+  checkOpeningAccess();
   assert.equal(current.view.queries.codex.status, 'ready');
   assert.equal(current.view.queries.memoryJournal.status, 'ready');
   console.log('Tutorial settled', steps, 'steps, checkpoint bytes',
@@ -129,12 +144,113 @@ async function firstVisit() {
   console.log('First shop visit, appraisal, choice A and single sale passed');
 }
 
+async function checkpointSizes(label, db, file, record) {
+  const {poolSaveJson} = await load('game-core/contracts/pooled-json');
+  const sizes = db.prepare(`SELECT count(*) AS checkpoints, sum(length(CAST(stateJson AS blob))) AS total,
+    max(length(CAST(stateJson AS blob))) AS largest FROM checkpoints`).get();
+  const pooled = Buffer.byteLength(JSON.stringify(poolSaveJson(record)));
+  assert.ok(pooled < 8 * 1024 * 1024);
+  console.log(label, {...sizes, pooled, sqlite: (await stat(file)).size, wal: (await stat(file + '-wal')).size});
+}
+
+async function capacity() {
+  const {sampleModels} = await source('mock-models');
+  const {unpack} = await load('koma-app/checkpoint');
+  const {nextD5PlayCommand} = await load('game-application/testing/d5-playthrough');
+  const long = structuredClone(samples);
+  for (const key of ['abyssa-r8', 'abyssa-r8:free_text', 'abyssa-r8:continue']) {
+    const lines = Array.from({length: 8}, (_, i) => '<cue speaker="narrator"/>' + ('长档验收第' + i + '行。').repeat(12));
+    long.writer[key] = [...lines, long.writer[key]].join('\n');
+  }
+  ledger = new Ledger(db, extension, info.release, sampleModels(long));
+  const report = label => checkpointSizes(label, db, file, unpack(ledger.readCheckpoint(current.checkpointId).game));
+  await start('hub');
+  await report('Short');
+  const first = current.view.record;
+  const times = [];
+  function save() {
+    const begin = performance.now();
+    const s = slot('save', String(times.length + 1), null);
+    assert.equal(s.checkpointId, current.checkpointId);
+    times.push(performance.now() - begin);
+  }
+  save();
+  await commit({}, 'planDay');
+  await commit({type:'advance-phase'});
+  await commit({type:'advance-phase'});
+  const {eventId, locationId} = current.view.mansion.entrances.find(e => e.actorId === 'elora');
+  await commit({eventId, locationId}, 'enterScene');
+  await commit({eventId}, 'openScene');
+  for (const turn of [1, 2, 3]) {
+    if (turn === 2) await commit({eventId, turn:1, kind:'free_text', text:'箱子有什么记号？'}, 'respondScene');
+    if (turn === 3) await commit({eventId, turn:2, kind:'option', index:0}, 'respondScene');
+    let advances = 0;
+    while (!current.view.scene.currentTurn.readComplete) {
+      const {cursor} = current.view.scene.currentTurn;
+      await commit({eventId, turn, cursor, type:'advance'}, 'readScene');
+      assert.ok(++advances < 60);
+    }
+    assert.ok(advances >= 8, JSON.stringify([turn, advances, current.view.scene.currentTurn.lines.map(l => l.text.length)]));
+  }
+  const {result} = await commit({eventId, decision:'decline'}, 'leaveScene');
+  await commit({decisionId:result.decisionId}, 'localSceneSettlement');
+  await report('Three long turns');
+  for (let trip = 1; trip <= 3; trip++) {
+    await commit({type:'start-expedition', routeId:'tide-reef.ordinary', runId:crypto.randomUUID(),
+      partyIds:catalog.data.initialParty, itemIds:[]});
+    let step = 0;
+    while (current.view.record.snapshot.run) {
+      if (step % 3 === 0 && times.length <= trip * 10) save();
+      await commit(nextD5PlayCommand(catalog, current.view.record));
+      assert.ok(++step < 700);
+    }
+    assert.equal(current.view.record.snapshot.campaign.settlements.at(-1).outcome, 'cleared');
+    await report('Trip ' + trip);
+  }
+  save();
+  await checkColdFolio(times, first);
+}
+
+async function checkColdFolio(times, first) {
+  assert.equal(times.length, 32);
+  const last = current.view.record;
+  db.close();
+  const coldPackage = resolve(directory, 'long.koma-app');
+  await cp(appPath, coldPackage, {recursive:true});
+  const startTime = performance.now();
+  const fresh = await loadApp(coldPackage);
+  db = database(file);
+  ledger = new Ledger(db, fresh.extension, info.release);
+  const open = performance.now();
+  const list = ledger.readFolio(current.sessionId);
+  const cold = performance.now();
+  assert.equal(new Set(list.slots.map(s => s.checkpointId)).size, 32);
+  assert.equal(new Set(list.slots.map(s => s.summary.meta.head.revision)).size, 32);
+  assert.deepEqual(ledger.readFolio(current.sessionId), list);
+  const warm = performance.now();
+  current = ledger.mount(current.sessionId, crypto.randomUUID());
+  const mount = performance.now();
+  assert.deepEqual(current.view.record.snapshot, last.snapshot);
+  const metrics = {open:open-startTime, cold:cold-open, warm:warm-cold, mount:mount-warm, maxSave:Math.max(...times)};
+  for (const [id, expected] of [['1', first], ['32', last]]) {
+    const begin = performance.now();
+    slot('load', id, list.slots.find(s => s.id === id).version, {fork:true});
+    metrics['load' + id] = performance.now() - begin;
+    assert.deepEqual(current.view.record.head, list.slots.find(s => s.id === id).summary.meta.head);
+    assert.deepEqual(current.view.record.head, expected.head);
+    assert.deepEqual(current.view.record.snapshot, expected.snapshot);
+  }
+  console.log('32 distinct slots (ms)', metrics);
+  assert.ok(Math.max(...Object.values(metrics)) < 12_000, 'Stage folio timeout');
+}
+
 // Reusing the same checkpoint for all 32 slots hides repeated full-history
 // replays. Exercise real tutorial checkpoints and then read with a fresh module.
 async function distinctSlots() {
   const origin = current;
   const points = db.prepare('SELECT id FROM checkpoints WHERE sessionId=? ORDER BY rowid').all(origin.sessionId);
   const first = slot('list', '1');
+  let oldest;
   const durations = [];
   for (let i = 1; i <= 32; i++) {
     current = ledger.mount(origin.sessionId, 'slot-' + i, undefined, {
@@ -144,58 +260,35 @@ async function distinctSlots() {
     const saved = slot('save', String(i), i === 1 ? first.version : null);
     assert.equal(saved.checkpointId, points[i * 3].id);
     durations.push(performance.now() - begin);
+    if (i === 1) oldest = current.view.record;
   }
-  const entry = pathToFileURL(resolve('dist-koma/abyssa.koma-app/server/index.mjs'));
-  const fresh = await import(entry.href + '?cold-folio');
-  const cold = new Ledger(db, fresh.extension, info.release);
-  const begin = performance.now();
-  const list = cold.readFolio(origin.sessionId);
-  const coldMs = performance.now() - begin;
-  assert.equal(new Set(list.slots.map(s => s.checkpointId)).size, 32);
-  assert.equal(new Set(list.slots.map(s => s.summary.meta.head.revision)).size, 32);
-  const again = performance.now();
-  assert.deepEqual(cold.readFolio(origin.sessionId), list);
-  const warmMs = performance.now() - again;
-  const last = list.slots.find(s => s.id === '32');
-  const startLoad = performance.now();
-  const {snapshot} = cold.folio({...request('folio', {}), operation: 'load', slot: last.id, version: last.version, fork: true});
-  const loadMs = performance.now() - startLoad;
-  assert.deepEqual(snapshot.view.record.head, last.summary.meta.head);
-  assert.deepEqual(snapshot.view.record.snapshot, current.view.record.snapshot);
-  console.log('32 distinct slots (ms), max save / cold / warm / load:', Math.round(Math.max(...durations)),
-    Math.round(coldMs), Math.round(warmMs), Math.round(loadMs));
-  assert.ok(Math.max(...durations, coldMs, warmMs, loadMs) < 12_000, 'Stage folio timeout');
-}
-
-async function dice() {
-  const funds = current.view.record.snapshot.campaign.funds;
-  const send = payload => commit(payload, 'dice');
-  await send({type: 'deal'});
-  assert.deepEqual(current.view.dice.opponent.dice, [1, 1, 1, 1, 1]);
-  const bet = async () => {
-    for (let n = 0; n < 3 && current.view.dice.betting; n++) {
-      await send({type: 'bet', action: current.view.dice.betting.currentBet ? 'call' : 'check'});
-    }
-  };
-  await bet();
-  await send({type: 'toggle', index: 0});
-  const locked = current.view.dice.player.dice[0];
-  await send({type: 'public'});
-  assert.equal(current.view.dice.player.dice[0], locked);
-  await send({type: 'private', reroll: true});
-  await bet();
-  const table = current.view.dice;
-  assert.equal(table.phase, 'settled');
-  assert.equal(table.bankroll.player + table.bankroll.opponent, 1000);
-  await send({type: 'deal'});
-  await send({type: 'bet', action: 'fold'});
-  assert.equal(current.view.dice.winner, 'opponent');
-  assert.deepEqual(current.view.record.snapshot.campaign.funds, funds);
-  console.log('Dice: two streets, locked dice, settlement, next hand and fold passed');
+  await checkColdFolio(durations, oldest);
 }
 
 // Stop the old fixture before opening the offer. All prose and reading blocks
 // below must come from the packaged Stage agent and its journal.
+async function replayDirectorDrafts(ledger, pack) {
+  const {commissionFixture} = await load('game-application/testing/airp-commission-fixture');
+  const {formalHomeFixture} = await load('game-application/testing/airp-home-fixture');
+  const replayed = new Set();
+  for (const fixture of [await commissionFixture(30), await formalHomeFixture('action', 30), await formalHomeFixture('event', 30)]) {
+    const record = fixture.raw();
+    const director = record.airpDirector;
+    const {card, readSceneIds} = director.events.find(e => e.id === fixture.eventId);
+    const saved = ledger.mount(card.id, crypto.randomUUID(), {game:pack(record), dice:null});
+    const journal = saved.view.queries.memoryJournal;
+    assert.equal(journal.issues, undefined);
+    const blocks = journal.entries.filter(entry => entry.title === card.title)
+      .flatMap(entry => ledger.readReplay(saved, saved.checkpointId, entry.id).blocks);
+    const original = readSceneIds.flatMap(id => director.jobs.find(job => job.id === id).text.lines);
+    assert.ok(original.length, card.id);
+    assert.deepEqual(blocks.filter(block => block.speaker).map(block => block.text), original.map(line => line.text), card.id);
+    replayed.add(card.id);
+  }
+  assert.deepEqual(replayed, new Set(catalog.data.airpDirector.fixed.map(row => row.card.id)));
+  console.log('Three historical director drafts replayed from the Stage journal');
+}
+
 async function writer() {
   const {checkBindings, checkDelivery, checkLore} = await import('./lib/check-koma-writer.mjs');
   const {sampleModels} = await source('mock-models');
@@ -212,8 +305,9 @@ async function writer() {
   assert.ok(app.floorActions.includes('deliverSceneTurn'));
   await checkLore(directory, app, sceneLore);
   checkBindings(directory, ModelSettings);
+  await replayDirectorDrafts(ledger, pack);
 
-  const f = await commissionOffer(28);
+  const f = await commissionOffer(30);
   const state = {game:pack(f.raw()),dice:null};
   const payload = {eventId:f.eventId, locationId:'plaza'};
   const raw = samples.writer['abyssa-r8'];
@@ -246,6 +340,95 @@ async function writer() {
   assert.equal(entered.snapshot.activeZone.zoneTurn, 0);
   current = entered.snapshot;
   const command = request('openScene', {eventId: f.eventId});
+  const turn = app.agent.projectWriter(ledger.readCheckpoint(current.checkpointId), command,
+    samples.gm['ripple.elora.old-medicine-case'].input, app.readLoreCatalog());
+  const baseline = turn.decode(raw);
+  assert.equal(turn.decode(raw.replace('smile', '>_<')).value.lines[1].emotion, '>_<');
+  assert.throws(() => turn.decode(raw.replace('smile', 'wink')), /差分未授权/);
+  // Narrator has no expression differential; stray emotion attributes are stripped cleanly.
+  for (const emotion of ['neutral', 'smile', 'wry']) {
+    const carried = raw.replaceAll('<cue speaker="narrator"/>', `<cue speaker="narrator" emotion="${emotion}"/>`);
+    assert.deepEqual(turn.decode(carried), baseline);
+    assert.throws(() => turn.decode(carried.replace('艾洛拉把', '「别动。」艾洛拉把')), /第 1 框旁白夹带/);
+  }
+  // Pure Chinese dialogue (including short punctuation, Chinese parentheses, nested quotes, inline narrator terms,
+  // omitted repeated emotion inheriting prior actor state, 2 choices, quoted choices) all decode cleanly!
+  const pureChineseExtras = [
+    '<cue speaker="narrator"/>她嘴里念叨着「旧药箱」三个字，把布袋系紧。',
+    '<cue speaker="elora" emotion="smile"/>「……？」',
+    '<cue speaker="elora"/>「那个药箱（黄铜搭扣的）帮我留意一下吧。」',
+    '<cue speaker="elora" emotion="serious"/>「里面那句『请勿拆封』别碰。」',
+    '<suggest_close/>',
+    '<choice/>「交给我吧」', '<choice/>先问清楚位置', '<end/>',
+  ].join('\n');
+  const extrasDecoded = turn.decode(pureChineseExtras);
+  const paired = pureChineseExtras.replace(/<choice\/>(.+)/gu, '<choice>$1</choice>');
+  assert.deepEqual(turn.decode(paired.replaceAll('\n<', '<')), extrasDecoded);
+  assert.deepEqual(turn.decode(paired.replace('「交给我吧」', '\n「交给我吧」\n')), extrasDecoded);
+  assert.deepEqual(turn.decode(pureChineseExtras.replace('/>「', '/>\n「')), extrasDecoded);
+  assert.throws(() => turn.decode(paired.replace('先问清楚位置', '<cue speaker="kael"/>别动')));
+  assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'speaker="kael" speaker="elora"')));
+  assert.equal(turn.decode(paired.replace('她嘴里念叨着', '')).value.lines[0].text, '「旧药箱」三个字，把布袋系紧。');
+  assert.equal(extrasDecoded.value.lines[1].text, '「……？」');
+  assert.equal(extrasDecoded.value.lines[2].emotion, 'smile');
+  assert.equal(extrasDecoded.value.lines[2].text, '「那个药箱（黄铜搭扣的）帮我留意一下吧。」');
+  assert.equal(extrasDecoded.value.choices.length, 2);
+  // Accidental legacy bilingual lines still extract clean Chinese without leaking kana,
+  // while untranslated Japanese kana and broken planning tags are rejected!
+  const legacyBilingual = raw.replace(
+    '「下次巡守时，能帮我找找那只空药箱吗？」',
+    '「今度の見回りで、空の薬箱を探してもらえませんか？（下次巡守时，能帮我找找那只空药箱吗？）」',
+  );
+  for (const variant of [
+    legacyBilingual,
+    legacyBilingual.replace('吗？）」', '吗）？」'),
+    legacyBilingual.replace('（下次', '(下次').replace('吗？）」', '吗？)」'),
+    '<think>不可发布的记录</think>\n<planning>另一个记录</planning>\n' + raw,
+    raw.replaceAll('\n<', '<'),
+  ]) assert.deepEqual(turn.decode(variant), baseline);
+  for (const invalid of [
+    raw.replace('下次巡守时，能帮我找找那只空药箱吗？', '今度の見回りで、空の薬箱を探してもらえませんか？'),
+    legacyBilingual.replace('（下次', '（（下次'),
+    '<planning>未完成\n' + raw,
+  ]) assert.throws(() => turn.decode(invalid));
+  // Multi-actor independent emotion continuity, narrator no-emotion cue, and per-actor special isolation.
+  const { sceneWriter, displayReading } = await load('koma-app/writer');
+  const multi = sceneWriter({
+    scene: {
+      cardId: 'multi-test', form: 'vignette', eventId: f.eventId, sceneId: 'multi-scene',
+      locationId: 'plaza', playerName: 'kane', actorIds: ['elora', 'kororo'],
+      title: '广场晨谈', intent: '测试多人差分', situation: '{}', choices: [],
+    },
+    focus: '', lane: 'direct_writer', mode: 'continue', turn: 2, catalog: app.readLoreCatalog(),
+    priorTurns: [{
+      turn: 1,
+      lines: [
+        { speaker: 'elora', emotion: 'smile', text: '「早安。」' },
+        { speaker: 'kororo', emotion: 'wry', text: '「唔，真早啊。」' },
+      ],
+    }],
+  });
+  assert.ok(multi.preset.sequence.find(n => n.id === 'voice').text.includes('kane'));
+  const multiRaw = [
+    '<cue speaker="narrator"/>长椅旁的晨风拂过两人的衣摆。',
+    '<cue speaker="elora"/>「先清点药袋吧。」',
+    '<cue speaker="kororo"/>「诶——这么快就要开工吗？」',
+    '<cue speaker="narrator"/>柯萝萝打了个哈欠，艾洛拉已经把布袋摊开了。',
+    '<cue speaker="kororo" emotion="wink"/>「好啦好啦，看在队长的份上。」',
+    '<cue speaker="elora" emotion=">_<"/>「别拿法杖乱戳药瓶呀！」',
+    '<choice/>先帮艾洛拉扶住药袋', '<choice/>按住柯萝萝晃来晃去的法杖', '<end/>',
+  ].join('\n');
+  const multiDecoded = multi.decode(multiRaw);
+  assert.deepEqual(multiDecoded.value.lines.map(l => [l.speaker, l.emotion]), [
+    ['narrator', 'neutral'], ['elora', 'smile'], ['kororo', 'wry'],
+    ['narrator', 'neutral'], ['kororo', 'wink'], ['elora', '>_<'],
+  ]);
+  assert.deepEqual(displayReading('abyssa-r8', multiDecoded.value).map(b => b.cues.emotion),
+    [undefined, 'smile', 'wry', undefined, 'wink', '>_<']);
+  assert.equal(multi.decode(multiRaw.replace('<choice/>', '<suggest_close/>\n<choice/>')).mutation.payload.suggestedClose, true);
+  assert.equal(multi.decode(multiRaw.replace('<end/>', '<suggest_close/>\n<end/>')).mutation.payload.suggestedClose, true);
+  assert.throws(() => multi.decode(multiRaw.replace('speaker="elora" emotion=">_<"', 'speaker="elora" emotion="wink"')), /差分未授权/);
+  assert.throws(() => multi.decode(multiRaw.replace('speaker="kororo" emotion="wink"', 'speaker="kororo" emotion=">_<"')), /差分未授权/);
   const out = await ledger.execute(command);
   const events = ledger.journal.events(out.receipt.executionId);
   checkDelivery(events, out.snapshot, raw);
@@ -279,6 +462,21 @@ async function writer() {
   assert.deepEqual(ledger.readCheckpoint(saved.checkpointId).zone.turns[0].value, offer.value);
   console.log('GM → Writer, bilingual original, reading blocks, pending choices, replay, SQLite restart and forks passed');
 
+  // Reproduce a valid Elora glyph on a partially read turn, then exit and replay from disk.
+  mount('glyph', mock(paired.replace('smile', '>_<')));
+  await commit(payload, 'enterScene');
+  const opened = await commit({eventId:f.eventId}, 'openScene');
+  assert.deepEqual(ledger.journal.events(opened.executionId).filter(e => e.kind === 'model_start').map(e => e.data.role), ['gm','writer']);
+  for (const cursor of [0,1]) await commit({eventId:f.eventId, type:'advance', turn:1, cursor}, 'readScene');
+  const left = await commit({eventId:f.eventId, decision:'defer'}, 'leaveScene');
+  await commit({decisionId:left.result.decisionId}, 'localSceneSettlement');
+  db.close();
+  db = database(file);
+  ledger = new Ledger(db, app, info.release);
+  current = ledger.mount('glyph', 'restored');
+  const archived = unpack(ledger.readCheckpoint(current.checkpointId).game);
+  const read = archived.facts.find(f => f.payload.command?.type === 'airp-director-stage-read');
+  assert.deepEqual(read.payload.command.lines.map(l => l.emotion), ['neutral','>_<']);
   const both = ['gm','writer'];
   for (const [name, runner, roles] of [
     ['missing-gm', sampleModels({...samples,gm:{}}), ['gm']],
@@ -312,11 +510,15 @@ async function commission() {
   const { commissionFixture } = await load('game-application/testing/airp-commission-fixture');
   const { reduceAirpGameCommit } = await load('game-application/airp-game/commit');
   const { pack, unpack } = await load('koma-app/checkpoint');
-  const f = await commissionFixture(28);
+  const f = await commissionFixture(30);
   assert.equal(f.event().card.locationId, 'plaza');
   assert.deepEqual(f.raw().snapshot.campaign.clock, {day: 1, phase: 'dusk'});
   await f.accept();
   assert.equal(f.event().actionPhase, 2);
+  const missing = extension.apply({game: pack(f.raw()), dice: null}, 'play',
+    {type: 'start-expedition', ...f.departure}, undefined, undefined, crypto.randomUUID());
+  assert.equal(missing.result.error.code, 'command-not-available');
+  assert.match(missing.result.error.message, /出征安排/);
   const { id, packet } = await f.preparePlan();
   const { commissions, commissionRewardVersion } = packet.context.rules;
   assert.equal(commissionRewardVersion, 1);
@@ -367,7 +569,7 @@ async function commission() {
   assert.equal(record.airpDirector.events[0].binding.roomId, record.snapshot.run.state.run.roomIds[2][0]);
   assert.equal((await ledger.execute(departure)).receipt.replayed, true);
   assert.deepEqual(unpack(ledger.readCheckpoint(saved.checkpointId).game), issued);
-  console.log('Content 28 commission: proof, SQLite restart, fork, third-floor binding and replay passed');
+  console.log('Content 30 commission: proof, SQLite restart, fork, third-floor binding and replay passed');
 }
 
 // Compare D5 and the packaged reducer until the last fixture-driven scene,
@@ -434,13 +636,14 @@ async function routes() {
     const historical = route === 'old-manor.first-clear';
     // Only the pre-unified opening allowed this first-clear route. Use the
     // original command shape, without patching ownership or progression.
-    const f = await formalAirpFixture(route, 28, {
+    const f = await formalAirpFixture(route, catalog.ref.contentVersion, {
       type: 'select-game-start', startAt: 'hub', ...(historical ? {} : {openingFlowVersion: 1}),
     });
     const state = await playRoute(f, outcome);
     if (!historical) continue;
     current = ledger.mount('manor', 'manor-mount', state);
-    await memory(nextD5PlayCommand);
+    if (legacyRoutes) await memory(nextD5PlayCommand);
+    else await returnFromManor();
 
     const growth = 'event.growth.eustice.lv3';
     const firstClear = current.view.record.snapshot.campaign.settlements.at(-1);
@@ -454,7 +657,7 @@ async function routes() {
     f.database.records.set(record.head.saveId, record);
     await f.flow.sync();
     Object.assign(f.departure, {routeId: 'old-manor.maintenance', runId: 'formal-run:2',
-      itemIds: [], supplyQuantities: {}});
+      itemIds: []});
     const patrol = await playRoute(f, 'extracted');
     const {projectGMShare, validateGMShares} = await load('game-application/airp-game/gm-share');
     const replay = unpack(patrol.game);
@@ -476,6 +679,162 @@ async function claimStory(eventId, basisId) {
   const sessionId = current.view.record.snapshot.campaign.activeStoryId;
   await commit({type: 'advance-story', sessionId, step: 0, choice: 'skip'});
   await commit({type: 'complete-story', sessionId});
+}
+
+async function checkChapter() {
+  const {sampleModels} = await source('mock-models');
+  const {nextD5PlayCommand} = await load('game-application/testing/d5-playthrough');
+  const {unpack} = await load('koma-app/checkpoint');
+  const {projectDailyContext} = await load('koma-app/daily');
+  const {projectAbyssaVfs} = await load('koma-app/vfs');
+  const reef = 'tide-reef.ordinary', manor = 'old-manor.first-clear', patrol = 'old-manor.maintenance';
+  const gift = catalog.data.progression.gift.eventId;
+  const campaign = () => current.view.record.snapshot.campaign;
+  const progress = () => current.view.queries.progression;
+  const record = () => unpack(ledger.readCheckpoint(current.checkpointId).game);
+  const selection = routeId => ({type:'start-expedition', routeId, runId:crypto.randomUUID(), partyIds:catalog.data.initialParty, itemIds:[]});
+  function check(stage, available) {
+    const {chapter} = progress();
+    assert.equal(chapter.stage, stage);
+    const growth = projectAbyssaVfs(record()).find(node => node.path === '/party/growth');
+    assert.deepEqual(growth.read[2]().chapter, chapter);
+    assert.deepEqual(growth.persist().chapter, chapter);
+    assert.equal(current.view.queries.archive.sealLevel, chapter.sealLevel);
+    const journey = current.view.queries.journey;
+    assert.deepEqual(journey.destinations.filter(d => d.available).map(d => d.routeId).sort(), [...available].sort());
+    if (available.length) assert.equal(journey.defaultRouteId, available[0]);
+  }
+  async function reject(command) {
+    const {receipt} = await ledger.execute(request('play', command));
+    assert.equal(receipt.result.ok, false, JSON.stringify(command));
+    assert.equal(receipt.checkpointId, current.checkpointId);
+  }
+  // Run each tactical step through the shipped reducer; mount the resulting
+  // unmodified checkpoint for a real ledger settlement, restart and branch.
+  async function trip(routeId, outcome) {
+    await commit(selection(routeId));
+    let state = ledger.readCheckpoint(current.checkpointId);
+    let step = 0;
+    while (state.game.snapshot.run.state.node !== 'finished') {
+      const cmd = nextD5PlayCommand(catalog, state.game, outcome === 'wipe');
+      if (cmd.type === 'choose-exit' && outcome === 'extracted') cmd.choice = 'leave';
+      const result = extension.apply(state, 'play', cmd, undefined, undefined, crypto.randomUUID());
+      assert.ok(result.result.ok, JSON.stringify([cmd, result.result.error]));
+      state = result.state;
+      assert.ok(++step < 700);
+    }
+    current = ledger.mount(crypto.randomUUID(), crypto.randomUUID(), state);
+    await commit(nextD5PlayCommand(catalog, current.view.record));
+    const terminal = campaign().settlements.at(-1);
+    assert.equal(terminal.outcome, outcome);
+    console.log('Chapter', routeId, outcome, step, progress().chapter.stage);
+    return terminal.id;
+  }
+  ledger = new Ledger(db, extension, info.release, sampleModels(samples));
+  await start('hub');
+  check('reef', [reef]);
+  assert.deepEqual(projectDailyContext(record()).daily.patrolTargets, []);
+  await reject(selection(manor));
+  await reject(selection(patrol));
+  await commit({}, 'planDay');
+  assert.equal(current.view.mansion.dayPlanned, true);
+  const origin = current.sessionId;
+  const beforeReef = slot('save', '2', null);
+  for (const outcome of ['extracted','wipe']) {
+    const basisId = await trip(reef, outcome);
+    check('reef', [reef]);
+    assert.equal(progress().chapter.reefClears, 0);
+    await reject({type:'begin-story', eventId:gift, basisId});
+    current = ledger.mount(origin, crypto.randomUUID());
+    // The origin is at departure. Restore the pre-departure checkpoint below.
+    slot('load', '2', beforeReef.version, {fork:true});
+  }
+  const first = await trip(reef, 'cleared');
+  check('gift', [reef]);
+  assert.equal(current.view.mansion.hasRequiredStory, true);
+  assert.equal(progress().events.find(e => e.eventId === gift).basisId, first);
+  await reject(selection(manor));
+  await claimStory('event.growth.eustice.lv2', first);
+  await reject({type:'begin-story', eventId:'event.growth.eustice.lv3', basisId:first});
+  await commit({type:'begin-story', eventId:gift, basisId:first});
+  await commit({type:'advance-story', sessionId:campaign().activeStoryId, step:0, choice:'later'});
+  await trip(reef, 'cleared');
+  check('gift', [reef]);
+  await reject(selection(manor));
+  await claimStory(gift, first);
+  await reject({type:'begin-story', eventId:gift, basisId:first});
+  check('manor', [manor, reef]);
+  const beforeManor = slot('save', '2', null);
+  const base = current.sessionId;
+  for (const outcome of ['extracted','wipe']) {
+    await trip(manor, outcome);
+    check('manor', [manor, reef]);
+    assert.equal(campaign().manor.takeover, null);
+    current = ledger.mount(base, crypto.randomUUID());
+    slot('load', '2', beforeManor.version, {fork:true});
+  }
+  await trip(manor, 'cleared');
+  const pending = current.sessionId;
+  db.close();
+  if (process.env.ABYSSA_STAGE_HANDOFF) {
+    const target = resolve(process.env.ABYSSA_STAGE_HANDOFF);
+    await mkdir(target, {recursive:true});
+    await cp(file, resolve(target, 'stage.sqlite'), {force:false, errorOnExist:true});
+  }
+  db = database(file);
+  ledger = new Ledger(db, extension, info.release);
+  current = ledger.mount(pending, crypto.randomUUID());
+  check('return', []);
+  assert.equal(current.view.route, 'battle');
+  assert.equal(current.view.mansion.canPlanDay, false);
+  await reject(selection(patrol));
+  await reject(selection(reef));
+  await reject({type:'advance-phase'});
+  await returnFromManor();
+  check('patrol', [patrol, reef]);
+  assert.equal(progress().chapter.sealLevel, 1);
+  if (current.view.mansion.dayPlanned) await commit({type:'advance-phase'});
+  assert.equal(current.view.mansion.day, 2);
+  assert.ok(projectDailyContext(record()).daily.patrolTargets.length);
+  await reject(selection(manor));
+  const claim = campaign().chapterClaim;
+  const basisId = await trip(patrol, 'extracted');
+  await claimStory('event.growth.eustice.lv3', basisId);
+  assert.deepEqual(campaign().chapterClaim, claim);
+  check('patrol', [patrol, reef]);
+  console.log('Chapter preparation, first clear, return, patrol and growth passed');
+}
+
+async function returnFromManor() {
+  const campaign = () => current.view.record.snapshot.campaign;
+  const terminalId = campaign().manor.story.terminalId;
+  assert.equal(campaign().chapterClaim, null);
+  assert.ok(!campaign().availableCharacterIds.includes('marietta'));
+  const before = slot('save', '1', null);
+  for (const choice of ['continue', 'skip']) {
+    if (choice === 'skip') slot('load', '1', before.version, {fork:true});
+    while (campaign().manor.story.status === 'pending') {
+      assert.equal(campaign().chapterClaim, null);
+      await commit({type:'acknowledge-story', terminalId, step:campaign().manor.story.step, choice});
+    }
+    assert.equal(campaign().chapterCompletion.terminalId, terminalId);
+    assert.equal(campaign().chapterClaim.completionId, campaign().chapterCompletion.id);
+    if (chapter) assert.equal(current.view.queries.archive.sealLevel, 1);
+    assert.equal(campaign().availableCharacterIds.filter(id => id === 'marietta').length, 1);
+    assert.equal(campaign().memory, null);
+    assert.equal(current.view.queries.memory.canBegin, false);
+    for (const cmd of [{type:'begin-memory',chapterId:catalog.data.progression.chapter.id},
+      {type:'acknowledge-story',terminalId,step:0,choice:'skip'}]) {
+      const rejected = await ledger.execute(request('play', cmd));
+      assert.equal(rejected.receipt.result.ok, false);
+      assert.equal(rejected.receipt.checkpointId, current.checkpointId);
+    }
+  }
+  if (!chapter) {
+    await claimStory('event.demo.preparation-gift', terminalId);
+    await claimStory('event.growth.eustice.lv2', terminalId);
+  }
+  console.log('First-clear return, full read / skip branches, one claim and retired memory battle passed');
 }
 
 async function memory(nextCommand) {
@@ -539,17 +898,25 @@ async function acceptance() {
   assert.equal(current.view.route, 'battle');
   console.log('Prologue and morning passed', shots.length, opening.lastStep + 1);
   await start('hub');
-  checkPatrolAccess();
+  checkOpeningAccess();
   const {record, queries} = current.view;
   assert.equal(record.snapshot.campaign.funds.party, 4400);
   assert.equal(queries.memoryJournal.entries.length, 2);
   const entry = queries.memoryJournal.entries[0];
   assert.equal(entry.blocks.length, 0);
   assert.ok(ledger.readReplay(current, current.checkpointId, entry.id).blocks.length);
-  const blocked = await ledger.execute(request('play', {type: 'start-expedition', runId: 'unplanned',
-    routeId: 'old-manor.maintenance', partyIds: catalog.data.initialParty, itemIds: []}));
-  assert.equal(blocked.receipt.result.error.code, 'command-not-available');
-  assert.equal(blocked.receipt.checkpointId, current.checkpointId);
+  assert.equal(record.snapshot.campaign.funds.public, 0);
+  assert.equal(record.snapshot.campaign.tutorial.reason, 'player-skipped');
+  assert.deepEqual(record.snapshot.campaign.supplies.map(s => [s.definitionId, s.charges]), [['item.ward', 1]]);
+  assert.equal(queries.shop.firstVisit, null);
+  const hub = ledger.readCheckpoint(current.checkpointId);
+  const direct = extension.apply(hub, 'play', {type: 'start-expedition', runId: 'unplanned',
+    routeId: queries.journey.defaultRouteId, partyIds: catalog.data.initialParty, itemIds: []}, undefined, undefined, crypto.randomUUID());
+  assert.ok(direct.result.ok, JSON.stringify(direct.result));
+  assert.deepEqual(direct.state.game.snapshot.run.state.run.supplies.map(s => [s.definitionId,s.charges]),
+    [['item.food',4], ['item.potion',2]]);
+  await assert.rejects(ledger.execute(request('dice', {type: 'deal'})));
+  assert.equal(ledger.view(current.sessionId).checkpointId, current.checkpointId);
   const origin = current;
   const stored = JSON.parse(db.prepare('SELECT stateJson FROM checkpoints WHERE id=?').get(origin.checkpointId).stateJson);
   assert.ok(!('commits' in stored.game));
@@ -564,19 +931,22 @@ async function acceptance() {
   assert.equal(noted.note, '清晨');
   assert.throws(() => slot('delete', '1', first.version));
   assert.equal(slot('delete', '1', noted.version), undefined);
-  const buy = request('play', {type: 'purchase-product', shopId: 'shop.mansion', productId: 'product.item.potion',
+  const buy = request('play', {type: 'purchase-product', shopId: 'shop.mansion', productId: 'product.item.ward',
     quantity: 1, day: 1, quoteVersion: 1, scheduleVersion: 1});
   const result = await ledger.execute(buy);
   current = result.snapshot;
-  assert.equal(current.view.record.snapshot.campaign.funds.party, 4140);
+  assert.equal(current.view.record.snapshot.campaign.funds.party, 4000);
   assert.equal((await ledger.execute(buy)).receipt.replayed, true);
   await assert.rejects(async () => ledger.execute({...buy, clientRequestId: crypto.randomUUID()}));
-  await commit({type: 'facility-build', roomId: 'kitchen', fromLevel: 1, quotedCost: 200000});
-  assert.equal(current.view.record.snapshot.campaign.funds.public, 300000);
+  const cut = await ledger.execute(request('play', {type: 'facility-build', roomId: 'kitchen', fromLevel: 1, quotedCost: 200000}));
+  assert.equal(cut.receipt.result.ok, false);
+  assert.equal(cut.receipt.checkpointId, current.checkpointId);
   for (let i = 0; i < 4; i++) await commit({type: 'advance-phase'});
-  const facilities = current.view.record.snapshot.campaign.facilities;
-  assert.equal(facilities.levels.kitchen, 2);
-  await commit({type: 'facility-collect', roomId: 'kitchen', batchId: facilities.batches.kitchen.id, quantity: 2});
+  const {campaign} = current.view.record.snapshot;
+  assert.equal(campaign.facilities, undefined);
+  assert.equal(campaign.funds.public, 0);
+  assert.deepEqual(campaign.shop.offers, []);
+  assert.equal(campaign.supplies.find(s => s.definitionId === 'item.ward').charges, 2);
   await commit({type: 'purchase-product', shopId: 'shop.mansion', productId: 'product.equipment.iron-bracer',
     day: 2, quantity: 1, quoteVersion: 1, scheduleVersion: 1});
   const item = current.view.record.snapshot.campaign.inventory.at(-1);
@@ -584,7 +954,6 @@ async function acceptance() {
   const target = equipmentTargets(catalog.data, 'kael', catalog.data.equipment[item.definitionId])[0].id;
   await commit({type: 'equip-equipment', instanceId: item.instanceId, ownerId: 'kael', targetFaceId: target});
   await commit({type: 'unequip-equipment', instanceId: item.instanceId, ownerId: 'kael'});
-  await dice();
   for (let i = 4; i < 32; i++) await commit({type: 'advance-phase'});
   assert.equal(current.view.record.snapshot.campaign.clock.day, 9);
   slot('save', '2', slot('list', '2').version);
@@ -602,24 +971,43 @@ async function acceptance() {
   ledger = new Ledger(db, extension, info.release);
   current = ledger.mount('hub', 'after-restart');
   assert.deepEqual(current.view, day9.view);
-  console.log('Starts, replay, guard, 32 slots, purchases, construction, day 9, fork and SQLite restart passed');
+  console.log('Starts, replay, guard, 32 slots, purchases, automatic supplies, retired actions, day 9, fork and SQLite restart passed');
 }
 
 async function daily() {
   const { checkDaily } = await import('./lib/check-koma-daily.mjs');
   const { sampleModels } = await source('mock-models');
-  await checkDaily({ directory, file, loadApp, database, Ledger, sampleModels, load });
+  const {mockModels} = await source('model-fixture.test-support');
+  await checkDaily({ directory, file, loadApp, database, Ledger, sampleModels, mockModels, load });
 }
 
 async function scene() {
   const { checkScene } = await import('./lib/check-koma-scene.mjs');
   const { sampleModels } = await source('mock-models');
   const { mockModels, currentTask, response } = await source('model-fixture.test-support');
-  await checkScene({ directory, file, loadApp, database, Ledger, sampleModels, mockModels, currentTask, response, load });
+  const { runAgent } = await source('agent');
+  const { workingMemory } = await source('working-memory');
+  const timeline = await source('timeline');
+  await checkScene({ directory, file, loadApp, database, Ledger, sampleModels, mockModels, currentTask, response, runAgent, load, workingMemory, timeline });
 }
 
 try {
-  if (process.argv.includes('--writer')) await writer();
+  if (chapter && process.argv.length === 3) {
+    await checkChapter();
+  } else if (process.argv.includes('--story')) {
+    const { checkStory } = await import('./lib/check-koma-story.mjs');
+    const { sampleModels } = await source('mock-models');
+    await checkStory({ directory, database, Ledger, extension, info, catalog, sampleModels, samples, load, checkpointSizes });
+  } else if (process.argv.includes('--expedition')) {
+    const { checkExpedition } = await import('./lib/check-koma-expedition.mjs');
+    const { sampleModels } = await source('mock-models');
+    await checkExpedition({ directory, database, Ledger, extension, info, catalog, sampleModels, samples, load });
+  } else if (process.argv.includes('--switch')) {
+    const {checkSwitch} = await import('./lib/check-koma-switch.mjs');
+    await start('hub');
+    await checkSwitch(await load('koma-app/runtime'), current, info.release);
+  } else if (process.argv.includes('--capacity')) await capacity();
+  else if (process.argv.includes('--writer')) await writer();
   else if (process.argv.includes('--daily')) await daily();
   else if (process.argv.includes('--scene')) await scene();
   else if (process.argv.includes('--commission')) await commission();
@@ -634,6 +1022,7 @@ try {
   }
 } finally {
   await vite.close();
+  await stageSource.unregister();
   db.close();
   await rm(directory, {recursive: true, force: true});
 }

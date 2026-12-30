@@ -32,13 +32,13 @@ function nodeReads(record: D5GameRecord, head: HeadRef): GMShare["reads"] {
     if (!node.reads.length) return [];
     if (node.planId !== plan.id) return fail("Read node belongs to a different plan");
     const frame = plan.frames.find(f => f.inputHash === plan.prepared?.inputHash);
-    if (!frame || !node.frame || !node.text) return fail("Read node lacks its original plan/frame/text");
+    if (!frame || !node.frame && !node.stage || !node.text) return fail("Read node lacks its original plan/frame/text");
     return node.reads.flatMap((readHead, index) => {
       if (!within(readHead, head, copyOriginHeads(record))) return [];
       const line = node.text!.lines[index];
       if (!line) return fail("Read cursor exceeds original text");
       return [{ sourceId: `read:${node.id}:${index}`, sceneId: node.id, runId: frame.context.rules.departure.runId,
-        text: `${line.speaker}：${line.text}`, knownBy: line.speaker === "narrator" ? ["kael"] : ["kael", ...Object.keys(node.frame!.scene.actors)], head: readHead }];
+        text: `${line.speaker}：${line.text}`, knownBy: line.speaker === "narrator" ? ["kael"] : ["kael", ...(node.stage ? node.node.actorIds : Object.keys(node.frame!.scene.actors))], head: readHead }];
     });
   }));
 }
@@ -194,7 +194,7 @@ export function validateGMShares(record: D5GameRecord): void {
 function validatePlanOriginal(job: ExpeditionJob, frameIndex: number, proposal: v.ExpeditionPlanProposal) {
   const frame = job.frames[frameIndex];
   const attempts = job.attempts.filter(a => a.frame === frameIndex && a.status === "succeeded" && a.output !== null);
-  if (!attempts.some(a => a.stage === "plan" && equal(v.parseExpeditionPlan(correctionEnvelope(v.parseJson(a.output!), !!frame.context.gmContext?.memoryContext)), proposal))) fail("Plan lacks its original successful response");
+  if (!job.stageRequestId && !attempts.some(a => a.stage === "plan" && equal(v.parseExpeditionPlan(correctionEnvelope(v.parseJson(a.output!), !!frame.context.gmContext?.memoryContext)), proposal))) fail("Plan lacks its original successful response");
   const review = attempts.filter(a => a.stage === "review").map(a => v.parseExpeditionThemeReview(v.parseJson(a.output!))).find(r => r.proposalHash === expeditionPlanHash(proposal));
   if (expeditionReviewRequired(proposal) && !review) fail("Adopted proposal lacks its successful theme review");
   validateExpeditionPlan(frame.context.rules, proposal, frame.inputHash, review);

@@ -25,6 +25,8 @@ export type ExpeditionAttempt = {
   status: "running" | "succeeded" | "failed" | "interrupted"; outcomeUnknown: boolean;
 };
 export type ExpeditionJob = {
+  /** Stage owns model attempts and usage. D5 retains the accepted tool submission. */
+  stageRequestId?: string;
   memoryCorrections?: import("../airp-memory/contracts").MemoryCorrection[];
   id: string; frames: ExpeditionFrame[]; attempts: ExpeditionAttempt[];
   status: "pending" | "running" | "review" | "ready" | "failed" | "stale" | "accepted" | "cancelled" | "started";

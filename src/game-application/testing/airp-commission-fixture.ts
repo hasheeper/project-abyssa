@@ -7,12 +7,12 @@ import { emptyUsage } from "../airp-generation/contracts";
 import { directorConfiguration } from "../../game-runtime/airp-director-configuration";
 
 /** The original content 24 flow and the unified content 28 opening share the same mock outputs. */
-export async function commissionOffer(contentVersion: 24 | 28 = 28) {
+export async function commissionOffer(contentVersion: 24 | 28 | 29 | 30 = 28) {
   const f = await formalAirpFixture("old-manor.maintenance", contentVersion,
-    contentVersion === 28 ? {type: "select-game-start", startAt: "hub", openingFlowVersion: 1} : undefined);
+    contentVersion >= 28 ? {type: "select-game-start", startAt: "hub", openingFlowVersion: 1} : undefined);
   await f.flow.sync();
-  if (contentVersion === 28) {
-    await f.send(directorConfiguration(28, directorTestMaterial(8)));
+  if (contentVersion >= 28) {
+    await f.send(directorConfiguration(contentVersion, directorTestMaterial(8)));
   } else {
     await f.send({type: "airp-director-configure", material: directorTestMaterial(), lowMaterial: lowR8Source, lowReadVersion: 6, lowContextVersion: 21});
   }
@@ -23,7 +23,7 @@ export async function commissionOffer(contentVersion: 24 | 28 = 28) {
   return {...f, eventId, event, wf};
 }
 
-export async function commissionFixture(contentVersion: 24 | 28 = 24) {
+export async function commissionFixture(contentVersion: 24 | 28 | 29 | 30 = 24) {
   const {wf, ...f} = await commissionOffer(contentVersion);
   const {eventId} = f;
   await f.send({type: "airp-director-open", eventId});

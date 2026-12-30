@@ -5,10 +5,10 @@ import { directorTestMaterial } from "./airp-director-fixture";
 import { directorConfiguration } from "../../game-runtime/airp-director-configuration";
 
 /** Synthetic completed mansion dialogue, committed through the formal AIRP commands. */
-export async function formalHomeFixture(kind: "event" | "action" = "event") {
-  const f = await formalAirpFixture(undefined, 28);
+export async function formalHomeFixture(kind: "event" | "action" = "event", contentVersion: 28 | 29 | 30 = 28) {
+  const f = await formalAirpFixture(undefined, contentVersion);
   await f.flow.sync();
-  await f.send(directorConfiguration(28, directorTestMaterial(8)));
+  await f.send(directorConfiguration(contentVersion, directorTestMaterial(8)));
   const workflow = { read: async () => f.raw(), send: f.send };
   await directorPlan(workflow, { kind: "fixed", definitionId: kind === "action" ? "ripple.elora.watch-note" : "ripple.kororo.quiet-cup" });
   await f.send({ type: "advance-phase" });

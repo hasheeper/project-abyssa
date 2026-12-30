@@ -9,15 +9,28 @@ export const directorDay = (phase: number) => Math.floor(phase / 4) + 1;
 export const directorHash = (value: unknown) => sha256(v.canonicalJson(value));
 export function directorActorLocation(capabilities: DirectorCapabilities, world: DirectorWorld, actorId: string, phase = world.phase): string | null {
   if (!world.eligible || !world.availableActorIds.includes(actorId) || world.occupiedActorIds.includes(actorId)) return null;
-  return capabilities.locations[actorId]?.[phases[phase % 4]] ?? null;
+  const slot = phases[phase % 4];
+  const meeting = world.schedule?.meetings.find(m => m.phase === phase && m.actorIds.includes(actorId));
+  if (meeting) return meeting.locationId;
+  const override = directorDay(phase) === directorDay(world.phase)
+    ? world.schedule?.overrides.find(row => row.actorId === actorId && row.slot === slot) : undefined;
+  return override?.locationId ?? capabilities.locations[actorId]?.[slot] ?? null;
 }
-export function validateDirectorCapability(card: DirectorCard, c: DirectorCapabilities) {
+
+function checkAccess(actorId: string, locationId: string) {
+  if ((locationId === "abyssa" || locationId === "array") && actorId !== "abyssa" && actorId !== "marietta")
+    v.invalid("director.location", "魔王寝室与结界核心仅限艾比希斯及玛丽埃塔");
+}
+
+export function validateDirectorCapability(card: DirectorCard, c: DirectorCapabilities, dynamic = false) {
   const actors = [card.giverId, ...card.actorIds, ...card.actions.map(a => a.actorId)];
   if (actors.some(id => !c.actorIds.includes(id))) v.invalid("director.actors", "Participant is outside the executable cast");
   if ([card.locationId, ...card.actions.map(a => a.locationId)].some(id => !c.locationIds.includes(id))) v.invalid("director.location", "Unknown playable location");
   if (card.objectIds.some(id => !c.objectIds.includes(id))) v.invalid("director.objects", "Unknown stable object or promise");
+  if (dynamic) for (const id of card.actorIds) checkAccess(id, card.locationId);
   for (const a of card.actions) {
-    if (!Object.values(c.locations[a.actorId] ?? {}).includes(a.locationId)) v.invalid("director.action.location", "Actor never meets at this location");
+    if (dynamic) checkAccess(a.actorId, a.locationId);
+    else if (!Object.values(c.locations[a.actorId] ?? {}).includes(a.locationId)) v.invalid("director.action.location", "Actor never meets at this location");
     if (a.kind === "patrol") {
       const objective = c.objectives[a.objectiveId];
       if (!objective) v.invalid("director.objective", "No authored executable patrol target");
@@ -54,11 +67,11 @@ export function validateDirectorPlan(input: {
       card = parseDirectorCard(followup.card);
       if (card.actions.length || card.form !== "vignette") v.invalid("director.followup", "A followup cannot reissue a task");
     } else card = parseDirectorCard(entry.source.card);
-    validateDirectorCapability(card, c);
+    validateDirectorCapability(card, c, !!w.schedule);
     if (card.actorIds.some(id => !w.availableActorIds.includes(id))) v.invalid("director.actors", "A story card does not unlock its participants");
     if (entry.basisIds.some(id => !w.sourceIds.includes(id))) v.invalid("director.basis", "Unknown, unread, or invalid planning source");
     if (entry.fromPhase < w.phase || directorDay(entry.fromPhase) !== p.day || directorDay(entry.throughPhase) !== p.day) v.invalid("director.window", "A plan cannot invent past windows or schedule beyond this day");
-    if (!Array.from({length: entry.throughPhase - entry.fromPhase + 1}, (_, i) => entry.fromPhase + i).some(phase => directorActorLocation(c, w, card.giverId, phase) === card.locationId)) v.invalid("director.window", "Giver and scene never meet within this window");
+    if (!w.schedule && !Array.from({length: entry.throughPhase - entry.fromPhase + 1}, (_, i) => entry.fromPhase + i).some(phase => directorActorLocation(c, w, card.giverId, phase) === card.locationId)) v.invalid("director.window", "Giver and scene never meet within this window");
     if (!parentId && (w.uniqueCompletedIds.includes(card.id) || card.actions.some(a => a.kind === "patrol" && w.uniqueCompletedIds.includes(a.objectiveId)))) v.invalid("director.unique", "Unique event or objective is already completed");
     const blocked = w.themes.filter(t => t.untilPhase === null || w.phase < t.untilPhase);
     if (blocked.some(t => t.sourceId !== parentId && (t.key === card.themeKey || card.objectIds.some(id => t.objectIds.includes(id))))) v.invalid("director.theme", "Theme or stable promise is occupied or cooling down");
@@ -68,6 +81,33 @@ export function validateDirectorPlan(input: {
     const entry = entries[i];
     if (entry.card.id === other.card.id || entry.card.themeKey === other.card.themeKey || entry.card.objectIds.some(id => other.card.objectIds.includes(id))) v.invalid("director.theme", "Two entries cannot reserve the same event or promise");
     if (entry.card.giverId === other.card.giverId && Math.max(entry.fromPhase, other.fromPhase) <= Math.min(entry.throughPhase, other.throughPhase)) v.invalid("director.window", "Overlapping entrances for the same actor");
+  }
+  if (w.schedule) {
+    // One physical presence per actor and slot, including co-stars and earlier invitations.
+    const occupied = new Map<string, string>();
+    const reserve = (actorId: string, phase: number, locationId: string, idle = false) => {
+      const key = `${actorId}:${phase}`;
+      if (!c.actorIds.includes(actorId) || !w.availableActorIds.includes(actorId) || w.occupiedActorIds.includes(actorId))
+        v.invalid("director.actors", "角色当前不在馆内");
+      if (occupied.has(key) && (!idle || occupied.get(key) !== locationId))
+        v.invalid("director.window", "同一时段角色已有其他安排");
+      occupied.set(key, locationId);
+    };
+    for (const meeting of w.schedule.meetings) {
+      for (const id of meeting.actorIds) reserve(id, meeting.phase, meeting.locationId);
+    }
+    for (const entry of entries) {
+      for (let at = entry.fromPhase; at <= entry.throughPhase; at++)
+        for (const id of entry.card.actorIds) reserve(id, at, entry.card.locationId);
+    }
+    for (const {actorId, slot, locationId} of p.scheduleOverrides ?? []) {
+      const at = (p.day - 1) * 4 + phases.indexOf(slot);
+      if (at < w.phase || !c.locationIds.includes(locationId)) v.invalid("director.schedule", "请选择剩余时段和可用房间");
+      checkAccess(actorId, locationId);
+      reserve(actorId, at, locationId, true);
+    }
+  } else if (p.scheduleOverrides || p.morningNote !== undefined) {
+    v.invalid("director.schedule", "当前存档不支持动态作息");
   }
   const focus = entries.filter(e => e.card.load === "focus"), light = entries.filter(e => e.card.load === "light");
   if (b.publishedIds.length + entries.length > DIRECTOR_LIMITS.dailyNew || b.focusIds.length + focus.length > DIRECTOR_LIMITS.dailyFocus || b.lightIds.length + light.length > DIRECTOR_LIMITS.dailyLight) v.invalid("director.budget", "Shared daily capacity exceeded");

@@ -22,6 +22,13 @@ export function gameGrants(ledger: Pick<SettlementLedger, "policy" | "receipts">
     return grants;
   });
 }
+/** A pending physical handover reserves the remaining event affinity for the result. */
+export function stageSceneGrants(ledger: Pick<SettlementLedger, "policy" | "receipts">, actorIds: string[],
+  scope: import("../../game-core/contracts").SettlementScope, pendingDelivery: boolean) {
+  const grants = gameGrants(ledger, actorIds, scope.boundaryId, scope.eventId, scope.kind === "event", true);
+  return scope.kind === "run" && pendingDelivery ? grants.filter(g => g.kind !== "affinity") : grants;
+}
+
 export function gameNodeGrants(ledger: SettlementLedger, job: NodeJob) {
   return gameGrants(ledger, job.node.actorIds, job.id, job.node.link?.kind === "commission" ? job.node.link.eventId : null);
 }

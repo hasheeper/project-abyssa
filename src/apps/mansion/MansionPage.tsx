@@ -10,6 +10,7 @@ import {
 } from "react";
 import { AbyssaProvider } from "../../shared/ui/primitives/AbyssaProvider";
 import { IconButton } from "../../shared/ui/primitives/IconButton";
+import { RpgHexButton } from "../../shared/ui/primitives/RpgHexButton";
 import { Nameplate } from "../../shared/ui/primitives/Nameplate";
 import type { RpActor, RpMessage } from "../../shared/ui/patterns/RpScene";
 import { Stage } from "../../shared/stage";
@@ -49,7 +50,7 @@ import { useMansionEstate } from "./useMansionEstate";
 import { GameProvider, GameGate, useGameSession, useGameState } from "../../game-client/react";
 import { AirpStory } from "../../game-client/AirpStory";
 import { DirectorScene } from "../../game-client/airp-director/DirectorScene";
-import { useMansionDirector, useMansionOverlayState } from "../../game-client/airp-director/mansion-port";
+import { useMansionDirector, useMansionOverlayState, useSceneBlock } from "../../game-client/airp-director/mansion-port";
 import { gameHref, recordLocator } from "../../game-client/navigation";
 import { CampaignPanel } from "../../game-client/CampaignPanel";
 import { GrowthStory } from "../../game-client/GrowthStory";
@@ -99,7 +100,7 @@ function MansionEntry() {
 function MansionScene({suspended = false}: {suspended?: boolean}) {
   const game = useGameState();
   const session = useGameSession();
-  const [weather,setWeather]=useState<MansionWeather>("clear");
+  const [previewWeather,setWeather]=useState<MansionWeather>("clear");
   const [growthReview,setGrowthReview] = useState<string|null>(null);
   const [growthNotice,setGrowthNotice] = useState<string|null>(null);
   const [reportView, setReportView] = useState<CampaignReportView | null>(null);
@@ -107,6 +108,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   const [reportsPresented, setReportsPresented] = useState({journal: false, preparation: false});
   const utilityPresented = stockPresented || reportsPresented.journal || reportsPresented.preparation;
   const campaign = game.record?.schemaVersion===4 ? game.record.snapshot.campaign : null;
+  const isV2PassiveEstate = game.record?.schemaVersion === 4 && game.record.contentRef.contentVersion >= 29;
   const growthSession = campaign?.stories.find(s=>s.id===campaign.activeStoryId && growthStories[s.eventId]);
   const growthEventId = growthReview ?? growthSession?.eventId;
   useEffect(() => { if (growthEventId || suspended) setReportView(null); }, [growthEventId, suspended]);
@@ -148,21 +150,26 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
     inventoryEntries,
     stockTotal
   } = estate;
+  const sceneBlock = useSceneBlock();
+  const director = useMansionDirector(game.record, session);
+  const {daily} = director;
+  const weather = daily?.weather ?? previewWeather;
+  const next = daily ? {day: Math.floor(daily.nextPhase / 4) + 1, phase: MANSION_PHASES[daily.nextPhase % 4].id} : estate.time?.next;
+  const confirmation = useRef<HTMLDialogElement>(null);
   const presentation = useMansionPresentation({
     weather,
     clock: {day: estate.day, phase: estate.phase},
-    next: estate.time?.next ?? null,
-    canAdvance: game.status === "ready" && !!estate.time && !estate.time.blocked && !activeCharacterId && !growthEventId && !stockOpen && !reportView,
+    next: next ?? null,
+    canAdvance: !sceneBlock && game.status === "ready" && !!estate.time && !estate.time.blocked && !activeCharacterId && !growthEventId && !stockOpen && !reportView,
     suspended,
     sceneRef: viewportRef,
-    advance: estate.advancePhase,
+    advance: daily?.advance ?? estate.advancePhase,
     refresh: async () => {
       await session.refresh();
       if (session.getSnapshot().status !== "ready") throw Error("读取进度尚未完成");
     }
   });
   const {day, phase} = presentation.clock;
-  const director = useMansionDirector(game.record, session);
   const intro = useMansionIntro(presentation.step === "ready", suspended, viewportRef);
   const stockButtonRef = useRef<HTMLButtonElement>(null);
   const journalButtonRef = useRef<HTMLButtonElement>(null);
@@ -177,7 +184,10 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
 
   const characterPlacements = useMemo<CharacterPlacement[]>(() => {
     const active = MANSION_CHARACTERS
-      .map((character) => ({ character, roomId: director.actorLocation(character.id, phase) ?? character.schedule[phase] }))
+      .map(character => {
+        const location = director.actorLocation(character.id, phase);
+        return {character, roomId: location === undefined ? character.schedule[phase] : location};
+      })
       .filter(item => !director.availableActorIds || director.availableActorIds.includes(item.character.id))
       .filter((item): item is { character: MansionCharacter; roomId: string } => Boolean(item.roomId));
     const roomTotals = new Map<string, number>();
@@ -339,15 +349,20 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   }, [isHoverSuppressed]);
 
   const advancePhase = () => {
-    if (game.status !== "ready" || !estate.time || estate.time.blocked) return;
+    if (sceneBlock || game.status !== "ready" || !estate.time || estate.time.blocked) return;
     setHoveredRegionId(null);
-    presentation.advance();
+    if (daily?.confirmAdvance) confirmation.current?.showModal();
+    else presentation.advance();
   };
 
   const collectProduction = estate.collectProduction;
 
   const activateCharacter = useCallback((character: MansionCharacter) => {
     if (isClickSuppressed()) return;
+    if (director.eventSignal(character.id)?.canDeliver) {
+      setReportView("journal");
+      return;
+    }
     if (director.openCharacterEvent(character.id)) return;
     lastFocusRef.current = document.activeElement instanceof HTMLElement
       ? document.activeElement
@@ -367,10 +382,6 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   const railCovered = Boolean(selectedRegion) && selectedDrawerSide === "right";
 
   const navigateTo = (href: string) => {
-    if (href.includes("dice")) {
-      if (import.meta.env.MODE === "koma") navigateGame("#/dice");
-      return;
-    }
     navigateGame(gameHref(href.includes("shop") ? "shop" : "map", recordLocator(game.record!)));
   };
 
@@ -457,16 +468,30 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
           aria-hidden={chromeInert}
         >
           <MansionPhaseBar
-            advanceDisabled={!estate.time || !!estate.time.blocked || game.status !== "ready" || presentation.blocked}
-            advanceHint={estate.time?.blocked ?? (estate.time ? `推进至第 ${estate.time.next.day} 天 · ${MANSION_PHASES.find(p => p.id === estate.time!.next.phase)?.label}` : "此旧版档案不支持手动推进")}
+            advanceDisabled={!!sceneBlock || !estate.time || !!estate.time.blocked || game.status !== "ready" || presentation.blocked}
+            advanceHint={sceneBlock?.message ?? estate.time?.blocked ?? (next ? `推进至第 ${next.day} 天 · ${MANSION_PHASES.find(p => p.id === next.phase)?.label}` : "此旧版档案不支持手动推进")}
+            activityPhases={daily?.activityPhases}
             phases={MANSION_PHASES}
             value={phase}
             day={day}
             onAdvance={advancePhase}
           />
+          {daily?.morningNote && phase === "dawn" && !sceneBlock &&
+            <div className="mansion-morning-note" role="status">{daily.morningNote}</div>}
+          {sceneBlock && !sceneBlock.settling && <div style={{ textAlign: "center" }}>
+            <RpgHexButton size="sm" onClick={sceneBlock.resume}>{sceneBlock.label}</RpgHexButton>
+          </div>}
         </div>
 
-        <MansionWeatherDebug value={weather} disabled={!!chromeInert || !!selectedRegionId} onChange={setWeather}/>
+        {daily && <dialog ref={confirmation} className="mansion-advance-confirm" aria-label="确认推进时段">
+          <p>{phase === "night" ? "还有邀约或交付未处理，仍要结束今日吗？" : "这时还有人等你，仍要推进时段吗？"}</p>
+          <RpgHexButton size="sm" onClick={() => confirmation.current?.close()}>再看看</RpgHexButton>
+          <RpgHexButton size="sm" onClick={() => {
+            confirmation.current?.close();
+            presentation.advance();
+          }}>{phase === "night" ? "结束今日" : "继续推进"}</RpgHexButton>
+        </dialog>}
+        {!daily && !sceneBlock && <MansionWeatherDebug value={weather} disabled={!!chromeInert || !!selectedRegionId} onChange={setWeather}/>}
 
         {/* ============ 右上:资源账簿 ============ */}
         <div
@@ -478,6 +503,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
           <MansionLedger
             publicFund={funds.public}
             partyFund={funds.party}
+            showPublicFund={!isV2PassiveEstate}
           />
         </div>
 
@@ -526,6 +552,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
             closeButtonRef={drawerCloseRef}
             occupants={selectedOccupants}
             facilities={estate.facilities}
+            passiveEstate={isV2PassiveEstate}
             itemIcons={estate.itemIcons}
             busy={estate.busy}
             productionReady={readyProduction.has(selectedRegion.id)}

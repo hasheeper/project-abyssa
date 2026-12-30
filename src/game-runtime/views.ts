@@ -33,4 +33,5 @@ export function continuation(record: GameRecord): CommandRequest | null {
 export const playerHistory = projectPlayerHistory;
 export { parseCommandRequest } from "../game-application/parse";
 export { sameHead } from "../game-application/transaction";
+export { isAirpGameVersion } from "../game-core/contracts";
 export type { GameRecord, HeadRef, GameCommand, CommandRequest, CommandReceipt, ApplicationResult, ReceiptError, SaveListEntry, GameFact } from "../game-application";

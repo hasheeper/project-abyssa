@@ -4,11 +4,12 @@
 
 ## 当前入口与版本
 
-[player-runtime.ts](player-runtime.ts)中的`PLAYER_CATALOGS`是完整注册表。当前`defaultCreation`为协议4／内容28；正常起点（序章、清晨、教程、自由行动）共用正式AIRP内容28。无LLM游玩与商店初见放在调试入口，使用内容27；早期18／19只保留协议兼容。所有读取按Catalog ID、版本和摘要选择，不自动替换旧包。
+Koma 作品由[目录入口](../koma-app/catalog.ts)选择默认包 30 或第一章包 31，业务状态与模型由[宿主适配](../koma-app/runtime.ts)接管。下方 `PLAYER_CATALOGS`、`defaultCreation`、三槽连接及旧档复制均属于[静态版运行时](player-runtime.ts)。
 
 | 装配 | 内容 | 用途 |
 | --- | --- | --- |
-| `estate-context.ts` | 27／28 | 无LLM调试／当前统一流程，周一公款与单项施工 |
+| `estate-context.ts` | 29／30／31 | v2 减法基线、Koma 默认试玩与第一章机制包 |
+| `estate-context.ts` | 27／28 | 旧静态版调试／正常新档，周一公款与单项施工 |
 | `facilities-context.ts` | 25／26 | 冻结前版，真实设施供应与免费启用 |
 | `shop-wave-context.ts` | 23／24 | 日期商店与九件装备的冻结前版 |
 | `airp-game-context.ts` | 22 | 正式AIRP副本／节点／结算底座 |
@@ -41,7 +42,7 @@
 
 ## AIRP与资源
 
-正式AIRP的三槽配置共用[airp-configuration.ts](airp-configuration.ts)，日度／场景、出征、节点、结算由各自驱动执行。浏览器直连、资料、权限和旧rp兼容见[LLM与AIRP](../../docs/architecture/LLM_AND_AIRP.md)，后台任务由client按存档身份接管。
+Koma 的模型绑定、双串行与阅读恢复见[当前运行链](../../docs/architecture/LLM_AND_AIRP.md)。静态版三槽由[airp-configuration.ts](airp-configuration.ts)配置，浏览器连接与后台任务见[旧版运行链](../../docs/archive/architecture/LLM_AND_AIRP.md)。
 
 内容28的角色资料、Low与居住安排统一由[airp-director-configuration.ts](airp-director-configuration.ts)装配：原四人加艾比希斯、玛丽埃塔。正式流程在教程结束或跳过后，以可重放的`airp-director-enable-residents`事实初始化六人，无需填写连接或生成今日安排；随后同步六人结算政策。已有内容28四人档在安全洋馆节点自动补齐，原连接、预设、剧情帧、游标和战斗名单保留；进行中的请求、远征和未完成结算先沿用原输入，完成后再升级。新建时旧`airp-demo`／`airp-director`别名统一为自由行动，旧内容装配隔离在[historical-airp-configuration.ts](historical-airp-configuration.ts)，仅供既有存档兼容，不创建旧版AIRP档。
 

@@ -14,6 +14,7 @@ const sources = [
   ["current", "03 · 教程专用战术对白", "src/content/presentation/tutorial/tide-tactical.json"],
   ["current", "04 · 内容12六场定稿（S3-1至S3-5、S4-1）", "src/content/presentation/scenes/tide-cave-chapter-one.json"],
   ["current", "04a · 当前玩法手册（包括段落、操作和规则表）", "src/content/presentation/tutorial/handbook.json"],
+  ["legacy", "04a 旧版 · 内容 28 及以前的手册差异", "src/content/presentation/tutorial/handbook-legacy.json"],
   ["current", "04b · 内容12目录及诺玛E1", "src/content/gameplay/demo-v12/content.ts"],
   ["current", "05 · 事件叙述、战间整备、失败重试与领取", "src/apps/battle/presentation/TideJourneyPanel.tsx"],
   ["current", "06 · 菜单、退出带做、Boss目标", "src/apps/battle/ManorBattleView.tsx"],
@@ -198,15 +199,15 @@ function codeEntries(code, path) {
 const sections = [];
 for (const [scope, title, path] of sources) {
   const code = await readFile(resolve(projectRoot, path), "utf8");
-  const entries = path.endsWith("/handbook.json") ? handbookEntries(JSON.parse(code)) : path.endsWith(".json") ? jsonEntries(JSON.parse(code)) : codeEntries(code, path);
+  const entries = /\/handbook(?:-legacy)?\.json$/.test(path) ? handbookEntries(JSON.parse(code)) : path.endsWith(".json") ? jsonEntries(JSON.parse(code)) : codeEntries(code, path);
   sections.push({scope, title, source: path, sourceSha256: digest(code), entries});
 }
 const guided = JSON.parse(await readFile(resolve(projectRoot, "src/content/presentation/tutorial/guided-tide.json"), "utf8"));
 const output = {
   _readme: {
     title: "Abyssa 教程文案只读盘点",
-    date: "2026-09-19",
-    scope: "当前内容12：玩法手册、总览、逐步提示、战术对白、六场章一定稿、事件、整备、结算；附入口/首晨/序幕、共用界面及明确标记的旧版文案。不是整个游戏或设定资料全集，也不表示所有候选条目都会显示。",
+    date: "2026-12-30",
+    scope: "内容 30／31 的玩法手册、总览、逐步提示、战术对白、事件、整备和结算。六场正文与诺玛教学事件沿用内容 12 定稿。附前置章节、共用界面及标为 legacy 的旧档文案。",
     status: "原样提取，不润色；未接入运行时，编辑本文件不会立即改变游戏。",
     editing: [
       "主要编辑 sections[].entries[].text。source、key、sourceSha256及bindings用于定位回填，请保留。",

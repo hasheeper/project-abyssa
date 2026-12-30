@@ -1,7 +1,7 @@
 import * as v from "../../game-core/contracts";
 import { airpPhaseIndex, directorDay, directorHash, prepareAirpSettlement, validateDirectorPlan } from "../../game-core/session";
 import { airpEligible, type AirpReplayInput } from "../versions/airp-boundary";
-import { gameGrants, gameSettlementPolicy } from "../airp-game/policy";
+import { stageSceneGrants, gameSettlementPolicy } from "../airp-game/policy";
 import { DIRECTOR_RUNTIME_LIMITS, emptyDirectorState, type DirectorEvent, type DirectorJob, type DirectorState } from "./contracts";
 import { parseDirectorIntent } from "./parse";
 import { compileDirectorJob, directorStage, reduceDirectorJob } from "./jobs";
@@ -13,6 +13,7 @@ import { admitMemoryCorrections, correctionJson } from "../airp-memory/effective
 import { sceneMemoryContext } from "../airp-memory/d5";
 import { coveredAcceptanceForChoice } from "./acceptance-coverage";
 import { registeredPatrol, singlePathPatrol } from "./commissions";
+import { canFinishStageScene, onSiteAction, stageBoundary, stageProgressProof } from "./stage-progress";
 import { withResidentCapabilities } from "./residents";
 
 function deny(message: string): never {return v.invalid("director", message, "command-not-available");}
@@ -94,19 +95,23 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     if (replaces) {
       for (const id of replaces) requireEvent(id).status = "cancelled";
       today!.entryIds = [...today!.entryIds.filter(id => !replaces.includes(id)), ...ids]; today!.jobId = planId;
-    } else state.days.push({day, jobId: planId, entryIds: ids});
+    } else {
+      const {scheduleOverrides, morningNote} = accepted.proposal;
+      state.days.push({day, jobId: planId, entryIds: ids,
+        ...(scheduleOverrides && {scheduleOverrides}), ...(morningNote && {morningNote})});
+    }
   };
   if (fact.kind === "airp-director") {
     if (input.group.length !== 1) deny("Director command needs an atomic fact group");
     const command = parseDirectorIntent(fact.payload).command;
     if (command.type === "airp-director-enable-commissions") {
-      if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || input.after.activeRunRef) deny("Commission registration can only upgrade at home");
+      if (!v.isAirpGameVersion(catalog.ref.contentVersion) || input.after.activeRunRef) deny("Commission registration can only upgrade at home");
       state.commissionVersion = 1;
       // Preserve every saved scene/cursor. Old departures are never retroactively bound.
       for (const e of state.events) if (singlePathPatrol(e) && e.selected.length &&
         (e.status === "accepted" && e.role === "acceptance" || e.status === "waiting-action" && e.role === "action")) e.actionPhase ??= phase;
     } else if (command.type === "airp-director-enable-residents") {
-      if (catalog.ref.contentVersion !== 28 || input.after.activeRunRef || state.reading && !state.reading.completed && !state.reading.paused)
+      if (catalog.ref.contentVersion < 28 || input.after.activeRunRef || state.reading && !state.reading.completed && !state.reading.paused)
         deny("Resident cast updates require the formal mansion checkpoint");
       if (state.jobs.some(j => j.attempts.some(a => a.status === "running") || directorStage(j) === "scene-plan"))
         deny("Finish the frozen scene request before updating resident material");
@@ -134,7 +139,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     } else if (command.type === "airp-director-configure") {
       if (state.jobs.some(j => j.attempts.some(a => a.status === "running"))) deny("Cannot replace configuration during a request");
       if (command.residentCast) {
-        if (catalog.ref.contentVersion !== 28 || input.after.activeRunRef || state.reading && !state.reading.completed && !state.reading.paused) deny("Resident cast updates require the formal mansion checkpoint");
+        if (catalog.ref.contentVersion < 28 || input.after.activeRunRef || state.reading && !state.reading.completed && !state.reading.paused) deny("Resident cast updates require the formal mansion checkpoint");
         for (const id of [...Object.keys(command.residentCast.locations), "household-guidance"]) {
           const source = command.material.resources.sources.find(s => s.id === id);
           const low = command.lowMaterial?.sources.find(s => s.id === id);
@@ -148,15 +153,15 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       const key = directorHash(command.material);
       state.materials[key] = command.material; state.materialHash = key;
       if (command.lowMaterial) {
-        if (![22, 24, 26, 28].includes(catalog.ref.contentVersion)) deny("Low day scenes require the formal content22 entry");
+        if (!v.isAirpGameVersion(catalog.ref.contentVersion)) deny("Low day scenes require the formal content22 entry");
         state.lowMaterial = structuredClone(command.lowMaterial);
       }
       if (command.lowReadVersion) {
-        if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || !state.lowMaterial) deny("Low reader requires formal Low material");
+        if (!v.isAirpGameVersion(catalog.ref.contentVersion) || !state.lowMaterial) deny("Low reader requires formal Low material");
         state.lowReadVersion = command.lowReadVersion;
       }
       if (command.lowContextVersion) {
-        if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || !state.lowMaterial) deny("Low handoff requires formal Low material");
+        if (!v.isAirpGameVersion(catalog.ref.contentVersion) || !state.lowMaterial) deny("Low handoff requires formal Low material");
         state.lowContextVersion = command.lowContextVersion;
       }
     } else if (command.type === "airp-director-prepare-day" || command.type === "airp-director-prepare-replan") {
@@ -183,20 +188,42 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       if (state.days.some(d => d.day === day) || state.days.some(d => d.jobId === command.planId))
         deny("Daily plan already committed for this day");
       if (command.residentCast) {
-        if (catalog.ref.contentVersion !== 28) deny("Resident cast requires formal content 28");
+        if (catalog.ref.contentVersion < 28) deny("Resident cast requires formal content 28+");
         if (state.residentCast && directorHash(state.residentCast) !== directorHash(command.residentCast))
           deny("Resident cast cannot change once configured");
         state.residentCast = structuredClone(command.residentCast);
       }
-      if (catalog.ref.contentVersion === 28) state.commissionVersion = 1;
+      if (catalog.ref.contentVersion >= 28) state.commissionVersion = 1;
       const accepted = validateDirectorPlan({...context(), proposal: command.proposal, ...(command.review ? {review: command.review} : {})});
       commitPlannedEntries(command.planId, accepted);
+    } else if (command.type === "airp-director-stage-finish") {
+      const e = requireEvent(command.eventId);
+      requireRead(e);
+      if (command.sceneId !== directorEventSceneId(e) || !canFinishStageScene(e)) deny("Scene requires a different decision");
+      e.evidenceIds.push(fact.id);
+    } else if (command.type === "airp-director-stage-progress") {
+      const e = requireEvent(command.eventId);
+      const proof = stageProgressProof(state, e, input.facts, input.retracted);
+      if (!proof || proof.decisionId !== command.decisionId) deny("No matching unconsumed settlement receipt");
+      const action = e.card.actions[e.actionIndex];
+      if (proof.onSite) {
+        e.actionOutcome = "succeeded";
+        e.role = "feedback";
+      }
+      next(e);
+      // A separate return is needed for another giver or a physical delivery.
+      if (e.status === "ready" && !e.delivery && (!action || action.actorId === e.card.giverId)) next(e);
+      if (e.status === "resolved") e.endedPhase = proof.phase;
+      e.evidenceIds.push(fact.id);
     } else if (command.type === "airp-director-stage-read") {
       const e = requireEvent(command.eventId); requireReadable(e);
       if (directorEventSceneId(e) !== command.sceneId) deny("Scene no longer current");
+      if ((command.step?.role ?? "offer") !== e.role || (command.step?.actionIndex ?? 0) !== e.actionIndex ||
+          (command.step?.occurrence ?? 0) !== e.occurrence) deny("Read step differs from current scene");
       if (directorEntrance(e, context())?.locationId !== command.locationId) deny("Scene location differs from current entrance");
       const caps = withResidentCapabilities(catalog.data.airpDirector!.capabilities, state.residentCast);
-      if (!command.actorIds.includes(e.card.giverId) || command.actorIds.some(id => !caps.actorIds.includes(id)))
+      const speaker = e.role === "action" || e.role === "feedback" ? e.card.actions[e.actionIndex].actorId : e.card.giverId;
+      if (!command.actorIds.includes(speaker) || command.actorIds.some(id => !caps.actorIds.includes(id)))
         deny("Scene actor list outside admitted cast");
       if (command.turn === undefined) {
         if (e.readSceneIds.includes(command.sceneId)) deny("Scene was already read");
@@ -231,9 +258,24 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
       if (command.actorIds.some(id => !policy.actorIds.includes(id))) deny("Unknown actor in stage settlement");
       const previousHead = { ...input.head, revision: Math.max(0, input.head.revision - 1) };
+      const boundary = stageBoundary(e, command.decisionId, input.facts, input.retracted);
+      const {scope, lifecycle} = boundary;
+      if (boundary.finish) {
+        const read = command.evidence.find(ev => ev.id === "turn:1:read" && ev.role === "current");
+        const first = read?.kind === "program-fact" && input.facts.find(f => f.id === read.factId && e.evidenceIds.includes(f.id));
+        if (!first || first.kind !== "airp-director" || first.payload.command.type !== "airp-director-stage-read" ||
+            first.payload.command.turn !== 1 || first.payload.command.sceneId !== command.sceneId ||
+            first.payload.command.eventId !== e.id || command.sceneId !== directorEventSceneId(e) ||
+            v.canonicalJson(first.payload.command.actorIds) !== v.canonicalJson(command.actorIds)) deny("Missing first read for this scene");
+        const matches = (id: string, factId: string) => command.evidence.some(ev =>
+          ev.id === id && ev.kind === "program-fact" && ev.role === "current" && ev.factId === factId);
+        if (!matches("decision:leave", boundary.finish.id) ||
+            (boundary.source && !matches("home:return", boundary.source.id)) ||
+            (boundary.deliveryId && !matches("home:delivery", boundary.deliveryId))) deny("Missing home settlement proof");
+      }
       const validFacts = new Set(input.facts.filter(f => !input.retracted.includes(f.id)).map(f => f.id));
       for (const ev of command.evidence) {
-        if (ev.role === "current" && (ev.eventId !== command.eventId || ev.actionId !== command.decisionId || ev.runId !== null)) {
+        if (ev.role === "current" && (ev.eventId !== command.eventId || ev.actionId !== command.decisionId || ev.runId !== scope.runId)) {
           deny("Current settlement evidence must match this scene decision");
         }
         if (ev.kind === "program-fact" && !validFacts.has(ev.factId)) {
@@ -245,7 +287,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
       const grants = command.mode === "program-only"
         ? []
-        : gameGrants({ policy, receipts: ss.receipts }, command.actorIds, command.decisionId, command.eventId, false, true);
+        : stageSceneGrants({ policy, receipts: ss.receipts }, command.actorIds, scope, e.delivery?.status === "pending");
       const settlementInput: v.SettlementInput = {
         state: {
           protocol: 1, policyId: policy.id, head: previousHead, phase,
@@ -253,7 +295,8 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
           actors: structuredClone(ss.actors),
         },
         policy,
-        scope: { kind: "action", boundaryId: command.decisionId, eventId: command.eventId, actionId: command.decisionId, runId: null },
+        scope,
+        ...(lifecycle && {lifecycle}),
         evidence: structuredClone(command.evidence),
         grants,
         fullActorCards: structuredClone(command.actorCardDigests),
@@ -417,9 +460,19 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
     } else {
       const e = requireEvent(command.eventId);
-      if (command.type === "airp-director-deliver") {
-        if (![22, 24, 26, 28].includes(catalog.ref.contentVersion) || e.status !== "ready" || e.role !== "result" || !e.delivery) deny("No returned objective awaits delivery");
+      if (command.type === "airp-director-deliver" || command.type === "airp-director-stage-deliver") {
+        if (!v.isAirpGameVersion(catalog.ref.contentVersion) || e.status !== "ready" || e.role !== "result" || !e.delivery) deny("No returned objective awaits delivery");
         requireReadable(e);
+        const hosted = command.type === "airp-director-stage-deliver";
+        if (hosted) {
+          const delivery = e.delivery;
+          const progress = input.facts.find(f => f.id === e.evidenceIds.at(-1) && !input.retracted.includes(f.id));
+          const step = progress?.kind === "airp-director" && progress.payload.command;
+          if (delivery.status !== "pending" || command.returnFactId !== delivery.returnFactId ||
+              !step || step.type !== "airp-director-stage-progress" || step.eventId !== e.id ||
+              !state.stageSettlement?.memories.some(m => m.scope.kind === "run" && m.scope.runId === delivery.runId &&
+                m.scope.eventId === e.id && m.scope.boundaryId === step.decisionId)) deny("Missing archived return feedback");
+        }
         if (e.delivery.status !== "confirmed") {
           if (e.delivery.itemInstanceId) {
             const owned = state.questItems?.find(q => q.item.instanceId === e.delivery!.itemInstanceId);
@@ -429,12 +482,14 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
           e.delivery.status = "confirmed"; e.delivery.confirmedFactId = fact.id; e.evidenceIds.push(fact.id);
           remember(`delivery:${e.id}`, `玩家已明确交付「${e.card.title}」的任务目标；${e.delivery.itemInstanceId ? "已从任务物品背包取出并交给委托人。" : "沿用本趟成功带回证据，不额外发放或扣除普通战利品。"}`, [e.card.giverId], [e.delivery.returnFactId, fact.id]);
         }
-        const id = directorEventSceneId(e);
-        if (!state.jobs.some(j => j.id === id)) {
-          const job = sceneJob(id, e);
-          compileDirectorJob(state.materials[job.materialHash], job); state.jobs.push(job);
+        if (!hosted) {
+          const id = directorEventSceneId(e);
+          if (!state.jobs.some(j => j.id === id)) {
+            const job = sceneJob(id, e);
+            compileDirectorJob(state.materials[job.materialHash], job); state.jobs.push(job);
+          }
+          state.reading = {eventId: e.id, jobId: id, cursor: state.cursors[id] ?? 0, paused: false};
         }
-        state.reading = {eventId: e.id, jobId: id, cursor: state.cursors[id] ?? 0, paused: false};
       } else if (command.type === "airp-director-defer") {
         if (e.status !== "offered") deny("Only an unaccepted offer can be deferred");
         requireReadable(e); e.deferredUntil = phase + 1; state.reading = null;
@@ -450,11 +505,18 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
         if (!isOffer && (e.status !== "waiting-action" || e.role !== "action" || e.actionPhase !== null)) deny("No current choice");
         const choice = (isOffer ? e.card.choices : action.choices).find(c => c.id === command.choiceId);
         if (!choice) deny("Unknown choice");
+        const performed = command.actionChoiceId && onSiteAction(e)?.choices.find(c => c.id === command.actionChoiceId);
+        if (command.actionChoiceId && (!performed || (choice.id !== "participate" && choice.id !== performed.id)))
+          deny("Action is not part of this offer");
         const source = state.jobs.find(j => j.id === directorEventSceneId(e)), reading = state.reading;
         const version = source?.lowContextVersion ?? 0;
         const covered = isOffer ? coveredAcceptanceForChoice(state, e, source, choice.id, phase) : null;
         e.selected.push({...choice, sourceId: fact.id}); e.evidenceIds.push(fact.id); state.reading = null;
         remember(`decision:${fact.id}`, `玩家${isOffer ? "接受提议" : "选择本步骤做法"}「${e.card.title}」：${choice.label}。${choice.intent}`, [isOffer ? e.card.giverId : action.actorId]);
+        if (performed) {
+          if (performed.id !== choice.id || performed.label !== choice.label) e.selected.push({...performed, sourceId: fact.id});
+          remember(`action:${fact.id}`, `玩家当场选择了「${performed.label}」。`, [action.actorId]);
+        }
         if (isOffer) {
           const compact = version >= 8 && version < 11;
           e.status = compact && !e.card.actions.length ? "ready" : "accepted"; e.role = compact && !e.card.actions.length ? "result" : "acceptance";
@@ -509,7 +571,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
           if (inventory.some(q => q.item.instanceId === item.instanceId)) deny("Quest item was already received");
           inventory.push({item: structuredClone(item), status: "owned", receivedFactId: settlement.id, deliveredFactId: null});
         }
-        if ([22, 24, 26, 28].includes(catalog.ref.contentVersion) && success) e.delivery = { ...(item ? {itemInstanceId: item.instanceId} : {}), runId: b.runId, returnFactId: settlement.id, status: "pending", confirmedFactId: null };
+        if (v.isAirpGameVersion(catalog.ref.contentVersion) && success) e.delivery = { ...(item ? {itemInstanceId: item.instanceId} : {}), runId: b.runId, returnFactId: settlement.id, status: "pending", confirmedFactId: null };
         e.actionOutcome = success ? "succeeded" : "failed"; e.status = "feedback"; e.role = "feedback";
         if (state.commissionVersion === 1) {
           if (state.reading?.eventId === e.id) state.reading = null;
@@ -544,7 +606,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
   if (airpEligible(input.after, catalog)) for (const e of state.events) {
     if (e.status !== "planned" || phase < e.fromPhase || phase > e.throughPhase) continue;
     const c = context();
-    if (c.world.busyFocus || c.world.requiredStoryIds.length || ongoingDirectorEventForActor(state, e)) continue;
+    if (c.world.busyFocus || c.world.requiredStoryIds.length || (!c.world.schedule && ongoingDirectorEventForActor(state, e))) continue;
     // Re-check location and sources at publication; an internal reservation is not an offer.
     const offered = {...e, status: "offered" as const};
     if (!directorEntrance(offered, c) || e.basisIds.some(id => !c.world.sourceIds.includes(id))) continue;

@@ -11,7 +11,7 @@ import { airpGameHash, currentGamePlan, gameHash, projectGameGm, projectGameNode
 import { shareSettlement } from "../airp-settlement/share";
 import { pendingHomeBoundary } from "./home";
 import { parseGMShare, validateGMShares } from "./gm-share";
-import { registeredPatrol, singlePathPatrol } from "../airp-director/commissions";
+import { departurePatrol, singlePathPatrol } from "../airp-director/commissions";
 import { expeditionAppraisalSlots } from "../../game-core/session";
 import { gameAppraisal } from "./appraisals";
 import { copyEvidenceRecords, copyOriginHeads } from "../versions/d5-copy-evidence";
@@ -60,7 +60,7 @@ function validateCopyHistory(record: D5GameRecord): void {
   }
 }
 export function validateAirpGame(r: D5GameRecord, catalog: v.ValidatedD5Catalog): void {
-  if (![22, 24, 26, 28].includes(catalog.ref.contentVersion)) return;
+  if (!v.isAirpGameVersion(catalog.ref.contentVersion)) return;
   const proofs = r.facts.filter(f => f.kind === "airp-game"), s = r.airpGame;
   const ancestor = r.originRef?.kind === "copy" && r.originRef.source.schemaVersion === 4 ? r.originRef.source : null;
   if (!proofs.length && ancestor?.airpGame) {
@@ -97,8 +97,10 @@ export function validateAirpGame(r: D5GameRecord, catalog: v.ValidatedD5Catalog)
 }
 /** Same gate applies to UI, restored pending commands and direct application dispatch. */
 export function guardAirpGameCommand(r: D5GameRecord, catalog: v.ValidatedD5Catalog, command: D5Command): void {
-  if (![22, 24, 26, 28].includes(catalog.ref.contentVersion)) return;
-  if (pendingHomeBoundary(r) && command.type !== "airp-director-pause") v.invalid("airpGame", "请先整理本次反馈或选择仅记程序事实。", "command-not-available");
+  if (!v.isAirpGameVersion(catalog.ref.contentVersion)) return;
+  const pending = pendingHomeBoundary(r);
+  const joining = pending?.stage && command.type === "airp-director-stage-settle" && command.eventId === pending.eventId;
+  if (pending && !joining && command.type !== "airp-director-pause") v.invalid("airpGame", "请先整理本次反馈或选择仅记程序事实。", "command-not-available");
   if (command.type === "sell-loot" && (command.quantity ?? 1) > 1) {
     const item = r.snapshot.campaign.loot?.find(i => i.instanceId === command.instanceId);
     // A static stack must not consume generated instances that share its economic prototype either.
@@ -111,16 +113,18 @@ export function guardAirpGameCommand(r: D5GameRecord, catalog: v.ValidatedD5Cata
   if (command.type === "start-expedition") {
     const plan = currentGamePlan(r), ticket = plan?.departureTicket;
     const { type: _type, ...departure } = command;
-    if (!ticket || plan?.status !== "accepted" || !sameHead(ticket.expectedHead, r.head) || ticket.commandHash !== gameHash({ ...departure, itemIds: departure.itemIds ?? [] })) v.invalid("airpGame", "请先完成本次出征安排。", "command-not-available");
     const tasks = r.airpDirector?.events ?? [];
     if (tasks.some(e => e.status === "accepted" && singlePathPatrol(e) && e.actionPhase === null))
       v.invalid("airpGame", "已接委托尚未登记，请更新出征依据后重新生成安排。", "command-not-available");
     const expected = tasks.flatMap(e => {
-      const action = e.card.actions[e.actionIndex];
-      if (!registeredPatrol(e) || e.binding || action?.kind !== "patrol") return [];
-      const target = catalog.data.airpDirector?.capabilities.objectives[action.objectiveId];
-      return target?.routeId === departure.routeId ? [{eventId: e.id, stepId: action.id, objectiveId: action.objectiveId, slotId: `slot:${target.layer}:${target.roomIndex}:cleared`}] : [];
+      const match = departurePatrol(e, catalog.data.airpDirector, departure.routeId);
+      if (!match) return [];
+      const {action, target} = match;
+      return [{eventId: e.id, stepId: action.id, objectiveId: action.objectiveId, slotId: `slot:${target.layer}:${target.roomIndex}:cleared`}];
     }).sort((a, b) => a.eventId.localeCompare(b.eventId));
+    // Batch 1/2 (v2): commission-free free farming runs depart immediately with 0 LLM wait.
+    if (catalog.ref.contentVersion >= 29 && expected.length === 0 && plan?.status !== "accepted") return;
+    if (!ticket || plan?.status !== "accepted" || !sameHead(ticket.expectedHead, r.head) || ticket.commandHash !== gameHash({ ...departure, itemIds: departure.itemIds ?? [] })) v.invalid("airpGame", "请先完成本次出征安排。", "command-not-available");
     const included = plan.frames.at(-1)!.context.rules.commissions.map(({eventId, stepId, objectiveId, slotId}) => ({eventId, stepId, objectiveId, slotId})).sort((a, b) => a.eventId.localeCompare(b.eventId));
     if (gameHash(expected) !== gameHash(included)) v.invalid("airpGame", "本趟委托已变化，请更新出征依据后重新生成安排。", "command-not-available");
     if (expected.length && plan.frames.at(-1)!.context.rules.commissionRewardVersion !== 1) v.invalid("airpGame", "这份旧安排尚未包含委托物品，请更新出征依据后重新生成。", "command-not-available");
@@ -129,8 +133,9 @@ export function guardAirpGameCommand(r: D5GameRecord, catalog: v.ValidatedD5Cata
   if (!r.airpGame) return;
   if (r.airpGame.settlement.jobs.some(j => j.status !== "applied")) v.invalid("airpGame", "请先完成当前场景结算。", "command-not-available");
   if (r.snapshot.run?.kind !== "expedition") return;
-  if (command.type === "undo" || command.type === "battle-command" && command.command.type === "undo") v.invalid("airpGame", "已绑定叙事的副本不能回滚已读经历。", "command-not-available");
   const plan = currentGamePlan(r);
+  if (!plan && catalog.ref.contentVersion >= 29) return;
+  if (command.type === "undo" || command.type === "battle-command" && command.command.type === "undo") v.invalid("airpGame", "已绑定叙事的副本不能回滚已读经历。", "command-not-available");
   if (!plan || plan.status !== "started") v.invalid("airpGame", "请恢复已保存的出征交接。", "command-not-available");
   assertNodeProgramMayAdvance(projectGameNode(r, catalog, plan));
 }

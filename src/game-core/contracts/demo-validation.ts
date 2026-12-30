@@ -200,7 +200,7 @@ export function validateManorCatalog(raw: unknown, expected?: DemoCatalogRef): V
 }
 /** Full structural projection for v4 ordinary routes; frozen v2/v3 readers stay strict. */
 export function validateOrdinarySharedCatalog(raw: unknown): ValidatedDemoCatalog {
-  v.choice(v.record(raw, "catalog").contentVersion, [20, 21, 22, 23, 24, 25, 26, 27, 28], "contentVersion");
+  v.choice(v.record(raw, "catalog").contentVersion, [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31], "contentVersion");
   return validateVersionedDemoCatalog(raw, 3, undefined, true);
 }
 function validateVersionedDemoCatalog(raw: unknown, version: 2 | 3, expected?: DemoCatalogRef, ordinaryRoutes = false): ValidatedDemoCatalog {

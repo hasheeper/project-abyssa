@@ -96,7 +96,8 @@ export function damageMember(
   });
   if (m.hp > 0) return;
   m.pendingSeal = false;
-  const face = m.config.faces
+  const v2Rules = catalog.rulesVersion === 4 && catalog.contentVersion >= 29;
+  const face = v2Rules ? undefined : m.config.faces
     .filter((f) => f.quality !== "rust" && !m.temporaryRust.includes(f.id))
     .sort(
       (a, b) =>
@@ -276,7 +277,7 @@ export function performDemoAction(
       face.power,
       actorId,
     );
-    if (kind === "expensive-heal") {
+    if (kind === "expensive-heal" && !(catalog.rulesVersion === 4 && catalog.contentVersion >= 29)) {
       const cost = Math.min(state.run.looseGold, catalog.rulesVersion === 4 && catalog.contentVersion >= 17 ? 1_000 : 10);
       state.run.looseGold -= cost;
       emit(ctx, "healing-cost", actorId, { cost });

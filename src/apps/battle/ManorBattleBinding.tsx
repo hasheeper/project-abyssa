@@ -17,6 +17,7 @@ import { StoryReading } from "../../game-client/StoryReading";
 import { CampaignPanel } from "../../game-client/CampaignPanel";
 import { AirpPanel } from "../../game-client/AirpPanel";
 import { useSceneReadingProgress } from "../../game-client/scene-reading-progress";
+import { BattleEncounter } from "../../game-client/airp-game/expedition-port";
 import { SceneSequence, type SceneFrame } from "../../shared/presentation/adv/SceneSequence";
 import { AbyssaProvider } from "../../shared/ui/primitives/AbyssaProvider";
 import { useManorBattlePresentation } from "./controller/useManorBattlePresentation";
@@ -129,6 +130,7 @@ export function ManorBattleBinding({reviewing = false, ...props}: ExpeditionBatt
       } finally { confirmingOverview.current = false; }
     };
     frame = {id: `tutorial:overview:${tutorial.runRef!.id}:${tutorial.attempt}`, kind: "adv", content: <TutorialOverview
+      contentVersion={record.contentRef.contentVersion}
       busy={transition.isTransitioning || !["ready", "error"].includes(game.status)}
       error={game.error ? gameErrorText(game.error.code) : ""} onBegin={() => void beginBattle()}
       onReturn={() => transition.navigate(gameHref("title"), {destination: "标题", channel: "正在返回"})}/>};
@@ -195,6 +197,8 @@ export function ManorBattleBinding({reviewing = false, ...props}: ExpeditionBatt
   return <><SceneSequence frame={frame} blocked={p.busy || !!scene && !sceneReady}
     initialBattleMotion={scene && (transition.entry !== "navigation" || transition.battleEntrance !== "open-box" || settlement) ? "fade" : undefined}
     openingBlocked={transition.isTransitioning || !!scene && !sceneReady}/>
+    {ordinary && battle && !reviewing && v.expedition && sceneReady && !transition.isTransitioning &&
+      !p.pendingRoom && !p.presenting && !p.busy && <BattleEncounter/>}
     {/* Tutorial pickups survive the immediate battle → return-story boundary. */}
     {tutorial && <AbyssaProvider className="tutorial-reward-feedback" hidden={!!lootResult}><SceneFeedback dock entries={lootResult ? [] : lootFeedback.entries.slice(0, 4)} edge="right"
       className="battle-loot-feedback" paused={!!lootResult || transition.isTransitioning} onDismiss={lootFeedback.dismiss}/></AbyssaProvider>}

@@ -53,7 +53,7 @@ export function parseDirectorCard(raw: unknown): DirectorCard {
 }
 export function parseDirectorPlan(raw: unknown): DirectorPlanProposal {
   bounded(raw, DIRECTOR_LIMITS.planBytes, "director.plan");
-  const r = v.record(raw, "director.plan", ["version", "day", "reason", "focus", "entries"]);
+  const r = v.record(raw, "director.plan", ["version", "day", "reason", "focus", "entries"], ["scheduleOverrides", "morningNote"]);
   const focus = r.focus === null ? null : (() => {
     const f = v.record(r.focus, "plan.focus", ["kind", "id"]);
     return {kind: v.choice(f.kind, ["existing", "story", "new"], "focus.kind"), id: v.id(f.id, "focus.id")};
@@ -68,7 +68,19 @@ export function parseDirectorPlan(raw: unknown): DirectorPlanProposal {
     return {id: v.id(e.id, `${p}.id`), fromPhase, throughPhase, basisIds, source};
   });
   if (new Set(entries.map(e => e.id)).size !== entries.length) v.invalid("plan.entries", "Duplicate plan entry");
-  return {version: v.choice(r.version, [1], "plan.version"), day: v.number(r.day, "plan.day", 1), reason: v.text(r.reason, "plan.reason", 8000), focus, entries};
+  const scheduleOverrides = r.scheduleOverrides === undefined ? undefined :
+    v.list(r.scheduleOverrides, "plan.scheduleOverrides", 24).map(item => {
+      const row = v.record(item, "override", ["actorId", "slot", "locationId"]);
+      return {
+        actorId: v.id(row.actorId, "override.actorId"),
+        slot: v.choice(row.slot, ["dawn", "day", "dusk", "night"], "override.slot"),
+        locationId: v.id(row.locationId, "override.locationId"),
+      };
+    });
+  return {
+    ...(scheduleOverrides && {scheduleOverrides}),
+    ...(r.morningNote !== undefined && {morningNote: v.text(r.morningNote, "plan.morningNote", 80)}),
+    version: v.choice(r.version, [1], "plan.version"), day: v.number(r.day, "plan.day", 1), reason: v.text(r.reason, "plan.reason", 8000), focus, entries};
 }
 export function parseDirectorReview(raw: unknown): DirectorThemeReview {
   bounded(raw, DIRECTOR_LIMITS.planBytes, "director.review");

@@ -164,6 +164,7 @@ function growthText(
 export function presentDice(
   ch: ArchiveCharacterView,
   leaderId: string,
+  contentVersion = 0,
 ): LiveCharacterDiceLoadout {
   const scope = ch.inRun ? "本趟远征 · 冻结配置" : "长期配置";
   if (ch.version === 1)
@@ -217,18 +218,6 @@ export function presentDice(
   const item = ch.equipment[0];
   const slots: ArchiveEquipmentSlot[] = [
     {
-      id: "exclusive",
-      label: "专武",
-      state: "unavailable",
-      description: "本 DEMO 未开放专武。",
-    },
-    {
-      id: "accessory",
-      label: "小件",
-      state: "unavailable",
-      description: "本 DEMO 未开放小件。",
-    },
-    {
       id: "general",
       label: "通用",
       state: !ch.generalApplicable
@@ -256,8 +245,11 @@ export function presentDice(
     secondarySuit: ch.config.suits[1] ? suits[ch.config.suits[1]] : undefined,
     live: { version: 2, scope, slots, growth: growthText(ch, leaderId) },
     faces: ch.faces.map((f, i) => {
-      const a = actions[ch.actions[f.actionId].kind],
-        base = ch.baseFaces[i];
+      const kind = ch.actions[f.actionId].kind;
+      const a = kind === "expensive-heal" && contentVersion >= 29
+        ? { icon: "heal" as const, label: "越限治疗", description: "为受伤的存活同伴提供高额治疗。" }
+        : actions[kind];
+      const base = ch.baseFaces[i];
       return {
         face: f.slot as 1 | 2 | 3 | 4 | 5 | 6,
         pip: f.pip.kind === "natural" ? f.pip.value : 1,
@@ -331,12 +323,21 @@ export function presentCharacterArchive(view: CharacterArchiveView, playerName?:
       : [{ label: "人物资料", detail: "此版本未开放战斗规则" }];
     profile.status.state = ch?.inRun ? "本趟配置" : "长期档案";
     if (id !== view.leaderId) {
-      profile.status.bond = {
-        level: ch?.version === 2 ? ch.config.level : null,
-        slots: 5,
-        maxLevel: ch?.version === 2 ? 3 : undefined,
-        discrete: true,
-      };
+      if (id === "abyssa") {
+        profile.status.bond = {
+          level: view.sealLevel || null,
+          slots: 5,
+          maxLevel: 5,
+          discrete: true,
+        };
+      } else if (ch?.version === 2) {
+        profile.status.bond = {
+          level: ch.config.level,
+          slots: 3,
+          maxLevel: 3,
+          discrete: true,
+        };
+      }
       profile.status.pact = (ch?.version === 2 ? covenantText(ch) : null) ?? {
         ...(relationshipArt[id] ?? { name: "私约" }),
         currentStage: null,
@@ -345,7 +346,7 @@ export function presentCharacterArchive(view: CharacterArchiveView, playerName?:
       };
     }
     const dice = ch
-      ? presentDice(ch, view.leaderId)
+      ? presentDice(ch, view.leaderId, view.contentRef.contentVersion)
       : {
           characterId: id,
           faces: [],
@@ -368,7 +369,7 @@ export function presentCharacterArchive(view: CharacterArchiveView, playerName?:
               ? "此内容版本尚未配置该角色铭约。"
               : "",
             id === "marietta" && !ch.available
-              ? "先通庄园，再完成回忆，开放玛丽埃塔亲征。"
+              ? view.contentRef.contentVersion >= 30 ? "首次攻克旧庄园并完成返馆剧情后，玛丽埃塔可亲征。" : "先通庄园，再完成回忆，开放玛丽埃塔亲征。"
               : "",
           ]
             .filter(Boolean)

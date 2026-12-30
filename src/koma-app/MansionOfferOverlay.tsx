@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthoredLine } from "../content/presentation/authored-story";
 import { AirpReading, type AirpPastScene } from "../game-client/airp-generation/AirpReading";
 import { mansionSceneBackground } from "../game-client/mansion-backgrounds";
@@ -9,13 +9,15 @@ import forwardIcon from "../assets/icons/fast-forward-button.svg";
 import { clearHostedActivityError, sendHostedCommand } from "./runtime";
 import { useHostedActivity, useSurfaceView } from "./MansionPort";
 
-const optionIds = ["A", "B", "C"] as const;
+export const optionIds = ["A", "B", "C"] as const;
 
-function toAuthoredLines(prefix: string, lines: readonly { speaker: string; emotion: string; text: string }[]): AuthoredLine[] {
+export function toAuthoredLines(prefix: string, lines: readonly { speaker: string; emotion: string; text: string }[]): AuthoredLine[] {
   return lines.map((line, i) =>
     line.speaker === "narrator"
       ? { id: `${prefix}:${i}`, kind: "action", text: line.text }
-      : { id: `${prefix}:${i}`, characterId: line.speaker, emotion: line.emotion, text: line.text },
+      : line.speaker === "kael"
+        ? { id: `${prefix}:${i}`, characterId: "kael", text: line.text }
+        : { id: `${prefix}:${i}`, characterId: line.speaker, emotion: line.emotion, text: line.text },
   );
 }
 
@@ -23,70 +25,75 @@ export function DirectorScene() {
   const view = useSurfaceView();
   const activity = useHostedActivity();
   const [freeText, setFreeText] = useState("");
+  const decisions = useRef<HTMLDialogElement>(null);
+  const autoConfirmRef = useRef<string | null>(null);
   const scene = view && "scene" in view ? view.scene : undefined;
   const pendingSettlement = view && "pendingSettlement" in view ? view.pendingSettlement : undefined;
 
-  // 1. Post-scene settlement & join confirmation overlay
+  // Auto-confirm any unconfirmed pending settlement (e.g. restored legacy save) without popping an approval modal.
+  useEffect(() => {
+    if (
+      pendingSettlement
+      && !pendingSettlement.playerConfirmed
+      && !activity.busy
+      && !activity.error
+      && !activity.backgroundError
+      && autoConfirmRef.current !== pendingSettlement.decisionId
+    ) {
+      autoConfirmRef.current = pendingSettlement.decisionId;
+      void sendHostedCommand("confirmSceneSettlement", { decisionId: pendingSettlement.decisionId }, "");
+    }
+  }, [pendingSettlement, activity.busy, activity.error, activity.backgroundError]);
+
+  // A restored decision and a new exit use the same confirmation path.
+  const leaveAndAutoSettle = (payload: Record<string, unknown>, label: string) =>
+    sendHostedCommand("leaveScene", { ...payload, authorizeSettlement: true }, label);
+
   if (pendingSettlement) {
-    const waitingGm = pendingSettlement.playerConfirmed && !pendingSettlement.gmSubmitted;
-    const gmReady = pendingSettlement.gmSubmitted && !pendingSettlement.playerConfirmed;
     const busy = activity.busy;
+    const failure = activity.error || activity.backgroundError;
     return (
       <div
-        style={{ position: "fixed", inset: 0, zIndex: 700, display: "grid", placeItems: "center", background: "rgba(10, 17, 20, 0.84)", padding: 24 }}
+        role="status"
         data-hosted-settlement={pendingSettlement.decisionId}
+        style={{
+          position: "fixed",
+          right: 24,
+          bottom: 24,
+          zIndex: 700,
+          width: failure ? "min(420px, calc(100vw - 48px))" : "auto",
+          border: "1px solid #537b7b",
+          background: "rgba(14, 24, 27, 0.92)",
+          color: "#d4e6e4",
+          padding: failure ? "12px 16px" : "8px 14px",
+          fontSize: 12.5,
+          boxShadow: "0 10px 28px rgba(0, 0, 0, 0.45)",
+          pointerEvents: "auto",
+          display: "grid",
+          gap: 10,
+        }}
       >
-        <div style={{ width: "min(620px, 100%)", border: "1px solid #537b7b", background: "#142024", color: "#eef2eb", padding: 24, display: "grid", gap: 16 }}>
-          <div>
-            <div style={{ fontSize: 12, letterSpacing: "0.14em", color: "#98b8b8" }}>SCENE SETTLEMENT</div>
-            <h2 style={{ margin: "6px 0 4px", fontSize: 20 }}>{pendingSettlement.title}</h2>
-            <div style={{ fontSize: 13, color: "#c2d2d0" }}>
-              已确认决定：{pendingSettlement.decisionLabel} · 已读 {pendingSettlement.readTurnCount} 轮
-            </div>
-          </div>
-
-          {pendingSettlement.preview && (
-            <div style={{ border: "1px solid rgba(130, 172, 172, 0.35)", background: "rgba(9, 15, 18, 0.6)", padding: 12, display: "grid", gap: 8 }}>
-              <div style={{ fontSize: 14, fontWeight: 600 }}>{pendingSettlement.preview.title}</div>
-              <div style={{ fontSize: 13, color: "#c2d2d0" }}>{pendingSettlement.preview.overview}</div>
-              {pendingSettlement.preview.episodes.map(ep => (
-                <div key={ep.id} style={{ borderTop: "1px solid rgba(130, 172, 172, 0.2)", paddingTop: 8, fontSize: 12 }}>
-                  <div style={{ color: "#e3ece8", fontWeight: 600 }}>{ep.title}（第 {ep.startTurn}–{ep.endTurn} 轮）</div>
-                  <div style={{ color: "#b6c8c6", marginTop: 2 }}>{ep.summary}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {waitingGm && !activity.backgroundError && (
-            <div role="status" style={{ fontSize: 13, color: "#b5d6d6" }}>
-              正在整理本场分幕与记忆，完成后自动归档…
-            </div>
-          )}
-
-          {(activity.error || activity.backgroundError) && (
-            <InlineFeedback message={activity.error || activity.backgroundError} tone="warning" />
-          )}
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, justifyContent: "flex-end" }}>
+        {failure ? <InlineFeedback message={failure} tone="warning" /> : (
+          <span>正在整理「{pendingSettlement.title}」的记忆，完成后可推进时间和出征。</span>
+        )}
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <RpgHexButton
+            size="sm"
+            disabled={busy}
+            onClick={() => void sendHostedCommand("localSceneSettlement", { decisionId: pendingSettlement.decisionId }, "仅记程序事实")}
+          >
+            仅记程序事实
+          </RpgHexButton>
+          {failure && !pendingSettlement.playerConfirmed && (
             <RpgHexButton
               size="sm"
+              variant="teal"
               disabled={busy}
-              onClick={() => void sendHostedCommand("localSceneSettlement", { decisionId: pendingSettlement.decisionId }, "仅记程序事实")}
+              onClick={() => void sendHostedCommand("confirmSceneSettlement", { decisionId: pendingSettlement.decisionId }, "重试整理")}
             >
-              仅记程序事实
+              重试整理
             </RpgHexButton>
-            {!pendingSettlement.playerConfirmed && (
-              <RpgHexButton
-                size="sm"
-                variant="teal"
-                disabled={busy}
-                onClick={() => void sendHostedCommand("confirmSceneSettlement", { decisionId: pendingSettlement.decisionId }, gmReady ? "确认归档本次整理" : "授权整理本次记忆")}
-              >
-                {gmReady ? "确认归档本次整理" : "整理本次记忆并归档"}
-              </RpgHexButton>
-            )}
-          </div>
+          )}
         </div>
       </div>
     );
@@ -139,9 +146,21 @@ export function DirectorScene() {
   if (!scene || scene.paused || !scene.currentTurn) {
     if (!activity.error) return null;
     return (
-      <div style={{ position: "fixed", right: 24, bottom: 24, zIndex: 700, maxWidth: 420 }}>
+      <div
+        style={{
+          position: "fixed",
+          right: 24,
+          bottom: 24,
+          zIndex: 700,
+          width: "min(420px, calc(100vw - 48px))",
+          border: "1px solid #537b7b",
+          background: "rgba(14, 24, 27, 0.94)",
+          padding: 14,
+          boxShadow: "0 12px 32px rgba(0, 0, 0, 0.55)",
+        }}
+      >
         <InlineFeedback message={activity.error} tone="warning" />
-        <div style={{ marginTop: 8, textAlign: "right" }}>
+        <div style={{ marginTop: 10, textAlign: "right" }}>
           <RpgHexButton size="sm" onClick={clearHostedActivityError}>知道了</RpgHexButton>
         </div>
       </div>
@@ -164,8 +183,12 @@ export function DirectorScene() {
   const cursor = Math.min(turn.cursor, lines.length - 1);
   const turnReadComplete = turn.readComplete;
   const busy = activity.busy;
-  const primaryAcceptChoice = scene.choices[0];
-
+  const actionLabel = scene.onSite || scene.role === "action" ? "确认行动"
+    : scene.form === "sortie" ? "接下委托" : scene.form === "vignette" ? "结束日常" : "接受邀约";
+  const decide = (choiceId: string) => {
+    decisions.current?.close();
+    void leaveAndAutoSettle({ decision: "accept", eventId: scene.eventId, choiceId }, actionLabel);
+  };
   const pause = () => {
     if (!busy) void sendHostedCommand("readScene", { type: "pause", eventId: scene.eventId }, "暂离场景");
   };
@@ -234,17 +257,27 @@ export function DirectorScene() {
         onChoose={onChoose}
         controls={<>
           <ReadingTool label="收起" caption="PAUSE" icon={forwardIcon} disabled={busy} onClick={pause} />
-          {scene.readComplete && primaryAcceptChoice && (
+          {scene.choices.length > 0 && (
             <ReadingTool
-              label={primaryAcceptChoice.id === "participate" && scene.form !== "vignette" ? "接下委托" : primaryAcceptChoice.label}
-              caption="ACCEPT"
+              label={actionLabel}
+              caption={actionLabel}
               icon={forwardIcon}
               disabled={busy}
-              onClick={() => void sendHostedCommand("leaveScene", {
-                decision: "accept",
-                eventId: scene.eventId,
-                choiceId: primaryAcceptChoice.id,
-              }, "确认接受并离场")}
+              onClick={() => {
+                const [only] = scene.choices;
+                const generic = only.id === "participate" && ["接下这件事", "参与这件事", "结束这段日常"].includes(only.label);
+                if (scene.choices.length === 1 && generic && !scene.onSite && scene.role === "offer") decide(only.id);
+                else decisions.current?.showModal();
+              }}
+            />
+          )}
+          {scene.canFinish && (
+            <ReadingTool
+              label={scene.finishLabel}
+              caption="收尾"
+              icon={forwardIcon}
+              disabled={busy}
+              onClick={() => void leaveAndAutoSettle({ decision: "finish", eventId: scene.eventId }, scene.finishLabel)}
             />
           )}
           {scene.canDefer && (
@@ -253,7 +286,7 @@ export function DirectorScene() {
               caption="DEFER"
               icon={forwardIcon}
               disabled={busy}
-              onClick={() => void sendHostedCommand("leaveScene", {
+              onClick={() => void leaveAndAutoSettle({
                 decision: "defer",
                 eventId: scene.eventId,
               }, "暂缓并离场")}
@@ -265,7 +298,7 @@ export function DirectorScene() {
               caption="PASS"
               icon={forwardIcon}
               disabled={busy}
-              onClick={() => void sendHostedCommand("leaveScene", {
+              onClick={() => void leaveAndAutoSettle({
                 decision: "decline",
                 eventId: scene.eventId,
               }, "婉拒并离场")}
@@ -274,6 +307,21 @@ export function DirectorScene() {
         </>}
         feedback={activity.error ? <InlineFeedback message={activity.error} tone="warning" /> : undefined}
       />
+      {scene.choices.length > 0 && (
+        <dialog ref={decisions} key={scene.zoneId} aria-label={actionLabel}
+          style={{ margin: "auto", padding: 0, border: 0, background: "transparent" }}>
+          <div style={{ display: "grid", gap: 12, padding: 22, maxHeight: "90vh", overflow: "auto", width: "min(520px,92vw)", background: "#142024", border: "1px solid #537b7b", color: "#eef2eb" }}>
+            <strong>{actionLabel} · {scene.title}</strong>
+            {scene.choices.map(option => (
+              <button type="button" key={option.id} disabled={busy} onClick={() => decide(option.id)}
+                style={{ padding: 12, textAlign: "left", color: "inherit", background: "#213e40", border: "1px solid #6fa3a3", cursor: "pointer", overflowWrap: "anywhere" }}>
+                {option.label}
+              </button>
+            ))}
+            <RpgHexButton size="sm" onClick={() => decisions.current?.close()}>返回交谈</RpgHexButton>
+          </div>
+        </dialog>
+      )}
       {(scene.suggestedClose || (turnReadComplete && scene.canContinue)) && (
         <div
           style={{

@@ -78,11 +78,9 @@ describe("live character archive", () => {
     );
     for (const name of [/尤斯缇丝/, /蕾诺尔/]) {
       await userEvent.click(screen.getByRole("button", { name }));
-      expect(screen.getByText("BOND 羁绊")).toBeInTheDocument();
-      expect(screen.getByText("未记录", { exact: true })).toBeInTheDocument();
       expect(
         container.querySelectorAll(".abyssa-status-panel__bond-node"),
-      ).toHaveLength(5);
+      ).toHaveLength(0);
       expect(
         container.querySelectorAll(".abyssa-status-panel__pact-stage-inset"),
       ).toHaveLength(3);
@@ -93,6 +91,11 @@ describe("live character archive", () => {
       ).not.toBeNull();
       expect(screen.queryByText(/0\/100|62\/100|Lv\.0/)).toBeNull();
     }
+    await userEvent.click(screen.getByRole("button", { name: /艾比希斯/ }));
+    expect(screen.getByText("BOND 羁绊")).toBeInTheDocument();
+    expect(
+      container.querySelectorAll(".abyssa-status-panel__bond-node"),
+    ).toHaveLength(5);
   });
   it("requires a save instead of silently opening the sample", () => {
     render(<App />);
@@ -108,6 +111,9 @@ describe("live character archive", () => {
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: /尤斯缇丝/ }));
     expect(screen.getByText("BOND 羁绊 · Lv.1")).toBeInTheDocument();
+    expect(
+      container.querySelectorAll(".abyssa-status-panel__bond-node"),
+    ).toHaveLength(3);
     expect(screen.queryByText(/0\/100|62\/100|2天/)).toBeNull();
     expect(
       container.querySelectorAll(".abyssa-status-panel__pact-stage-inset"),
@@ -116,6 +122,8 @@ describe("live character archive", () => {
     expect(screen.getByText("亲征未开放")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "骰装" }));
     expect(container.querySelectorAll(".abyssa-dice__column")).toHaveLength(6);
+    expect(container.querySelectorAll(".abyssa-dice__charm")).toHaveLength(1);
+    expect(screen.queryByText(/专武|小件|本 DEMO 未开放专武/)).toBeNull();
     await user.click(
       container.querySelector('.abyssa-dice__column[data-face="6"]')!,
     );

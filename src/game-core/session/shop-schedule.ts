@@ -38,8 +38,17 @@ export function advanceShopToDay(content: ShopContent, shop: ShopState, targetDa
   }
 }
 
-export function offeredProducts(content: ShopContent, shop: ShopState) {
-  const fixed = Object.values(content.products).filter(p => p.mode === "fixed" && p.availableFromDay <= shop.day && productRemaining(shop, p) !== 0);
+export function productUnlocked(product: ShopProduct, campaign?: Pick<D5Projection, "settlements" | "manor">): boolean {
+  if (!product.unlock || product.unlock === "always") return true;
+  if (!campaign) return false;
+  if (product.unlock === "tide-reef-cleared") {
+    return !!campaign.manor.takeover || campaign.settlements.some(s => (s.routeId === "tide-reef.ordinary" || s.routeId.startsWith("old-manor.")) && s.outcome === "cleared");
+  }
+  return !!campaign.manor.takeover || campaign.settlements.some(s => s.routeId.startsWith("old-manor.") && s.outcome === "cleared");
+}
+
+export function offeredProducts(content: ShopContent, shop: ShopState, campaign?: Pick<D5Projection, "settlements" | "manor">) {
+  const fixed = Object.values(content.products).filter(p => p.mode === "fixed" && p.availableFromDay <= shop.day && productRemaining(shop, p) !== 0 && productUnlocked(p, campaign));
   return [...fixed, ...shop.offers.map(o => content.products[o.productId])];
 }
 
@@ -49,14 +58,15 @@ export function productQuote(catalog: ValidatedD5Catalog, campaign: D5Projection
   if (campaign.activeRunRef || campaign.activeStoryId) v.invalid("shop", "Finish the active run or story", "run-active");
   if (input.shopId !== catalog.data.economy!.shopId || input.day !== shop.day || input.day !== campaign.clock.day || input.quoteVersion !== content.quoteVersion || input.scheduleVersion !== content.version) v.invalid("quote", "Shop day or quote changed", "quote-expired");
   const product = v.reference(content.products, input.productId, "productId");
-  if (!offeredProducts(content, shop).some(p => p.id === product.id)) v.invalid("productId", "Product is not offered", "item-unavailable");
+  if (!offeredProducts(content, shop, campaign).some(p => p.id === product.id)) v.invalid("productId", "Product is not offered", "item-unavailable");
   const remaining = product.mode === "rotation" ? shop.offers.find(o => o.productId === product.id)?.remaining ?? 0 : productRemaining(shop, product);
   if (remaining === 0 || productRemaining(shop, product) === 0) v.invalid("productId", "Sold out", "shop-sold-out");
-  const capacity = product.delivery === "supply" ? supplyStorageCapacity(catalog, campaign, product.definitionId) : 1;
+  const unlimitedBag = catalog.ref.contentVersion >= 29;
+  const capacity = product.delivery === "supply" ? (unlimitedBag ? 99 : supplyStorageCapacity(catalog, campaign, product.definitionId)) : 1;
   const quantity = v.number(input.quantity, "quantity", 1, capacity);
   if (remaining !== null && quantity > remaining) v.invalid("quantity", "Insufficient shop stock", "shop-sold-out");
   const stored = product.delivery === "supply" ? campaign.supplies.find(s => s.definitionId === product.definitionId) : undefined;
-  if (product.delivery === "supply" && (catalog.data.facilities ? supplyStorageRoom(catalog, campaign, product.definitionId) < quantity : stored && stored.charges + quantity > capacity)) v.invalid("quantity", "Supply capacity exceeded", "inventory-full");
+  if (!unlimitedBag && product.delivery === "supply" && (catalog.data.facilities ? supplyStorageRoom(catalog, campaign, product.definitionId) < quantity : stored && stored.charges + quantity > capacity)) v.invalid("quantity", "Supply capacity exceeded", "inventory-full");
   const total = product.price * quantity;
   if (campaign.funds.party < total) v.invalid("funds.party", "Insufficient party funds", "insufficient-funds");
   return {product, total, stored, quantity};

@@ -1,5 +1,11 @@
 import { validateD5Catalog } from "../game-core/contracts";
 import { ESTATE_CATALOG_DATA } from "../content/gameplay/demo-v27/content";
 import { ESTATE_AIRP_CATALOG_DATA } from "../content/gameplay/demo-v28/content";
+import { V2_AIRP_CATALOG_DATA } from "../content/gameplay/demo-v29/content";
+import { DAILY_AIRP_CATALOG_DATA } from "../content/gameplay/demo-v30/content";
+import { CHAPTER_CATALOG_DATA } from "../content/gameplay/demo-v31/content";
 export const ESTATE_CATALOG = validateD5Catalog(ESTATE_CATALOG_DATA);
 export const ESTATE_AIRP_CATALOG = validateD5Catalog(ESTATE_AIRP_CATALOG_DATA);
+export const V2_AIRP_CATALOG = validateD5Catalog(V2_AIRP_CATALOG_DATA);
+export const DAILY_AIRP_CATALOG = validateD5Catalog(DAILY_AIRP_CATALOG_DATA);
+export const CHAPTER_CATALOG = validateD5Catalog(CHAPTER_CATALOG_DATA);

@@ -1,4 +1,4 @@
-import type { ValidatedD5Catalog } from "../../game-core/contracts";
+import { isAirpGameVersion, type ValidatedD5Catalog } from "../../game-core/contracts";
 import { airpPhaseIndex, createD5ExpeditionEngine, D5_RUN_READERS, type D5Departure, type D5RunReaders } from "../../game-core/session";
 import type { HeadRef } from "../contracts";
 import type { D5GameRecord, D5Store } from "../versions/d5-contracts";
@@ -25,7 +25,7 @@ export function createAirpGameHost(store: D5Store, catalog: ValidatedD5Catalog, 
   let cached: D5GameRecord | undefined, cachedJson: string | undefined;
   async function read() {
     const raw = await store.read(saveId);
-    if (!raw || ![22, 24, 26, 28].includes(raw.contentRef.contentVersion)) throw Error("请选择新的 AIRP 游戏档；旧档不会自动升级。");
+    if (!raw || !isAirpGameVersion(raw.contentRef.contentVersion)) throw Error("请选择新的 AIRP 游戏档；旧档不会自动升级。");
     if (raw.head.saveId !== saveId) throw Error("读取的档案与当前存档不匹配。");
     const json = JSON.stringify(raw);
     if (cached && json === cachedJson) return cached;

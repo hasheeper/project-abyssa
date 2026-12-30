@@ -2,12 +2,18 @@ import type { AirpHead } from "../contracts/airp";
 import { AIRP_SETTLEMENT_LIMITS, type SettlementActorState, type SettlementBatch, type SettlementCommitGate, type SettlementEffect, type SettlementEvidence, type SettlementGrant, type SettlementInput, type SettlementMemoryPoint, type SettlementPoint, type SettlementPreparation, type SettlementReceipt, type SettlementThread, type SettlementThreadUntil, type SettlementTimedState } from "../contracts/airp-settlement";
 import { parseSettlementProposal, settlementHead, settlementItemRef, settlementUnique, validateSettlementInputShape } from "../contracts/airp-settlement-validation";
 import { sha256 } from "../contracts/sha256";
-import { assertJson, canonicalJson, freezeData, invalid } from "../contracts/validation";
+import { assertJson, canonicalJson, DataValidationError, freezeData, invalid } from "../contracts/validation";
 
 const sameSave = (a: AirpHead, b: AirpHead) => a.saveId === b.saveId && a.epoch === b.epoch;
 const evidenceLimit = (head: AirpHead, current: AirpHead, origins: readonly AirpHead[]) => sameSave(head, current) ? current : origins.find(origin => sameSave(head, origin));
 const copy = <T>(value: T): T => JSON.parse(canonicalJson(value)) as T;
 const fail = (message: string): never => invalid("settlement", message, "airp-settlement");
+export class MissingSettlementMemory extends DataValidationError {
+  constructor(readonly changes: SettlementEffect[]) {
+    super("airp-settlement", "settlement", "Variable change is missing its matching memory record");
+  }
+}
+
 const fingerprint = (value: unknown) => sha256(canonicalJson(value));
 
 function identity(input: SettlementInput) {
@@ -242,15 +248,15 @@ export function prepareAirpSettlement(rawInput: SettlementInput, rawProposal: un
   for (const id of proposal.memory.priorReceiptIds) {
     if (!input.priorReceipts.some(r => r.id === id)) fail("Summary references an unknown prior receipt");
   }
-  // Require a sourced short record for each new effect; actual mapped values are attached below.
-  for (const effect of effects) {
-    if (!proposal.memory.points.some(p => effect.basisIds.every(id => p.basisIds.includes(id)))) fail("Variable change is missing its matching memory record");
-  }
   const memoryId = `memory:${fingerprint(task.taskId)}`;
   const opened = proposal.memory.open.map(({ key, until, ...point }) => ({ ...memoryPoint(point, true),
     id: `thread:${fingerprint(until ? { saveId: expected.saveId, epoch: expected.epoch, owner: threadOwner(until), until, key } : { taskId: task.taskId, key })}`, scope: input.scope,
     ...(until ? { until, topicKey: key } : {}) })).filter(thread => !thread.until || !endedThread(thread) && !input.openThreads.some(existing => existing.id === thread.id));
   if (opened.some(t => input.openThreads.some(existing => existing.id === t.id))) fail("Unresolved thread already exists");
+  // A change needs one record covering the entire basis, even if several points cite parts of it.
+  const missing = effects.filter(effect =>
+    !proposal.memory.points.some(point => effect.basisIds.every(id => point.basisIds.includes(id))));
+  if (missing.length) throw new MissingSettlementMemory(missing);
   // Administrative expiry removes pending work; it does not grant any character new narrative knowledge.
   // Explicit cross-scope commitments (resolved) and old unclassified threads remain untouched.
   const closed = [...proposal.memory.close, ...input.openThreads.flatMap(thread => {

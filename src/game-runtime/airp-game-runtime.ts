@@ -1,7 +1,5 @@
-import { ESTATE_AIRP_CATALOG } from "./estate-context";
+import { airpCatalog } from "./airp-catalog";
 import { gameCommissionRewards } from "../game-application/airp-game/rewards";
-import { FACILITIES_AIRP_CATALOG } from "./facilities-context";
-import { SHOP_AIRP_CATALOG } from "./shop-wave-context";
 import type { D5GameRecord, D5Receipt, D5Store, VersionedGameStore } from "../game-application";
 import type { D5Departure, D5RunReaders } from "../game-core/session";
 import { createAirpGameHost } from "../game-application/airp-game/host";
@@ -12,7 +10,6 @@ import { nodeBoundaryReady, nodeGate } from "../game-application/airp-expedition
 import { createSettlementService } from "../game-application/airp-settlement/service";
 import { airpMaterialForVersion, FORMAL_AIRP_VERSION, formalResidentUpgrade, needsFormalResidentUpgrade } from "./airp-director-configuration";
 import { tibbyAppraisalReference } from "../content/presentation/airp/appraisal-reference";
-import { AIRP_GAME_CATALOG } from "./airp-game-context";
 import { createExpeditionGMDriver } from "./airp-expedition-gm-driver";
 import { createNodeDriver } from "./airp-expedition-play-driver";
 import { createSettlementDriver } from "./airp-settlement-driver";
@@ -32,11 +29,11 @@ export function createAirpGameRuntime(store: VersionedGameStore, readers: D5RunR
       async read(id) {const record=await bridge.read(id);if(record&&record.head.epoch!==epoch)throw Error("档案身份已变化，原任务已停止。");return record;},
       async commit(command) {if(command.epoch!==epoch)throw Error("档案身份已变化，拒绝写入原任务。");return bridge.commit(command);},
     };
-    const host = createAirpGameHost(scoped, contentVersion === 28 ? ESTATE_AIRP_CATALOG : contentVersion === 26 ? FACILITIES_AIRP_CATALOG : contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG, saveId, readers);
+    const host = createAirpGameHost(scoped, airpCatalog(contentVersion), saveId, readers);
     const source = airpMaterialForVersion(contentVersion);
     async function configureDirector() {
       const record = await host.read();
-      if (contentVersion !== FORMAL_AIRP_VERSION || !record.airpDirector ||
+      if (contentVersion < FORMAL_AIRP_VERSION || !record.airpDirector ||
         record.snapshot.campaign.tutorial?.status === "pending" || record.snapshot.campaign.tutorial?.status === "active") return record;
       const updated = needsFormalResidentUpgrade(record.airpDirector) ? await host.enableResidents(formalResidentUpgrade(record.airpDirector), record.head) : record;
       return updated.airpDirector?.residentCast ? host.initialize(source) : updated;
@@ -106,7 +103,7 @@ export function airpGameView(record: D5GameRecord) {
   const plan = currentGamePlan(record);
   if (!plan || plan.status === "cancelled") return null;
   if (plan.status !== "started") return { plan, commissionRewards: gameCommissionRewards(plan) ?? [], node: null, stage: null, boundary: false };
-  const s = projectGameNode(record, record.contentRef.contentVersion === 28 ? ESTATE_AIRP_CATALOG : record.contentRef.contentVersion === 26 ? FACILITIES_AIRP_CATALOG : record.contentRef.contentVersion === 24 ? SHOP_AIRP_CATALOG : AIRP_GAME_CATALOG, plan);
+  const s = projectGameNode(record, airpCatalog(record.contentRef.contentVersion), plan);
   const node = s.ledger.jobs.find(j => j.status === "open" && (!j.selected || nodeBoundaryReady(s, j))) ?? s.ledger.jobs.find(j => nodeGate(s, j) === "ready") ?? null;
   return { plan, commissionRewards: gameCommissionRewards(plan) ?? [], node, stage: node ? nodeStage(node) : null, boundary: !!node && nodeBoundaryReady(s, node) };
 }

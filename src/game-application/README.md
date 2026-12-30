@@ -2,11 +2,11 @@
 
 应用层以唯一三层快照执行命令，在同一事务中提交新 head、状态、Fact、结算 ledger 和请求回执。仅事务完成后返回成功；回执不是最新状态缓存。
 
-依赖仅限自身与 core 公共入口。Storage 和 AI 都是注入 Port；此目录不读浏览器、不调用网络、不加载具体 Catalog。实际页面从 [browser runtime](../game-runtime/browser.ts) 装配。
+应用层依赖 core 公共入口，通过 Port 取得存储与 AI 适配。Koma 作品从[服务端入口](../koma-app/server-entry.ts)提交动作。旧静态版从 [browser runtime](../game-runtime/browser.ts) 装配。
 
 ## 正式AIRP服务
 
-内容22起的正式root已安装副本GM、Low节点与独立结算，当前AIRP新档28继承；早期开发root夹具不代表这些能力仍未接入。
+Koma 0.6 的场景与交付由宿主执行。作品沿用 D5 玩法与应用层的事实校验。以下 Low 节点、浏览器生成和独立结算按内容 22～28 的静态版服务理解。[旧运行链](../../docs/archive/architecture/LLM_AND_AIRP.md)
 
 - [airp-expedition-gm](airp-expedition-gm/service.ts)：冻结路线／队伍／能力、委托与全文上下文，校验并保存计划。新委托实物清单固定取得条件，真实出征必须有票据及程序事实。
 - [airp-expedition-play](airp-expedition-play/service.ts)：按真实slot与依赖开放当前节点；[airp-low](airp-low/native.ts)生成正文并封装，阅读游标、玩家选择和引擎动作分别保存。
@@ -17,14 +17,14 @@
 
 ## 当前正式入口（规则／协议4）
 
-正常新档由runtime统一选择内容28，教学完成／跳过后接正式AIRP；无LLM与商店初见调试选择内容27。`versions/d5-service.ts` 的 `createD5Application(catalog, store, readers)` 执行v4普通远征、回忆、成长／赠物、装备、补给／装备交易、战利品鉴定／出售、设施生产及真实委托物品；`versions/d5-lineage.ts` 处理显式复制升级及二周目。runtime按完整内容引用选择服务，不由UI猜测版本。
+Koma 默认内容 30、第一章内容 31 由[作品目录](../koma-app/catalog.ts)选择。`versions/d5-service.ts` 依据内容包执行远征、成长、赠物、配装、交易与委托。旧版设施、回忆战与 `versions/d5-lineage.ts` 的显式复制升级用于兼容原版。
 
 | 能力 | 当前入口／约束 |
 | --- | --- |
 | 建档、读取与导入导出 | 经版本化runtime选Catalog与reader；只接受注册profile，不开放任意资产patch |
 | 普通出征与结算 | `start-expedition`／`settle-expedition`，绑定run与终局证据；归来资产、剩余补给、时间与接管一次提交 |
 | 战斗与续行 | 命令按普通／历史run分派到D5引擎；已保存敌方位置逐步续行，UI演出不写规则 |
-| 回忆与当下结果 | 固定历史配置、重试／暂离及篇章证据；内容3及后续使用刻仪兽，旧内容2保留本尊战 |
+| 庄园收束 | 内容 30／31 以真实首通和返馆收束为归队凭据。独立回忆战按旧版维护。 |
 | 成长／赠物／装备 | 显式故事完成后授予；装卸／转交校验唯一实例、适用者、槽位和出征保管 |
 | 商店 | `purchase-supply`，校验报价、数量、库存容量、小队资金与当前流程；仅支持有economy定义的内容包 |
 | 档案继承 | 不覆盖来源档；升级要求来源可升级且无活动流程，二周目重置当下资产／成长并保留篇章证明 |

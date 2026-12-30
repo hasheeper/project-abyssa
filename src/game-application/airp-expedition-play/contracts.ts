@@ -15,6 +15,8 @@ export type NodeProgram = {
   events: { id: string; status: "offered" | "accepted" | "closed" }[];
 };
 export type NodeJob = {
+  /** Host floor containing the original performance, independent of the read cursor. */
+  stage?: {zoneId: string; floorId: string; textHash: string};
   id: string; planId: string; proposalHash: string; node: ExpeditionPlanNode;
   status: "waiting" | "open" | "skipped" | "completed";
   frame: LowFrame | null; frozenWorld: HeadRef | null; triggerSources: NodeSource[];
@@ -35,6 +37,7 @@ export type NodeJob = {
 };
 export type NodeLedger = { version: 1; jobs: NodeJob[] };
 export type NodeSnapshot = { head: HeadRef; worldHead: HeadRef; plan: ExpeditionJob; program: NodeProgram; ledger: NodeLedger;
+  stageReceipts?: readonly import("../../game-core/contracts").SettlementReceipt[];
   originHeads?: HeadRef[];
   originWorldHead?: HeadRef;
   memoryView?: import("../airp-memory/contracts").MemoryView;

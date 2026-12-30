@@ -46,8 +46,11 @@ export function departureSupplies(catalog: ValidatedD5Catalog, campaign: D5Proje
     const stored = campaign.supplies.find(s => s.definitionId === id);
     if (catalog.data.economy && !catalog.data.economy.freeItemIds.includes(id)) {
       if (!stored || stored.source !== "supply.demo.shop" || stored.charges < 1) v.invalid("itemIds", "Purchase this supply before departure", "item-unavailable");
+      if (catalog.ref.contentVersion >= 29) {
+        return {instanceId: `supply:${sha256(v.canonicalJson([runId, id])).slice(0, 32)}`, definitionId: id, source: "supply.demo.shop", charges: Math.min(stored.charges, def.capacity)};
+      }
       return structuredClone(stored);
     }
-    return {instanceId: stored?.instanceId ?? `supply:${sha256(v.canonicalJson([runId, id])).slice(0, 32)}`, definitionId: id, source: "supply.demo.allowance", charges: def.capacity};
+    return {instanceId: catalog.ref.contentVersion >= 29 ? `supply:${sha256(v.canonicalJson([runId, id])).slice(0, 32)}` : (stored?.instanceId ?? `supply:${sha256(v.canonicalJson([runId, id])).slice(0, 32)}`), definitionId: id, source: "supply.demo.allowance", charges: def.capacity};
   });
 }

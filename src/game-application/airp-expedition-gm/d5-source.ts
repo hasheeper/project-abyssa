@@ -1,7 +1,7 @@
 import { canonicalJson, demoRoom, emptyDirectorBudget, sha256, type ExpeditionItemTemplate, type ExpeditionPlanInput, type ValidatedD5Catalog } from "../../game-core/contracts";
-import { airpPhaseIndex, createD5ExpeditionEngine, expeditionPlanHash, type D5Departure } from "../../game-core/session";
+import { airpPhaseIndex, createD5ExpeditionEngine, expeditionPlanHash, requiredStoryIds, type D5Departure } from "../../game-core/session";
 import type { D5GameRecord } from "../versions/d5-contracts";
-import { registeredPatrol } from "../airp-director/commissions";
+import { patrolItemLabel, departurePatrol } from "../airp-director/commissions";
 import { sameHead } from "../transaction";
 import { copyEvidenceRecords } from "../versions/d5-copy-evidence";
 import { validateSettlementSnapshot } from "../airp-settlement/service";
@@ -34,8 +34,9 @@ export function projectD5ExpeditionPreparation(options: {
   const { record: r, catalog, departure: d, settlement } = options, c = r.snapshot.campaign, director = r.airpDirector;
   const gmRecord = options.memoryVersion === 19 ? options.gmRecord ?? r : r;
   const memoryView = options.memoryVersion === 19 ? recordMemoryContext(gmRecord) : undefined;
-  const memories = memoryView ? effectiveSettlementMemories(settlement.memories, memoryView) : settlement.memories;
-  const openThreads = memoryView ? effectiveThreads(memoryView) : settlement.openThreads;
+  const shared = director?.stageSettlement;
+  const memories = shared?.memories ?? (memoryView ? effectiveSettlementMemories(settlement.memories, memoryView) : settlement.memories);
+  const openThreads = shared?.openThreads ?? (memoryView ? effectiveThreads(memoryView) : settlement.openThreads);
   const deny = (message: string): never => { throw new ExpeditionGMError("invalid", message); };
   if (expeditionPlanHash(r.contentRef) !== expeditionPlanHash(catalog.ref) || !sameHead(settlement.state.head, r.head)) deny("Wrong Catalog or stale settlement state");
   validateSettlementSnapshot({ head: r.head, worldHead: settlement.state.head, ledger: settlement, appliedItemOperations: [] });
@@ -53,8 +54,7 @@ export function projectD5ExpeditionPreparation(options: {
   const tasks = allTasks.map(e => ({ id: e.id, status: e.status, stepId: e.card.actions[e.actionIndex]?.id ?? null, selected: e.selected.map(s => ({ id: s.id, intent: s.intent, sourceId: s.sourceId })), evidenceIds: e.evidenceIds.filter(id => effective.some(f => f.id === id)) }));
   add(`snapshot:${expeditionPlanHash(r.head)}`, "program", canonicalJson({ kind: "current-program-state", clock: c.clock, playerName: c.playerName ?? "凯尔", availableActorIds: c.availableCharacterIds, tasks, departure: { runId: d.runId, routeId: d.routeId, partyIds: d.partyIds, itemIds: d.itemIds, intent: options.intent, status: "confirmed-not-started" } }), phase, ["kael"], [effective.at(-1)!.id]);
   for (const f of effective) if (f.kind === "progression" && f.payload.type === "expedition-settled" && f.payload.terminal.routeId === d.routeId) add(f.id, "program", canonicalJson({ kind: "past-run-result", runId: f.payload.terminal.runId, routeId: d.routeId, outcome: f.payload.terminal.outcome, deepestLayer: f.payload.terminal.deepestLayer }), airpPhaseIndex(f.worldTime.day, f.worldTime.phase), ["kael"], [f.id]);
-  const eligible = allTasks.filter(e => registeredPatrol(e) && !e.binding);
-  const related = eligible.filter(e => { const a = e.card.actions[e.actionIndex]; return a.kind === "patrol" && catalog.data.airpDirector?.capabilities.objectives[a.objectiveId]?.routeId === d.routeId; });
+  const related = allTasks.filter(e => departurePatrol(e, catalog.data.airpDirector, d.routeId));
   // Catalog objectives are conditional capabilities, not public discoveries. The
   // old reducer binds them only after this action was actually chosen. Exposing
   // every route objective would turn an unaccepted commission into exploration.
@@ -98,11 +98,10 @@ export function projectD5ExpeditionPreparation(options: {
     schedule: { budget: cloneExpedition(director?.budgets.find(b => b.day === day) ?? emptyDirectorBudget(day)),
       reservations: (director?.events.filter(e => e.status === "planned" && Math.floor(e.fromPhase / 4) + 1 === day) ?? []).map(e => ({ id: e.id, ownerId: "day-director", day, load: e.card.load, themeKey: e.card.themeKey, themeDescription: e.card.themeDescription, objectIds: e.card.objectIds })),
       themes: (director?.events.filter(e => e.status === "planned" || active.some(a => a.id === e.id) || e.endedPhase !== null) ?? []).map(e => ({ key: e.card.themeKey, description: e.card.themeDescription, objectIds: e.card.objectIds, sourceId: e.id, untilPhase: e.endedPhase === null ? null : e.endedPhase + 256 })),
-      existing: active.map(e => ({ id: e.id, load: e.card.load, status: e.status === "offered" ? "offered" : e.status === "ready" ? "ready" : "accepted" })), requiredStoryIds: c.activeStoryId ? [c.activeStoryId] : [], busyFocus: !!c.activeRunRef,
+      existing: active.map(e => ({ id: e.id, load: e.card.load, status: e.status === "offered" ? "offered" : e.status === "ready" ? "ready" : "accepted" })), requiredStoryIds: requiredStoryIds(catalog.data, c), busyFocus: !!c.activeRunRef,
       uniqueCompletedIds: (director?.events.filter(e => e.status === "resolved" && e.card.repeat === "once") ?? []).flatMap(e => [e.card.id, ...e.card.actions.flatMap(a => a.kind === "patrol" ? [a.objectiveId] : [])]) },
     fixedEvents: cloneExpedition(options.fixedEvents ?? []), itemTemplates: options.commissionRewardVersion ? commissions.map(c => {
-      const source = catalog.data.airpDirector!.authorSources.find(s => s.id === catalog.data.airpDirector!.fixed.find(f => f.card.id === c.definitionId)?.sourceId);
-      const label = (source?.body as {card?: {objective?: {itemLabel?: string}}})?.card?.objective?.itemLabel;
+      const label = patrolItemLabel(catalog.data.airpDirector!, c.objectiveId);
       if (!label) return deny("Commission lacks an authored quest object");
       const template = {id: c.itemTemplateId!, maxPerRun: 1, fields: [
         {key: "label", label: "委托物品原名", maxLength: 80, values: [label]},
@@ -112,7 +111,10 @@ export function projectD5ExpeditionPreparation(options: {
       return {...template, digest: expeditionPlanHash(template)};
     }) : cloneExpedition(options.itemTemplates ?? []), limits: options.limits ?? { nodes: 4, events: 1, definitions: 0 },
   };
-  const context: ExpeditionContext = { rules, playerName: c.playerName ?? "凯尔", requiredActorIds, actors: currentSettlementActors(settlement.state.actors, phase, r.facts.filter(f => !r.retractedFactIds.includes(f.id))), affinity: cloneExpedition(settlement.state.affinity), tasks, sources, memories: cloneExpedition(memories), openThreads: cloneExpedition(openThreads), receipts: cloneExpedition(settlement.receipts), pendingSettlementIds: settlement.jobs.filter(j => j.status !== "applied").map(j => j.id) };
+  const context: ExpeditionContext = { rules, playerName: c.playerName ?? "凯尔", requiredActorIds,
+    actors: currentSettlementActors(shared?.actors ?? settlement.state.actors, phase, r.facts.filter(f => !r.retractedFactIds.includes(f.id))),
+    affinity: cloneExpedition(shared?.affinity ?? settlement.state.affinity), tasks, sources, memories: cloneExpedition(memories), openThreads: cloneExpedition(openThreads),
+    receipts: cloneExpedition(shared?.receipts ?? settlement.receipts), pendingSettlementIds: settlement.jobs.filter(j => j.status !== "applied").map(j => j.id) };
   let documents = options.documents;
   if (options.gmContextVersion === 1) {
     if (!director || !r.airpGame) deny("GM global input requires the same owning game state");

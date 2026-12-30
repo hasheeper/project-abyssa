@@ -1,4 +1,4 @@
-import { canonicalJson, sha256, type SettlementEvidence, type SettlementGrant, type SettlementInput, type SettlementScope } from "../../game-core/contracts";
+import { canonicalJson, isAirpGameVersion, sha256, type SettlementEvidence, type SettlementGrant, type SettlementInput, type SettlementScope } from "../../game-core/contracts";
 import { airpPhaseIndex } from "../../game-core/session";
 import type { D5Fact, D5GameRecord } from "../versions/d5-contracts";
 import { sameHead } from "../transaction";
@@ -84,7 +84,7 @@ export function projectD5SettlementBoundary(options: {
     if (source.id === fact.id && currentScene?.scene) {
       return { text: canonicalJson({ kind: boundary.kind === "event" ? "event-closed" : "action-feedback-read", eventId: event!.id, sceneId: currentScene.id,
         role: currentScene.scene.role, eventStatus: event!.status, note: boundary.kind === "event" ? "已读结果并依法收尾，不附加资产。" : "本步骤反馈已读，不自动结案。",
-        ...([22, 24, 26, 28].includes(record.contentRef.contentVersion) ? { delivery: event!.delivery ?? null, actualLoot: (record.snapshot.campaign.loot ?? []).map(item => ({ instanceId: item.instanceId, resultId: item.resultId })), lootAuthority: "already-owned-by-program; no additional narrative award" } : {}) }), knownBy: ["kael", ...currentScene.scene.actorIds] };
+        ...(isAirpGameVersion(record.contentRef.contentVersion) ? { delivery: event!.delivery ?? null, actualLoot: (record.snapshot.campaign.loot ?? []).map(item => ({ instanceId: item.instanceId, resultId: item.resultId })), lootAuthority: "already-owned-by-program; no additional narrative award" } : {}) }), knownBy: ["kael", ...currentScene.scene.actorIds] };
     }
     return null;
   }

@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import copy from "../../../content/presentation/tutorial/handbook.json";
+import { handbook as copy, legacyHandbook } from "../../../content/presentation/tutorial/handbook-copy";
 import { supplyArt } from "../../../content/presentation/supply-icons";
 import { ExpeditionFlatDieFrame, EXPEDITION_DIE_STAMP_ICONS, type ExpeditionDieStampAction } from "../../../shared/ui/dice-face/ExpeditionFlatDieFrame";
 import { RpgModal } from "../../../shared/ui/primitives/RpgModal";
@@ -9,10 +9,23 @@ import handDetail from "../../../assets/tutorial/hand-detail.png";
 import handPreview from "../../../assets/tutorial/hand-preview.png";
 import factorDetail from "../../../assets/tutorial/factor-detail.png";
 import battleInterface from "../../../assets/tutorial/intents.jpg";
+import currentInterface from "../../../assets/tutorial/v2/intents.jpg";
+import currentEvent from "../../../assets/tutorial/v2/event-detail.png";
+import currentFactor from "../../../assets/tutorial/v2/factor-detail.png";
 import "../../../shared/ui/styles/items.css";
 import "../tutorial-overview.css";
 
 export { copy as handbookCopy };
+// The current enemy stage places intent above the sprite and health below it.
+const legacy = {
+  copy: legacyHandbook, battleInterface, eventDetail, factorDetail,
+  crops: {"enemy-intent": "811 137 111 63", "actor-die": "300 430 282 348"},
+};
+const current = {
+  copy, battleInterface: currentInterface, eventDetail: currentEvent, factorDetail: currentFactor,
+  crops: {"enemy-intent": "672 130 248 280", "actor-die": "300 430 282 348"},
+};
+type Edition = typeof current | typeof legacy;
 export type HandbookPage = { chapter: number; section: number };
 type FigureId = keyof typeof copy.figures;
 type KeyRule = {title?: string; text: string};
@@ -50,15 +63,12 @@ const interfaceRegions = [
   {id: "dice", x: 268, y: 642, width: 784, height: 132, markerX: 285, markerY: 660},
   {id: "controls", x: 328, y: 784, width: 665, height: 66, markerX: 307, markerY: 817},
   {id: "sidebar", x: 1080, y: 130, width: 260, height: 718, markerX: 1097, markerY: 146},
-  {id: "menu", x: 4, y: 22, width: 54, height: 410, markerX: 82, markerY: 43},
+  {id: "menu", x: 4, y: 22, width: 60, height: 464, markerX: 82, markerY: 43},
 ] as const;
 
-const interfaceDetails: Record<string, string> = {
-  "enemy-intent": "811 137 111 63",
-  "actor-die": "300 430 282 348",
-};
-
-function HandbookInterface({content}: {content: NonNullable<Section["interfaceOverview"]>}) {
+function HandbookInterface({content, edition}: {content: NonNullable<Section["interfaceOverview"]>; edition: Edition}) {
+  const {battleInterface} = edition;
+  const interfaceDetails: Record<string, string> = edition.crops;
   return <div className="handbook__interface">
     <div className="handbook__interface-layout">
       <figure className="handbook__interface-map" aria-label={content.caption}>
@@ -105,7 +115,8 @@ function HandbookInterface({content}: {content: NonNullable<Section["interfaceOv
 }
 
 /** Same die renderer and supply art as battle; UI fragments are explicitly examples. */
-function HandbookFigure({id, caption = true}: {id: FigureId; caption?: boolean}) {
+function HandbookFigure({id, edition, caption = true}: {id: FigureId; edition: Edition; caption?: boolean}) {
+  const {copy, eventDetail, factorDetail} = edition;
   const figure = copy.figures[id];
   return <figure className={`handbook__figure handbook__figure--${id}`} aria-label={figure.caption}>
     {id === "die-anatomy" && <div className="handbook__die-diagram">
@@ -196,7 +207,9 @@ function HandbookKeyRules({rules, label}: {rules: KeyRule[]; label: string}) {
 }
 
 /** Read-only content, no session/commands/storage. Entry and in-run help share this reader. */
-export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (page: HandbookPage) => void}) {
+export function HandbookReader({page, onPage, contentVersion}: {page: HandbookPage; onPage: (page: HandbookPage) => void; contentVersion: number}) {
+  const edition = contentVersion >= 29 ? current : legacy;
+  const {copy} = edition;
   const uid = useId(), article = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
   useLayoutEffect(() => {
@@ -209,7 +222,7 @@ export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (pag
     for (const child of node.children) observer?.observe(child);
     node.addEventListener("scroll", measure);
     return () => {observer?.disconnect(); node.removeEventListener("scroll", measure);};
-  }, [page.chapter, page.section]);
+  }, [page.chapter, page.section, edition]);
   const chapter = copy.chapters[page.chapter], section: Section = chapter.sections[page.section];
   const summary = section.summary ?? chapter.summary;
   const previous = page.section > 0 ? {...page, section: page.section - 1} : page.chapter > 0
@@ -256,14 +269,14 @@ export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (pag
         <h2 id={`${uid}-heading`}>{section.title}</h2>{summary && <p>{summary}</p>}
       </header>
       <article className="handbook__article" ref={article} aria-labelledby={`${uid}-heading`} tabIndex={0}>
-        {section.interfaceOverview && <HandbookInterface content={section.interfaceOverview}/>}
+        {section.interfaceOverview && <HandbookInterface content={section.interfaceOverview} edition={edition}/>}
         {section.explanation && <section className="handbook__explanation" aria-label={section.explanation.title}>
           <h3>{section.explanation.title}</h3>
           <div className="handbook__explanation-layout"><div>
             <p>{section.explanation.lead}</p>
             {section.explanation.points.length > 0 && <ul>{section.explanation.points.map(point => <li key={point}>{point}</li>)}</ul>}
             {section.explanation.closing && <p>{section.explanation.closing}</p>}
-          </div>{section.explanation.figure && <HandbookFigure id={section.explanation.figure as FigureId}/>}</div>
+          </div>{section.explanation.figure && <HandbookFigure edition={edition} id={section.explanation.figure as FigureId}/>}</div>
         </section>}
         {!section.steps && keyRules}
         {section.steps && <>
@@ -279,7 +292,7 @@ export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (pag
         {section.tableTitle && <h3 className="handbook__table-title">{section.tableTitle}</h3>}
         {!section.steps && timeline}
         <div className={section.figure === "die-anatomy" ? "handbook__anatomy-layout" : undefined}>
-          {section.figure && <HandbookFigure id={section.figure as FigureId}/>}
+          {section.figure && <HandbookFigure edition={edition} id={section.figure as FigureId}/>}
           {section.figure === "die-anatomy" ? <div className="handbook__anatomy-copy">
             {section.readingGroups && <HandbookReadingGroups groups={section.readingGroups}/>}{note}{references}
           </div> : <HandbookTable section={section}/>}
@@ -289,7 +302,7 @@ export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (pag
             <h3>{topic.title}</h3>
             {topic.paragraphs?.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
             {topic.keyRules && <HandbookKeyRules rules={topic.keyRules} label={`${topic.title} · 核心规则`}/>}
-          </div>{topic.figure && <HandbookFigure id={topic.figure as FigureId} caption={topic.figureLayout === "stacked"}/>}
+          </div>{topic.figure && <HandbookFigure edition={edition} id={topic.figure as FigureId} caption={topic.figureLayout === "stacked"}/>}
           <HandbookTable section={topic}/>
           {topic.note && <aside className="handbook__note">{topic.note}</aside>}
         </section>)}
@@ -311,11 +324,11 @@ export function HandbookReader({page, onPage}: {page: HandbookPage; onPage: (pag
 }
 
 /** Mounted while closed so chapter selection survives repeated lookup. */
-export function HandbookModal({open, onClose}: {open: boolean; onClose: () => void}) {
+export function HandbookModal({open, onClose, contentVersion}: {open: boolean; onClose: () => void; contentVersion: number}) {
   const [page, setPage] = useState<HandbookPage>({chapter: 0, section: 0});
   return <RpgModal open={open} onClose={onClose} title={copy.title} panelClassName="handbook-modal" className="handbook-scrim"
     header={<div className="handbook-modal__heading"><h2>{copy.title}</h2></div>}
     footer={<RpgShapeButton className="handbook-modal__return" label={copy.ui.back} variant="teal" onClick={onClose}/>}>
-    <HandbookReader page={page} onPage={setPage}/>
+    <HandbookReader page={page} onPage={setPage} contentVersion={contentVersion}/>
   </RpgModal>;
 }

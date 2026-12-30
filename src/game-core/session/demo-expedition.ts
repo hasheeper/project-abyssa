@@ -178,7 +178,8 @@ export function continueRuleExpedition<R extends RuleExpeditionRun>(catalog: Rul
   }
   if (layerReady(catalog.data, state)) {
     const run = state.run, j = catalog.data.journey!;
-    const bonus = Math.min(j.handBonusCapPercent, Math.round(run.handBonus * 100)), depth = j.depthPercent[run.layer - 1], earth = run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100;
+    const bonus = Math.min(j.handBonusCapPercent, Math.round(run.handBonus * 100)), depth = j.depthPercent[run.layer - 1];
+    const earth = catalog.ref.rulesVersion === 4 && catalog.ref.contentVersion >= 29 ? 100 : (run.party.filter(m => m.config.suits.includes("earth")).length >= 4 ? 110 : 100);
     const result: DemoLayerResult = {layer: run.layer, roomId: roomInstance(run), looseGold: run.looseGold, handBonusPercent: bonus, depthPercent: depth, earthPercent: earth, gold: layerGold(run.looseGold, bonus, depth, earth)};
     run.layerResults.push(result); run.settledLayers.push(run.layer); run.bankedGold += result.gold; run.looseGold = 0; run.handBonus = 0;
     return {state, events: [journeyEvent(state, "layer-banked", {...result}), ...collectCommissionRewards(state)]};

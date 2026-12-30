@@ -39,9 +39,15 @@ test("heading anchors preserve Chinese, inline code and duplicate ordering", () 
 });
 
 const inventory = JSON.parse(execFileSync(process.execPath, ["scripts/export-tutorial-copy.mjs"], {cwd: projectRoot, encoding: "utf8", maxBuffer: 16 * 1024 * 1024}));
-test("read-only exporter covers content12 and explicitly labels content11 legacy", () => {
-  assert.match(inventory._readme.scope, /当前内容12/);
+test("read-only exporter distinguishes the current manual, content 12 story and legacy copy", () => {
+  assert.match(inventory._readme.scope, /内容 30／31/);
   const bySource = name => inventory.sections.find(s => s.source.endsWith(name));
+  const manual = bySource("handbook.json");
+  const legacy = bySource("handbook-legacy.json");
+  assert.equal(manual.scope, "current");
+  assert.equal(legacy.scope, "legacy");
+  assert.ok(manual.entries.some(entry => entry.text.includes("×1.95")));
+  assert.ok(legacy.entries.some(entry => entry.text.includes("×2.97")));
   assert.equal(bySource("tide-cave-chapter-one.json").scope, "current");
   assert.equal(bySource("demo-v12/content.ts").scope, "current");
   assert.equal(bySource("tide-cave-guided.json").scope, "legacy");

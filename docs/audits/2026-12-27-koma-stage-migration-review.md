@@ -15,7 +15,7 @@
 | 手记和图鉴 | 事件→幕→切片、原文与舞台、三阶段图鉴、14 项观察图 | 作品投影玩家可见内容，宿主保留执行、分幕因果与分支 |
 | 端侧 | 10 个正式路由含码头骰局，1600×900 React 舞台、AVG/NVL、图标、字体、立绘、表情、场景、授权 | 正式 Surface 仅交互和演出。7 个实验入口、5 个制作工具及作者源文件留在开发仓库 |
 
-码头骰局目前独立于完整队伍经济。多人骰子事件提案、设施事件损坏、更多地牢和待验收美术按现状登记，迁移范围以已实现行为为准。[玩法总览](../GAME_SYSTEMS_AND_CONTENT_SPEC.md) · [入口登记](../../config/entries.mjs) · [AIRP 运行链](../architecture/LLM_AND_AIRP.md)
+码头骰局目前独立于完整队伍经济。多人骰子事件提案、设施事件损坏、更多地牢和待验收美术按现状登记，迁移范围以已实现行为为准。[玩法总览](../archive/design/STATIC_GAMEPLAY_28.md) · [入口登记](../../config/entries.mjs) · [AIRP 运行链](../archive/architecture/LLM_AND_AIRP.md)
 
 ## 二、实施前需修订的 P0
 
@@ -82,7 +82,7 @@ GM 只提分幕范围、摘要、引文与授权范围内的变更。程序按�
 | 记忆与调焦 | 按事件和当轮设置 `touched`，按需接入 `sceneLens/prepareLens`、`inspect_state`、`read_episode`、`curate_scene_context`。GM 压缩和召回复用宿主。`projectPerformance` 剔除未选建议，`coveredScenePaths` 避免同一经历重复注入。`searchMemory` 的结果可进入 Writer，连同 brief、场记、世界书、历史对白及引文一起做视角核验。给缺席者私密信息打独特测试标记，检查实际发送给 Writer 的消息、公开 View 和回放 |
 | 失败与重试 | `prepareCommand` 在创建时冻结检查点和请求 ID，默认等待 30 秒。先禁重复提交，确有连续输入才用内存队列，在队首准备请求。超时或取消等待后宿主仍可能提交，先核对新快照和回执。复用同一请求处理丢回执，区分恢复推演、重试写作和主动重抽。使用宿主的活动事件和恢复点 |
 
-参考 [供应商绑定](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/model-settings.ts) · [变量契约](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/protocol/src/state-vfs.ts) · [记忆与工具](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/working-memory.ts) · [运行调度](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/agent.ts) · [原事件合同](../architecture/AIRP_DIRECTOR_AND_EVENT_FLOW.md)
+参考 [供应商绑定](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/model-settings.ts) · [变量契约](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/protocol/src/state-vfs.ts) · [记忆与工具](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/working-memory.ts) · [运行调度](https://github.com/hasheeper/koma-stage/blob/4b2aeaf/packages/server/src/agent.ts) · [原事件合同](../archive/architecture/AIRP_DIRECTOR_AND_EVENT_FLOW.md)
 
 ## 四、核心资产和作品包
 

@@ -1,8 +1,8 @@
 # 《ABYSSA》经济单位定稿：B路线（G＝铜里拉）
 
-> 定稿日期：2026-09-21。来源：用户本轮提供的策划定稿。本文为货币单位与数值基准的唯一策划定稿，替代此前所有关于“G是金/银”的口径。涉及数值的系统、文案、UI 一律以本文为准。
+> 2026-09-21 策划原稿。保留铜里拉 G、口头币值和世界观基线。系统显示使用 G，图标沿用金色圆币。
 >
-> 实施状态：内容17起切换私款经济，当前新档27／28继承私款口径。2026-09-25用户批准DEMO简化公款：每周一固定浮动拨款，仅限修缮和升级，不做考核或断供；现行规则见[设施合同](MANSION_FACILITIES_AND_UPKEEP.md)，取代本原稿第四节的DEMO实施口径。此前私款实施见[记录](../archive/audits/2026-09-21-economy-b-implementation.md)。用户后续要求恢复最早的金色圆币造型，该视觉要求覆盖本文“去金色”条目；G的铜记账口径不变。以下保留用户原稿；现行价格、补给和首访交易见[机制总览](../GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算)，不因文档整理改动数值。
+> **当前适用范围**　内容 30／31 使用小队资金，第四节公款仅供世界观参考。§3.2 的 4,400 G 为原收入目标，现行自由行动起点固定发放该金额。正常教学按[实际清层和返馆报酬](../architecture/TUTORIAL_RULES_AND_RECOVERY.md#5-结算与隔离)领取。当前交易以[机制总览](../GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算)和[进度货架](SHOP_FIRST_WAVE_ITEMS.md)为准。原始口径见[私款实施](../archive/audits/2026-09-21-economy-b-implementation.md)、[旧设施合同](../archive/design/MANSION_FACILITIES_AND_UPKEEP.md)与[宪法 §2.1](../ABYSSA_CONSTITUTION.md#21-最高设计北极星极简双极衡量绝不缝合)。
 
 ## 一、货币定义
 

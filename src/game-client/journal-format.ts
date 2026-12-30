@@ -15,6 +15,12 @@ export const JOURNAL_CATEGORIES = {
 } as const satisfies Record<string, {label: string; icon: string}>;
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
 
+export function manorPreparationHint(chapter: {reefClears: number; requiredClears: number; giftClaimed: boolean}) {
+  if (chapter.reefClears >= chapter.requiredClears) return "请在日志收下准备礼。";
+  const progress = `通关潮声溶洞（${chapter.reefClears}/${chapter.requiredClears}）`;
+  return chapter.giftClaimed ? `${progress}后可前往旧庄园。` : `${progress}，并在日志收下准备礼。`;
+}
+
 /** 状态词只有这一本字典。同义的说法(待交谈 / 有事相谈 / 可交谈)合并为一个。
  *  运行时视图自带的状态(例如委托进度)原样使用,不在这里改写。 */
 export const JOURNAL_STATUS = {

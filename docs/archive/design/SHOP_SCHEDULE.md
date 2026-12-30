@@ -1,6 +1,8 @@
 # SHOP 日期货架与交易合同
 
-更新：2026-09-25。内容23／24起启用，当前27／28继承。本文维护固定上新、随机袋、限购和货单持久化；九件效果见[道具设计](SHOP_FIRST_WAVE_ITEMS.md)。25／26起药水为260 G常驻商品，独立于装备货池；出征补给使用真实库存。27／28的公款仅用于工程，不购买货架物品。
+> 旧版设计与实施记录。内容 30／31 的配给、货架与交易见[当前规则](../../GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算)。
+
+更新：2026-09-25。内容23／24起启用，当前27／28继承。本文维护固定上新、随机袋、限购和货单持久化；九件效果见[道具设计](../../design/SHOP_FIRST_WAVE_ITEMS.md)。25／26起药水为260 G常驻商品，独立于装备货池；出征补给使用真实库存。27／28的公款仅用于工程，不购买货架物品。
 
 ## 1. 先明确“投入”是什么
 
@@ -60,7 +62,7 @@ E02嵌铁护腕在D2就固定出售，避免开局只卖空面装备、凯尔没
 
 教程未完成时沿用原推进锁。正常教程结束与跳过教程都根据其真实`clock.day`读取货架；跳过教程不直接解锁D7全目录。SHOP初见与调试跳教程的演出规则仍独立。
 
-来源：[游戏时钟](../../src/game-core/session/d5-clock.ts)、[时段推进及远征结算](../../src/game-core/session/d5-progress.ts)、[开局选择](../../src/game-core/session/game-start.ts)。
+来源：[游戏时钟](../../../src/game-core/session/d5-clock.ts)、[时段推进及远征结算](../../../src/game-core/session/d5-progress.ts)、[开局选择](../../../src/game-core/session/game-start.ts)。
 
 ## 4. 随机更新算法：分批入池、打乱后依次取出
 
@@ -108,7 +110,7 @@ purchaseCounts              各商品已经从SHOP购买的件数
 SHA256([shopSeed, scheduleVersion, "cycle", cycle, productId])
 ```
 
-新增入池片段使用独立`"admit", day`键；散列碰撞以商品ID字典序决胜。不使用`Math.random()`、浏览器时间、当前页面访问次数或战斗随机流。完整参考见[独立模拟](../design/experiments/shop-wave-one.mjs)。
+新增入池片段使用独立`"admit", day`键；散列碰撞以商品ID字典序决胜。不使用`Math.random()`、浏览器时间、当前页面访问次数或战斗随机流。完整参考见[独立模拟](../../design/experiments/shop-wave-one.mjs)。
 
 ### 4.3 覆盖与重复的边界
 
@@ -190,4 +192,4 @@ queryShop(state)
 
 ## 7. 实现与验证
 
-[shop-schedule](../../src/game-core/session/shop-schedule.ts)负责日期规则，[实施记录](../archive/audits/2026-09-24-shop-wave-implementation.md)保留实际规则／交易／实战采样。原P0—P4流水与实施前缺口已清理；价格仍需长期平衡，当前不开放装备转售。
+[shop-schedule](../../../src/game-core/session/shop-schedule.ts)负责日期规则，[实施记录](../audits/2026-09-24-shop-wave-implementation.md)保留实际规则／交易／实战采样。原P0—P4流水与实施前缺口已清理；价格仍需长期平衡，当前不开放装备转售。

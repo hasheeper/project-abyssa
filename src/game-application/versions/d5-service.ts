@@ -86,7 +86,9 @@ export function createD5Reducer(catalog: ValidatedD5Catalog, readers: D5RunReade
       event = {type: "memory-inherited", runId: `memory:${token.slice(0,32)}`, chapterId: command.chapterId};
       record.snapshot.run = {kind:"memory", id:event.runId, attempt:1, battle:null};
     } else if (command.type === "start-expedition") {
-      const commissionRewards = gameCommissionRewards(currentGamePlan(record));
+      const plan = currentGamePlan(record);
+      const commissionRewards = plan?.frames.at(-1)?.departure.runId === command.runId
+        ? gameCommissionRewards(plan) : undefined;
       const input = { ...command, itemIds: command.itemIds ?? [], ...(commissionRewards === undefined ? {} : {commissionRewards}) };
       const after = expedition.create(campaign, input);
       journey = { runRef: { kind: "expedition", id: after.run.id }, operation: { type: "start", input: { runId: command.runId, routeId: command.routeId, partyIds: command.partyIds, itemIds: input.itemIds, ...(input.supplyQuantities ? {supplyQuantities: input.supplyQuantities} : {}), seed: command.seed, ...(commissionRewards === undefined ? {} : {commissionRewards}) } }, before: null, after, events: [], retracts: [], departureCampaign: structuredClone(campaign) };

@@ -95,11 +95,12 @@ export function resolveDemoParty(
     beyond: 0,
   };
   for (const ch of members) for (const suit of new Set(ch.suits)) votes[suit]++;
+  const v2SuitCut = "contentVersion" in content && typeof content.contentVersion === "number" && content.contentVersion >= 29;
   return {
     members,
     votes,
     resonance: {
-      earth: votes.earth >= 4,
+      earth: !v2SuitCut && votes.earth >= 4,
       rainy: members.filter((ch) => ch.faction === "hero").length === 4,
       sovereign: members.some((ch) => ch.faction === "sovereign"),
     },

@@ -23,7 +23,7 @@
 2. **核心入口与合同对齐**：
    - [README.md](../../README.md) 与 [docs/README.md](../README.md)：收口 10-03 封存／12-27 解封维护状态，登记 `docs/art/mansion-avg-batch-v1.json` 与根目录 `references/`。
    - [DESIGN_DECISIONS_AND_CURRENT_STATUS.md](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)：从滞后的 `alpha.1` 同步至 `v0.1.0-alpha.5`（含地图文书改版、记忆精修、32 槽与正式 AIRP 快照副本、原生全屏／手机横屏门禁、侧栏移除 TITLE 改设置返回菜单），并显式汇总已知测试债务与 10/14 项图鉴视觉待验收项。
-   - [GAME_SYSTEMS_AND_CONTENT_SPEC.md](../GAME_SYSTEMS_AND_CONTENT_SPEC.md)：修正 L326 漏列 `CODEX` 与 L337「正式 AIRP 跨身份复制未开放」的自相矛盾，补充图鉴与显示／返回菜单规则。
+   - [GAME_SYSTEMS_AND_CONTENT_SPEC.md](../archive/design/STATIC_GAMEPLAY_28.md)：修正 L326 漏列 `CODEX` 与 L337「正式 AIRP 跨身份复制未开放」的自相矛盾，补充图鉴与显示／返回菜单规则。
    - [AIRP_STATIC_HTTPS.md](../deployment/AIRP_STATIC_HTTPS.md)：补全此前漏记的 `v0.1.0-alpha.3` 章节，并将顶部摘要表由 `alpha.2` 更新至 `v0.1.0-alpha.5`。
    - [CODEX_PANEL_UI.md](../design/CODEX_PANEL_UI.md)：改为正序现行规范，清除「正式入口仍为占位」「简介三行 vs 两行」等逆序堆叠矛盾。
 3. **结构收敛与备份**：

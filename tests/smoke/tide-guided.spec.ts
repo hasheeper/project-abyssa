@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Locator } from "@playwright/test";
 import { build } from "./fixture-build";
+import { decodeStoredRecord } from "../../src/game-application/save-codec";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { projectRoot } from "../../config/paths.mjs";
@@ -14,7 +15,12 @@ const observationArchives: Record<string, string> = {};
 test.beforeAll(async () => {
   test.setTimeout(120000);
   const outfile = resolve(projectRoot, "dist/reports/tide-guided-g3/client-fixture.mjs");
-  await build({absWorkingDir:projectRoot,entryPoints:["src/game-client/testing/tide-cave.ts"],outfile,bundle:true,format:"esm",platform:"node",target:"es2022"});
+  await build({
+    absWorkingDir: projectRoot, entryPoints: ["src/game-client/testing/tide-cave.ts"], outfile,
+    bundle: true, format: "esm", platform: "node", target: "es2022",
+    define: {"import.meta.env.MODE": '"production"'},
+    loader: {".png": "file", ".webp": "file", ".jpg": "file", ".svg": "file"},
+  });
   const mod = await import(pathToFileURL(outfile).href);
   choose = mod.tideOperation;
   const f = await mod.tideClientFixture(11);
@@ -38,9 +44,9 @@ test.beforeAll(async () => {
   } finally { f.session.dispose(); }
 });
 async function saved(page: Page): Promise<D5GameRecord> {
-  return page.evaluate(async () => {
+  const raw = await page.evaluate(async () => {
     const id = new URLSearchParams(location.hash.split("?")[1]).get("save")!;
-    return new Promise<any>((resolve, reject) => {
+    return new Promise<unknown>((resolve, reject) => {
       const open = indexedDB.open("abyssa-game-v1");
       open.onerror = () => reject(open.error);
       open.onsuccess = () => {
@@ -49,6 +55,7 @@ async function saved(page: Page): Promise<D5GameRecord> {
       };
     });
   });
+  return decodeStoredRecord<D5GameRecord>(raw)!;
 }
 function state(record: D5GameRecord) {
   if (record.snapshot.run?.kind !== "expedition") throw Error("Missing expedition");
@@ -126,6 +133,7 @@ async function operation(page: Page, record: D5GameRecord) {
   if (op.type === "tutorial-read") {
     await button(page,"跳过本段对白").click();
     if (op.storyId === "S3-1") {
+      await button(page, "玩法总览").click();
       await expect(page.getByRole("heading", {name: "战斗与探索规则总览"})).toBeVisible();
       expect((await saved(page)).head).toEqual(record.head);
       await button(page, "开始战斗").click();
@@ -212,7 +220,7 @@ for (const kind of ["battle", "event"] as const) test(`handbook returns to the s
     await expect(page.locator(".abyssa-tutorial[data-visible]")).toHaveCount(0);
     await dialog.getByRole("button", {name: kind === "battle" ? "倍率机制" : "其他机制", exact: true}).click();
     if (kind === "event") await dialog.getByRole("button", {name: "事件机制：专长直通＋点数保底", exact: true}).click();
-    else await dialog.getByRole("button", {name: "总倍率与金币结算", exact: true}).click();
+    else await dialog.getByRole("button", {name: "总倍率与资金结算", exact: true}).click();
     for (const img of await dialog.locator(".handbook__article img").all()) {
       await expect.poll(() => img.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
     }
