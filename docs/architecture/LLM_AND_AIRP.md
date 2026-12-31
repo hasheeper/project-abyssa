@@ -15,9 +15,9 @@
 | 玩家操作 | 调用与提交边界 |
 | --- | --- |
 | 每日第一次自由行动 | 通过 `beginDayPlan` 登记当日尝试，`planDay` 安排剩余时段。每天 0～2 场，重点和轻量各至多一场。GM 接收最近 24 条排戏记录和 64 日主题冷却。主动留白算完成，失败或跳过时可从日志补排。会面优先于空闲微调与默认站位。 |
-| 接触人物 | `enterScene` 建立单一激活子区，`openScene` 由 GM 查证、补场记和点亮世界书后委派 Writer。 |
-| 选择或自由输入 | `respondScene` 对确定的普通点选走 `direct_writer`，需查证的选择与自由输入走 `agent`。`readScene` 提交实际已读进度。 |
-| 离场 | `leaveScene` 后由宿主调度 `submitSceneSettlement` 分幕整理，界面自动确认。整理期间显示进度并暂停时间与出征。恢复时可回场或选择 `localSceneSettlement` 仅记程序事实。 |
+| 接触人物 | `enterScene` 建立单一激活子区，`openScene` 由 GM 查证、钉下本场 `sceneTruth`（含首轮明面线索 `visibleTell`）、补场记和点亮世界书后委派 Writer。 |
+| 选择或自由输入 | `respondScene` 对确定的普通点选走 `direct_writer`（持续携带当前子区 `sceneTruth` 与演进记录作客观准绳），需查证的选择与自由输入走 `agent` 并可追加 `truthUpdate`。`readScene` 提交实际已读进度。 |
+| 离场 | `leaveScene` 后由宿主调度 `submitSceneSettlement` 对照已读轮次与本场 `sceneTruth` 分幕整理（精准区分 `fact` 与 `claim`），界面自动确认。整理期间显示进度并暂停时间与出征。恢复时可回场或选择 `localSceneSettlement` 仅记程序事实。 |
 | 出征 | 无本趟目标时直接进入确定性玩法。匹配已登记目标时，作品冻结队伍、补给、种子与目标，GM 在授权槽位规划见闻与奇物。确认计划后出发。 |
 | 同行见闻 | 首房起势、目标房战后、可选出口。开幕按存活同伴授权，随队且能行动的委托人领前两幕。战报取本房有效事实，Writer Lite 只收到奇物暂名与外观。首稿预配三个选项和各自收尾，点选零追加请求，自填走一次隔离 Writer Lite。战斗回合本地执行。 |
 | 返馆 | 当时段头像短句取本档终局与在场者。带回巡守物后可暂缓或明确交付，核销该实例再演一场结果，返程和交付均须有据。未带回即可再出发。旧反馈按原场次续读。 |

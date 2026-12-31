@@ -195,7 +195,7 @@ const dayThemeReviewToolSchema = z.strictObject({
       "对照 daily.playedLedger 与 daily.blockedThemes 核查核心母题与标志意象是否重复，不以换 themeKey 或标题过关",
     ),
     matchedSourceIds: z.array(z.string().min(1)).max(64).default([]),
-    reason: z.string().min(1).max(8000).describe("简述本场核心母题与既有台账的实质差异"),
+    reason: z.string().min(1).max(8000).describe("简述本场核心母题与既有记录的实质差异"),
   })).max(DIRECTOR_LIMITS.dailyNew),
 });
 
@@ -440,10 +440,6 @@ export function staticGmBaseline(record: D5GameRecord | null, loreCatalog: LoreC
   const entryBody = (id: string) => primary?.entries.find(e => e.id === id)?.body;
   const worldBible = entryBody("world");
   const currentSituation = entryBody("current");
-  const rawEconomy = entryBody("economy");
-  const economy = rawEconomy
-    ? `${rawEconomy}\n\n【v2 现行台前规则】游戏机制层仅保留小队资金（G）这一种系统货币；公款拨款与设施施工已彻底移出机制与账簿（仅作世界观幕后维持洋馆日常的背景设定，不入账面、不作为日常排戏话题）。`
-    : undefined;
   const protagonist = entryBody("player");
   const combatSet = new Set(record ? record.snapshot.campaign.availableCharacterIds : DEFAULT_STARTING_COMBAT_ACTORS);
   const residents = capabilities.actorIds.map(actorId => {
@@ -477,7 +473,6 @@ export function staticGmBaseline(record: D5GameRecord | null, loreCatalog: LoreC
     lore: {
       ...(worldBible ? { worldBible } : {}),
       ...(currentSituation ? { currentSituation } : {}),
-      ...(economy ? { economy } : {}),
       ...(protagonist ? { protagonist } : {}),
       locations: MANSION_LOCATIONS,
     },
@@ -671,7 +666,7 @@ export const dailyModelSamples: Record<string, { tool: string; input: Record<str
     input: {
       blueprint: {
         audit: "第 1 日刚返馆，无既有挂起事务；小队整备期艾洛拉需要分格硬木药箱装药瓶，符合后勤日常逻辑。",
-        cut: "毙掉强行让队员在餐厅因串账吵架或乱塞杂物制造低级矛盾的废案，改走合乎角色专业素养的自然切口。",
+        cut: "毙掉强行让队员因琐事无端起争执或凑闲人的废案，改走合乎角色专业素养的自然切口。",
         dynamics: "艾洛拉因旧布袋无隔层容易压碎药瓶，在广场整理物资时顺手向老战友凯尔打听旧庄园是否留有空木药箱，动机具体合理、不勉强不降智。",
         pacing: "黄昏单场切入、清晨白昼留白，未越程序与事实底线。",
       },

@@ -243,8 +243,8 @@ export async function checkDaily(ctx) {
   assert.deepEqual(dailyCtx.guide, anchorCtx.guide, 'guide must align byte-for-byte with projectAnchor for contextDelta');
   assert.ok(dailyCtx.lore.worldBible.includes('前现代的知识边界'), 'GM must receive verbatim world_setting_bible');
   assert.ok(dailyCtx.lore.currentSituation.includes('守望者之崖'), 'GM must receive verbatim current_situation');
-  assert.ok(dailyCtx.lore.economy.includes('维稳公款') && dailyCtx.lore.economy.includes('小队资金'), 'GM must receive verbatim economic_lore dual-account rules in planDay baseline');
-  assert.ok(dailyCtx.lore.economy.includes('v2 现行台前规则'), 'GM must receive v2 single-currency runtime override');
+  assert.equal(dailyCtx.lore.economy, undefined, 'planDay baseline must not force-dump economic_lore into daily planning');
+  assert.ok(loreCatalog.some(book => book.entries.some(e => e.id === 'economy' && e.body.includes('维稳公款'))), 'economic_lore must remain queryable via read_lore when needed');
   const vfsNodes = [...app.agent.stateVfs(startState)];
   const invNode = vfsNodes.find(n => n.path === '/mansion/inventory');
   assert.ok(invNode && !('publicFunds' in invNode.persist()) && !invNode.read[0]().includes('公款'), 'v2 VFS inventory must not expose publicFunds');

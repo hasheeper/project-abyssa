@@ -16,6 +16,7 @@ import { stageBoundary } from "../game-application/airp-director/stage-progress"
 import { stageSceneGrants, gameSettlementPolicy } from "../game-application/airp-game/policy";
 import { catalog } from "./catalog";
 import { primaryBook } from "./lore";
+import { sceneTruthSchema, sceneTruthUpdateSchema } from "./scene-truth";
 
 const readLineSchema = z.strictObject({
   speaker: z.string().min(1),
@@ -133,6 +134,8 @@ export const pendingSceneSettlementSchema = z.strictObject({
   gmSubmitted: z.boolean(),
   playerConfirmed: z.boolean(),
   gmFloorId: z.string().min(1).optional(),
+  sceneTruth: sceneTruthSchema.optional(),
+  truthUpdates: z.array(sceneTruthUpdateSchema).optional(),
   staged: stagedSettlementSchema.optional(),
 });
 export type PendingSceneSettlement = z.infer<typeof pendingSceneSettlementSchema>;
@@ -349,6 +352,8 @@ export function buildSettlementContext(
     actorIds: pending.actorIds,
     decision: pending.decision,
     decisionLabel: pending.decisionLabel,
+    ...(pending.sceneTruth ? { sceneTruth: pending.sceneTruth } : {}),
+    ...(pending.truthUpdates?.length ? { truthUpdates: pending.truthUpdates } : {}),
     totalZoneTurns: pending.totalZoneTurns,
     readTurns: pending.readTurns.map(turn => ({
       turn: turn.turn,
