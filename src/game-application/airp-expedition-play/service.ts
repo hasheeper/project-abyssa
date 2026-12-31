@@ -7,7 +7,7 @@ import { cloneLow, lowHash, validateLowFrame } from "../airp-low/native";
 import { acceptLowText, compileLowRequest, acceptLowDraft } from "../airp-low/output";
 import { parseCallDiagnostics, redactCallText, type CallDiagnostics } from "../airp-generation/diagnostics";
 import type { LowAttempt, LowFormatVersion } from "../airp-low/contracts";
-import { NODE_CAPACITY, type NodeHostPort, type NodeJob, type NodeLedger, type NodeSnapshot } from "./contracts";
+import { NODE_CAPACITY, nodeActors, type NodeHostPort, type NodeJob, type NodeLedger, type NodeSnapshot } from "./contracts";
 import { assertStartedNodePlan, compileNodeFrame, nodeBoundaryReady, nodeGate, nodeJobId, nodeWriting } from "./context";
 import { nodeSettlement } from "./settlement";
 import { sameNodeSettlementSources } from "./settlement-compat";
@@ -56,19 +56,38 @@ export function validateNodeSnapshot(s: NodeSnapshot) {
       check(j.formatVersion !== undefined && j.formattingRevalidation.formatVersion === j.formatVersion && a?.stage === "formatting" && a.status === "failed" && a.diagnostics?.code === "invalid-output" && a.output && j.text, "Invalid offline formatting revalidation");
     }
     if (j.stage) {
+      const participants = nodeActors(j);
+      if (j.stage.actorIds && j.status === "open") {
+        const alive = s.program.actorIds.filter(id => id !== "kael");
+        check(participants.length === alive.length && alive.every(id => participants.includes(id)), "Stage participants differ from the living party");
+      }
       check(s.plan.stageRequestId && !j.frame && !j.attempts.length && j.stage.zoneId && j.stage.floorId &&
         j.frozenWorld && withinEvidenceHead(j.frozenWorld, limits) && j.triggerSources.length === 1 &&
         j.triggerSources[0].runId === s.program.runId && j.text && j.stage.textHash === lowHash(j.text) &&
         j.text.lines.length && j.shown && j.text.choices.length >= 2 && j.text.choices.length <= 3 &&
         (j.status === "completed") === !!j.selected &&
-        j.text.lines.every(line => line.speaker === "narrator" || line.speaker === "kael" || j.node.actorIds.includes(line.speaker)),
+        j.text.lines.every(line => line.speaker === "narrator" || line.speaker === "kael" || participants.includes(line.speaker)),
         "Invalid Stage encounter performance");
     } else if (j.text) { const raw = j.attempts.find(a => a.stage === "formatting" && (a.status === "succeeded" || a.id === j.formattingRevalidation?.attemptId))?.output; check(raw && lowHash(acceptLowText(raw, nodeWriting(j), j.frame!, readerVersion(j), j.formatVersion)) === lowHash(j.text), "AVG differs from raw formatter"); }
     check(lowHash(j.writingWarnings) === lowHash(nodeWriting(j) ? acceptLowDraft(nodeWriting(j), j.frame!, readerVersion(j)).warnings : []), "Writing protocol warnings were concealed");
     check(!j.reads.length || j.text && j.reads.length <= j.text.lines.length, "Read cursor exceeds saved text");
     check(j.shown === undefined || j.shown === true && !!j.text && ["open", "completed"].includes(j.status), "Reader entry lacks a readable scene");
     check(j.reads.every((head, index) => withinEvidenceHead(head, limits) && (!index || compareEvidenceHeads(head, j.reads[index - 1], limits) > 0)), "Unproved read cursor");
-    if (j.selected) check(j.text && j.reads.length === j.text.lines.length && j.text.choices[j.selected.index] === j.selected.text && withinEvidenceHead(j.selected.head, limits) && compareEvidenceHeads(j.selected.head, j.reads.at(-1)!, limits) > 0, "Unproved player selection");
+    const answer = j.stage?.answer;
+    if (answer) {
+      const {index, text, offset, head} = answer;
+      check(j.text && j.reads.length === j.text.lines.length && Number.isInteger(offset) && offset > 0 && offset <= j.reads.length &&
+        j.reads.length - offset <= 4 && (index === -1 ? !!text.trim() && text.length <= 300 : j.text.choices[index] === text) &&
+        withinEvidenceHead(head, limits) && compareEvidenceHeads(head, j.reads[offset - 1], limits) > 0 &&
+        (!j.reads[offset] || compareEvidenceHeads(j.reads[offset], head, limits) > 0), "Unproved encounter response");
+    }
+    if (j.selected) {
+      const {index, text, head} = j.selected;
+      check(j.text && j.reads.length === j.text.lines.length && withinEvidenceHead(head, limits) &&
+        compareEvidenceHeads(head, j.reads.at(-1)!, limits) > 0 &&
+        (answer ? index === answer.index && text === answer.text && compareEvidenceHeads(head, answer.head, limits) > 0
+          : j.text.choices[index] === text), "Unproved player selection");
+    }
     if (j.status === "completed" && j.stage) {
       const selected = j.selected;
       check(selected && s.stageReceipts?.some(r => r.taskId === j.settlementId && sameHead(r.committedHead, selected.head)),

@@ -197,7 +197,7 @@ export function expeditionJournal(records: readonly JournalRecord[], facts: read
     const narrative: NarrativeMarker = { eventDefinitionId: event?.definitionId ?? commission?.definitionId ?? frame.departure.routeId,
       actId: job.node.id, actTitle, sliceId: job.id, surface: "adv" };
     const base = { kind: "expedition" as const, occurrence, episode: true, narrative, sceneId: job.id, title,
-      summary: `${route}探索途中发生的交谈。`, location: route, participantIds: job.node.actorIds };
+      summary: `${route}探索途中发生的交谈。`, location: route, participantIds: job.stage?.actorIds ?? job.node.actorIds };
     const background = { kind: "asset" as const, url: airpExpeditionBackground(frame.departure.routeId) };
     let provenReads = 0;
     for (let i = 0; i < job.reads.length; i++) {
@@ -207,10 +207,11 @@ export function expeditionJournal(records: readonly JournalRecord[], facts: read
       out.add(item, { ...base, lineId: `line:${i}`, blocks: [{ text: line.text, speaker: actorName(line.speaker, item),
         stage: { background, actorId: line.speaker === "narrator" ? undefined : line.speaker, emotion: line.emotion, offstageActorId: "kael" } }] });
     }
-    if (job.selected && provenReads === job.text?.lines.length) {
-      const item = byHead.get(headKey(job.selected.head));
-      if (item && job.text.choices[job.selected.index] === job.selected.text) out.add(item, { ...base, narrative: { ...narrative, complete: true }, lineId: "choice",
-        blocks: [{ text: job.selected.text, kind: "choice", choice: { choiceId: `${job.id}:attitude`, optionId: `attitude:${job.selected.index}` }, stage: { background, offstageActorId: "kael" } }] });
+    const answer = job.stage?.answer ?? job.selected;
+    if (answer && provenReads === job.text?.lines.length) {
+      const item = byHead.get(headKey(answer.head));
+      if (item && (job.stage?.answer || job.text.choices[answer.index] === answer.text)) out.add(item, { ...base, narrative: { ...narrative, complete: !!job.selected }, lineId: "choice",
+        blocks: [{ text: answer.text, kind: "choice", choice: { choiceId: `${job.id}:attitude`, optionId: `attitude:${answer.index}` }, stage: { background, offstageActorId: "kael" } }] });
     }
   }
 }

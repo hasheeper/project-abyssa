@@ -9,6 +9,10 @@ export type NodeSource = { id: string; head: HeadRef; phase: number; runId: stri
 export type NodeProgram = {
   runId: string; routeId: string; phase: number; position: number; slotIds: string[]; actorIds: string[];
   terminal: "cleared" | "extracted" | "wipe" | null; sources: NodeSource[];
+  battle?: {
+    enemies: string[]; rounds: number; downed: string[]; spent: string[];
+    hpChanges: {id: string; before: number; after: number; damage: number; healed: number}[];
+  };
   objectiveProgress: { eventId: string; objectiveId: string; conditionMet: boolean; evidenceId: string | null; returned: boolean; delivery: string; noAdditionalReward: true }[];
   actions: (NodeSource & { slotId: string; actionId: string })[];
   start: { factId: string; commandHash: string; beforeHead: HeadRef };
@@ -16,7 +20,11 @@ export type NodeProgram = {
 };
 export type NodeJob = {
   /** Host floor containing the original performance, independent of the read cursor. */
-  stage?: {zoneId: string; floorId: string; textHash: string};
+  stage?: {
+    zoneId: string; floorId: string; textHash: string; actorIds?: string[];
+    /** The player spoke before the reply. selected.head remains the final settlement receipt. */
+    answer?: {index: number; text: string; head: HeadRef; offset: number; replyFloorId?: string};
+  };
   id: string; planId: string; proposalHash: string; node: ExpeditionPlanNode;
   status: "waiting" | "open" | "skipped" | "completed";
   frame: LowFrame | null; frozenWorld: HeadRef | null; triggerSources: NodeSource[];
@@ -35,6 +43,9 @@ export type NodeJob = {
   selected: { index: number; text: string; head: HeadRef } | null;
   settlementId: string | null; skipReason: "passed" | "terminal" | "player" | null;
 };
+// Old Stage scenes authorized only the planned speakers and kept choices private.
+export const nodeActors = (job: NodeJob) => job.stage?.actorIds ?? job.node.actorIds;
+export const choiceReaders = (job: NodeJob) => ["kael", ...(job.stage?.actorIds ?? [])];
 export type NodeLedger = { version: 1; jobs: NodeJob[] };
 export type NodeSnapshot = { head: HeadRef; worldHead: HeadRef; plan: ExpeditionJob; program: NodeProgram; ledger: NodeLedger;
   stageReceipts?: readonly import("../../game-core/contracts").SettlementReceipt[];

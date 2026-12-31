@@ -87,6 +87,7 @@ export function ShopFirstVisit({progress, shopId, quoteVersion, counter, onComma
   else if (progress.phase === "appraise" || progress.phase === "sell") {
     const mode = progress.phase, ids = mode === "appraise" ? [progress.items.nail] : [progress.items.coins, progress.items.token, ...(progress.choice === "A" ? [progress.items.nail] : [])];
     const items = ids.map(id => counter.loot!.items.find(item => item.instanceId === id)).filter(item => !!item);
+    const coins = items.find(item => item.instanceId === progress.items.coins && item.definitionId === "loot.tutorial.cross-coins");
     const rows: StockItem[] = items.map(item => ({id: item.instanceId, name: item.resultId ? item.name : item.unknownName, icon: item.iconUrl,
       description: item.resultId ? item.description : item.appearance, owned: item.quantity ?? 1, lotSize: item.quantity ?? 1,
       price: mode === "appraise" ? item.appraisalFee : item.salePrice, category: item.category ?? "curio"}));
@@ -96,7 +97,7 @@ export function ShopFirstVisit({progress, shopId, quoteVersion, counter, onComma
       rows={rows} selected={rows[0]} funds={counter.funds} crystals={counter.crystals} pendingCount={mode === "appraise" ? 1 : 0}
       busy={busy} interactionDisabled={busy} disabledModes={mode === "appraise" ? ["buy", "sell"] : ["buy", "appraise"]}
       switchMode={() => {}} changeCategory={() => {}} select={() => {}}
-      speech={{line: mode === "appraise" ? visitSpeech("arrival", 29) : visitSpeech("valuation", 9), turn: 0}}
+      speech={{line: mode === "appraise" ? visitSpeech("arrival", 29) : coins?.offer ?? visitSpeech("valuation", 9), turn: 0}}
       footer={<p className="shop-live__scrap">未鉴定物按 2 G 收购。</p>}
       navigation={<div className="shop-visit-actions"><button disabled={busy} onClick={onExit}>保存进度并返回洋馆</button></div>}
       feedback={[]} onDismiss={() => {}}

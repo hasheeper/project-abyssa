@@ -386,6 +386,10 @@ async function writer() {
   )), /缺少可选回应/);
   assert.throws(() => turn.decode(paired.replace('先问清楚位置', '<cue speaker="kael"/>别动')));
   assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'speaker="kael" speaker="elora"')));
+  assert.deepEqual(turn.decode(paired.replace('speaker="elora"', 'speaker name="elora"')), extrasDecoded);
+  assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'speaker="kael" speaker name="elora"')), /说话者标记冲突/);
+  assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'speaker name="norma"')));
+  assert.throws(() => turn.decode(paired.replace('speaker="elora"', 'name="elora"')));
   assert.equal(turn.decode(paired.replace('她嘴里念叨着', '')).value.lines[0].text, '「旧药箱」三个字，把布袋系紧。');
   assert.equal(extrasDecoded.value.lines[1].text, '「……？」');
   assert.equal(extrasDecoded.value.lines[2].emotion, 'smile');
@@ -700,6 +704,10 @@ async function claimStory(eventId, basisId) {
 }
 
 async function checkChapter() {
+  const {visitPlan} = await import('./lib/check-koma-daily.mjs');
+  const {storyHorizon} = await load('koma-app/story-horizon');
+  const {reefWitnesses} = await load('game-application/airp-director/reef-witnesses');
+  const {sharedGmContext} = await load('koma-app/daily');
   const {sampleModels} = await source('mock-models');
   const {nextD5PlayCommand} = await load('game-application/testing/d5-playthrough');
   const {unpack} = await load('koma-app/checkpoint');
@@ -710,10 +718,29 @@ async function checkChapter() {
   const campaign = () => current.view.record.snapshot.campaign;
   const progress = () => current.view.queries.progression;
   const record = () => unpack(ledger.readCheckpoint(current.checkpointId).game);
+  const acknowledged = () => current.view.mansion.chapterArchive.flatMap(entry =>
+    ledger.readReplay(current, current.checkpointId, entry.id).blocks.map(block => block.text));
+  const meetings = () => current.view.mansion.entrances.filter(e => e.canOpenOffer).map(e => e.actorId).sort();
+  function checkAudience() {
+    const checkpoint = ledger.readCheckpoint(current.checkpointId);
+    const books = extension.readLoreCatalog();
+    for (const {eventId, locationId, actorId} of current.view.mansion.entrances) {
+      const {state} = extension.apply(checkpoint, 'enterScene', {eventId, locationId}, crypto.randomUUID(), undefined, crypto.randomUUID());
+      const event = {action:'openScene', payload:{eventId}, clientRequestId:crypto.randomUUID()};
+      const expected = storyHorizon(record(), [actorId]);
+      const context = extension.agent.projectContext(state, event, books);
+      assert.equal(context.world.storyHorizon, expected);
+      const writer = extension.agent.projectWriter(state, event, samples.gm['ripple.elora.old-medicine-case'].input, books);
+      assert.equal(writer.slots.gm_notes.find(note => note.id === 'storyHorizon').text, expected);
+      assert.doesNotMatch(JSON.stringify(writer.slots), /暗戳|制式军弩|灰袍人/);
+      if (actorId === 'marietta') assert.doesNotMatch(expected, /铜丝|采潮/);
+    }
+  }
   const selection = routeId => ({type:'start-expedition', routeId, runId:crypto.randomUUID(), partyIds:catalog.data.initialParty, itemIds:[]});
   function check(stage, available) {
     const {chapter} = progress();
     assert.equal(chapter.stage, stage);
+    assert.deepEqual(sharedGmContext(record()).world.chapter, chapter);
     const growth = projectAbyssaVfs(record()).find(node => node.path === '/party/growth');
     assert.deepEqual(growth.read[2]().chapter, chapter);
     assert.deepEqual(growth.persist().chapter, chapter);
@@ -729,8 +756,8 @@ async function checkChapter() {
   }
   // Run each tactical step through the shipped reducer; mount the resulting
   // unmodified checkpoint for a real ledger settlement, restart and branch.
-  async function trip(routeId, outcome) {
-    await commit(selection(routeId));
+  async function trip(routeId, outcome, partyIds = catalog.data.initialParty) {
+    await commit({...selection(routeId), partyIds});
     let state = ledger.readCheckpoint(current.checkpointId);
     let step = 0;
     while (state.game.snapshot.run.state.node !== 'finished') {
@@ -745,12 +772,24 @@ async function checkChapter() {
     await commit(nextD5PlayCommand(catalog, current.view.record));
     const terminal = campaign().settlements.at(-1);
     assert.equal(terminal.outcome, outcome);
+    if (routeId !== reef || outcome !== 'cleared' || progress().chapter.reefClears > 1) {
+      assert.equal(current.view.reefReturn, undefined);
+    }
     console.log('Chapter', routeId, outcome, step, progress().chapter.stage);
     return terminal.id;
   }
-  ledger = new Ledger(db, extension, info.release, sampleModels(samples));
+  const morning = visitPlan(samples.gm['plan-day:1'].input.blueprint, 'marietta', 'maid', 1);
+  const second = visitPlan(morning.blueprint, 'elora', 'hall', 1).proposal.entries[0];
+  second.id = 'elora';
+  Object.assign(second.source.card, {id:'elora', load:'light', title:'晒围巾', themeKey:'scarf', themeDescription:'晒围巾'});
+  morning.proposal.entries.push(second);
+  morning.review.decisions.push({entryId:'elora', verdict:'new', reason:'换季'});
+  ledger = new Ledger(db, extension, info.release, sampleModels({...samples,
+    gm:{...samples.gm, 'plan-day:1':{tool:'propose_day_plan', input:morning}}}));
   await start('hub');
   check('reef', [reef]);
+  assert.deepEqual(reefWitnesses([{id:'norma', hp:0}, {id:'elora', hp:1}, {id:'eustice', hp:0}]),
+    {onSite:false, knownBy:['kael','elora','norma']});
   assert.deepEqual(projectDailyContext(record()).daily.patrolTargets, []);
   await reject(selection(manor));
   await reject(selection(patrol));
@@ -762,26 +801,123 @@ async function checkChapter() {
     const basisId = await trip(reef, outcome);
     check('reef', [reef]);
     assert.equal(progress().chapter.reefClears, 0);
+    const score = record().airpDirector.stageSettlement?.affinity.find(a => a.actorId === 'norma');
+    assert.equal(score?.value ?? 0, outcome === 'wipe' ? 0 : 1);
     await reject({type:'begin-story', eventId:gift, basisId});
     current = ledger.mount(origin, crypto.randomUUID());
     // The origin is at departure. Restore the pre-departure checkpoint below.
     slot('load', '2', beforeReef.version, {fork:true});
   }
+  // A real prior sale, no Norma in the party and no mandatory visit to the counter.
+  const coins = campaign().loot.find(item => item.definitionId === 'loot.tutorial.cross-coins');
+  assert.ok(coins);
+  await commit({type:'sell-loot', shopId:'shop.mansion', instanceId:coins.instanceId, quoteVersion:current.view.queries.shop.loot.quoteVersion});
+  const away = await trip(reef, 'cleared', catalog.data.initialParty.filter(id => id !== 'norma'));
+  assert.equal(current.view.reefReturn.onSite, false);
+  assert.ok(!record().airpDirector.stageSettlement.affinity.some(a => a.actorId === 'norma'));
+  assert.match(current.view.reefReturn.lines[0].text, /回到洋馆/);
+  assert.ok(!campaign().loot.some(item => item.definitionId === coins.definitionId));
+  assert.equal(campaign().lootTrades.filter(row => row.item.instanceId === coins.instanceId).length, 1);
+  await commit({terminalId:away, cursor:0, skip:true}, 'readReefReturn');
+  assert.deepEqual(acknowledged(), []);
+  assert.equal(record().airpDirector.reefReading.onSite, false);
+  assert.doesNotMatch(storyHorizon(record(), ['norma']), /铜丝/);
+  assert.deepEqual(meetings(), ['elora','marietta']);
+  checkAudience();
+  await reject({type:'begin-story', eventId:'event.growth.norma.lv2', basisId:away});
+  await claimStory(gift, away);
+  assert.deepEqual(meetings(), ['elora','marietta']);
+  check('reef', [reef]);
+  await trip(reef, 'cleared');
+  await readChapter('rescue', true);
+  await readChapter('briefing', true);
+  check('manor', [manor, reef]);
+  current = ledger.mount(origin, crypto.randomUUID());
+  slot('load', '2', beforeReef.version, {fork:true});
   const first = await trip(reef, 'cleared');
+  assert.equal(current.view.route, 'mansion');
+  assert.equal(current.view.reefReturn.terminalId, first);
+  assert.equal(campaign().shopVisit, undefined);
+  const {lines} = current.view.reefReturn;
+  assert.match(lines[0].text, /铜丝/);
+  assert.match(lines.at(-1).text, /采潮/);
+  const {party} = record().facts.find(f => f.payload.type === 'expedition-settled').payload.finalRun.run;
+  assert.equal(current.view.reefReturn.onSite, party.some(p => p.id === 'norma' && p.hp > 0));
+  const firstHead = current.sessionId;
+  const unread = ledger.readCheckpoint(current.checkpointId);
+  for (const stop of [0, 2]) {
+    current = ledger.mount(crypto.randomUUID(), crypto.randomUUID(), unread);
+    for (let cursor = 0; cursor < stop; cursor++) await commit({terminalId:first, cursor}, 'readReefReturn');
+    current = ledger.mount(current.sessionId, crypto.randomUUID());
+    await commit({terminalId:first, cursor:stop, skip:true}, 'readReefReturn');
+    const proof = record().airpDirector.reefReading;
+    assert.equal(proof.skipped, true);
+    assert.equal(proof.readCount, stop);
+    assert.deepEqual(acknowledged(), lines.slice(0, stop).map(line => line.text));
+    assert.equal(storyHorizon(record(), ['norma']).includes('暗记'), stop === 2);
+    assert.doesNotMatch(storyHorizon(record(), ['norma']), /采潮/);
+    await assert.rejects(ledger.execute(request('readReefReturn', {terminalId:first, cursor:stop, skip:true})));
+  }
+  current = ledger.mount(firstHead, crypto.randomUUID());
+  assert.equal(record().airpDirector.reefReading, undefined);
+  for (let cursor = 0; cursor < lines.length; cursor++) {
+    if (cursor === 2) {
+      current = ledger.mount(current.sessionId, crypto.randomUUID());
+      await assert.rejects(ledger.execute(request('readReefReturn', {terminalId:first, cursor:0})));
+    }
+    assert.equal(current.view.reefReturn.cursor, cursor);
+    await commit({terminalId:first, cursor}, 'readReefReturn');
+  }
+  assert.equal(current.view.reefReturn, undefined);
+  await assert.rejects(ledger.execute(request('readReefReturn', {terminalId:first, cursor:0})));
   check('gift', [reef]);
+  assert.deepEqual(acknowledged(), lines.map(line => line.text));
+  assert.deepEqual(progress().chapter.goals.map(g => g.entry), ['mansion_anchor', 'map']);
+  assert.match(storyHorizon(record(), ['norma']), /采潮/);
+  assert.doesNotMatch(storyHorizon(record(), ['marietta','norma']), /铜丝|采潮/);
+  assert.deepEqual(meetings(), ['elora','marietta']);
   assert.equal(current.view.mansion.hasRequiredStory, true);
   assert.equal(progress().events.find(e => e.eventId === gift).basisId, first);
   await reject(selection(manor));
-  await claimStory('event.growth.eustice.lv2', first);
+  assert.equal(campaign().bondVersion, 1);
+  assert.deepEqual(progress().events.map(e => e.kind), ['gift']);
+  await reject({type:'begin-story', eventId:'event.growth.eustice.lv2', basisId:first});
   await reject({type:'begin-story', eventId:'event.growth.eustice.lv3', basisId:first});
   await commit({type:'begin-story', eventId:gift, basisId:first});
   await commit({type:'advance-story', sessionId:campaign().activeStoryId, step:0, choice:'later'});
+  current = ledger.mount(current.sessionId, crypto.randomUUID());
+  assert.ok(progress().events.find(e => e.eventId === gift).session.deferred);
+  assert.deepEqual(meetings(), ['elora','marietta']);
+  checkAudience();
+  assert.equal(campaign().giftGrantId, null);
   await trip(reef, 'cleared');
+  await readChapter('rescue');
   check('gift', [reef]);
+  assert.deepEqual(progress().chapter.goals.map(g => g.entry), ['mansion_anchor']);
+  assert.equal(progress().events.find(e => e.eventId === gift).basisId, first);
   await reject(selection(manor));
   await claimStory(gift, first);
+  await readChapter('briefing');
   await reject({type:'begin-story', eventId:gift, basisId:first});
   check('manor', [manor, reef]);
+  const gear = progress().inventory.filter(i => i.grantId === campaign().giftGrantId);
+  assert.deepEqual(gear.map(i => i.definitionId), ['equipment.spare-blade', 'equipment.emergency-pouch']);
+  const {resolveDemoCharacter} = await load('game-core/battle/rules/v2/configuration');
+  for (const item of gear) {
+    assert.equal(item.location.kind, 'inventory');
+    const {ownerId, options} = item.preview[0];
+    await commit({type:'equip-equipment', instanceId:item.instanceId, ownerId});
+    const faces = resolveDemoCharacter(catalog.data, campaign().progress, ownerId).faces;
+    assert.ok(options[0].faces.some(f => f.changed));
+    for (const face of options[0].faces) {
+      assert.equal(face.changed, face.beforeAction === 'blank');
+      if (!face.changed) continue;
+      assert.equal(face.power, 1);
+      assert.equal(face.action, item.definition.replacement);
+      assert.equal(faces.find(f => f.id === face.id).actionId, 'action.' + face.action);
+    }
+    await commit({type:'unequip-equipment', instanceId:item.instanceId, ownerId});
+  }
   const beforeManor = slot('save', '2', null);
   const base = current.sessionId;
   for (const outcome of ['extracted','wipe']) {
@@ -809,18 +945,37 @@ async function checkChapter() {
   await reject(selection(reef));
   await reject({type:'advance-phase'});
   await returnFromManor();
-  check('patrol', [patrol, reef]);
+  check('sofa', [patrol, reef]);
   assert.equal(progress().chapter.sealLevel, 1);
   if (current.view.mansion.dayPlanned) await commit({type:'advance-phase'});
   assert.equal(current.view.mansion.day, 2);
   assert.ok(projectDailyContext(record()).daily.patrolTargets.length);
   await reject(selection(manor));
   const claim = campaign().chapterClaim;
+  const initial = ledger.readCheckpoint(current.checkpointId);
   const basisId = await trip(patrol, 'extracted');
-  await claimStory('event.growth.eustice.lv3', basisId);
+  await reject({type:'begin-story', eventId:'event.growth.eustice.lv3', basisId});
+  assert.deepEqual(campaign().progress.appliedGrowthIds, []);
   assert.deepEqual(campaign().chapterClaim, claim);
-  check('patrol', [patrol, reef]);
-  console.log('Chapter preparation, first clear, return, patrol and growth passed');
+  check('sofa', [patrol, reef]);
+  assert.equal(record().airpDirector.stageSettlement.affinity.find(a => a.actorId === 'norma').value, 7);
+  console.log('Chapter preparation, zero breakthroughs, first clear, return and patrol passed');
+  const {checkBond} = await import('./lib/check-koma-bond.mjs');
+  await checkBond({initial, db, extension, info, samples, sampleModels, Ledger, load});
+  const {checkSofa} = await import('./lib/check-koma-sofa.mjs');
+  await checkSofa({initial, db, extension, info, samples, sampleModels, Ledger, load});
+}
+
+async function readChapter(beat, skip = false) {
+  assert.equal(current.view.chapter?.beat, beat);
+  while (current.view.chapter?.beat === beat) {
+    const {terminalId, cursor, lines} = current.view.chapter;
+    const stance = beat === 'council' && cursor === lines.length - 1 ? 'track' : undefined;
+    await commit({terminalId, beat, cursor, skip, ...(stance && {stance})}, 'readChapter');
+  }
+  const saved = current.view.record.snapshot.campaign.chapterStory.readings.at(-1);
+  assert.equal(saved.skipped, skip);
+  if (beat === 'council') assert.equal(saved.stance, 'track');
 }
 
 async function returnFromManor() {
@@ -834,6 +989,11 @@ async function returnFromManor() {
     while (campaign().manor.story.status === 'pending') {
       assert.equal(campaign().chapterClaim, null);
       await commit({type:'acknowledge-story', terminalId, step:campaign().manor.story.step, choice});
+    }
+    if (chapter && choice === 'continue') {
+      await readChapter('council');
+      assert.equal(current.view.queries.progression.chapter.stage, 'seal');
+      await readChapter('seal');
     }
     assert.equal(campaign().chapterCompletion.terminalId, terminalId);
     assert.equal(campaign().chapterClaim.completionId, campaign().chapterCompletion.id);

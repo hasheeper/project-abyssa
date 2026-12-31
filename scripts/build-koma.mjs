@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, rm, copyFile, readdir, access, stat } from 'node:fs/promises';
 import { resolve, relative } from 'node:path';
@@ -74,6 +76,15 @@ if (!process.argv.includes('--server')) {
   await build(config);
   for (const file of await readdir(web)) {
     if (file.endsWith('.html') && file !== 'index.html') await rm(resolve(web, file));
+  }
+  const rig = resolve('../layer-rig');
+  if (chapter && existsSync(resolve(rig, 'examples/abyssa/koma-work.json')) &&
+      existsSync(resolve(rig, 'packages/rig-renderer/dist/runtime/player.js'))) {
+    execFileSync(process.execPath, ['apps/rig-cli/rig.mjs', 'export-work', 'examples/abyssa', resolve(web, 'live/abyssa'),
+      '--scale', '0.5', '--no-poster', '--runtime', resolve(web, 'live/runtime')], {cwd: rig});
+    const index = resolve(web, 'index.html');
+    const html = await readFile(index, 'utf8');
+    await writeFile(index, html.replace('<head>', '<head><meta name="abyssa-live" content="live/">'));
   }
   const map = await mansionRuntimeFiles();
   if (map.size < 3) throw Error('Missing mansion layers');

@@ -1,6 +1,6 @@
 # 第一章与教学：当前内容说明
 
-2026-12-30 核对。本文维护开场、教学及首访，教学后的首章剧情见[主线大纲](MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md)和[打磨计划](../plans/CHAPTER_ONE_POLISH_PLAN.md)。恢复与版本边界见[教学契约](../architecture/TUTORIAL_RULES_AND_RECOVERY.md)。
+2026-12-31 核对。本文维护开场、教学及首访，教学后的首章剧情见[主线大纲](MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md)和[打磨计划](../plans/CHAPTER_ONE_POLISH_PLAN.md)。恢复与版本边界见[教学契约](../architecture/TUTORIAL_RULES_AND_RECOVERY.md)。
 
 ## 1. 当前入口与完整流程
 
@@ -22,11 +22,11 @@ Koma 内容 30／31 均使用规则 4。标题设置姓名并选择序章、清�
 | S3-3／E1 | 战2与战3之间的独立事件房；当前由诺玛完成真实单人判定，0费用／0奖励，不提供补给或治疗 |
 | 战3 | 驮货打手＋刀手＋弩手；通过实际牌型、倍率和诺玛追击理解联动，随后放手 |
 | S3-4／战4 | 匪首＋双弩的综合运用；同伴自然讲战术，系统负责清楚的操作说明 |
-| S3-5／S4-1 | 清点返程与毛毯归处；当前第一章结束，不再播放旧S4-2。读后仍需玩家手动领取真实结算 |
+| S3-5／S4-1 | 清点返程与毛毯归处，教学收束。读后手动领取结算，内容 31 由此进入首章自由整备 |
 
 正文以[09-12首晨原文](FIRST_MORNING_SCREENPLAY_SOURCE_2026_09_12.md)、[09-15第一章原文](CHAPTER_ONE_SCREENPLAY_SOURCE_2026_09_15.md)为作者依据。第一章六场、18个节点／屏、78帧，玩家只显示中文；原稿的双语结构留作来源，不恢复旧七场双语候选要求。
 
-运行时唯一文本源分别为[first-morning.json](../../src/content/presentation/scenes/first-morning.json)、[tide-cave-chapter-one.json](../../src/content/presentation/scenes/tide-cave-chapter-one.json)。原稿受逐句测试保护；编辑副本不自动回填。固定台词、旁白和演出标签按当前合同分离，不借文档整理改写剧情。
+当前运行文本采用清稿后的[首晨](../../src/content/presentation/scenes/first-morning.json)、[教学](../../src/content/presentation/scenes/tide-cave-chapter-one.json)与[商店初访](../../src/content/presentation/scenes/shop-first-visit.json)。测试核对首晨摘要、120 个节点和 199 帧，以及教学 78 帧、关键台词、分支与差分。九月原文保留作来源追溯。[首晨测试](../../src/content/presentation/first-morning-json.test.ts) · [教学测试](../../src/content/presentation/chapter-one.test.ts)
 
 ## 3. 呈现、手册与素材
 
@@ -45,6 +45,8 @@ Koma 内容 30／31 均使用规则 4。标题设置姓名并选择序章、清�
 教学通知、LOG、物品详情和领奖统一复用[远征收获组件](../../src/apps/battle/loot/README.md)。通知不改资产，读档不重播；领奖弹窗保留全部归来正文的前置条件，不提前领取、不重复发奖。教学仍为固定奖励／检查点重试，不套用普通关卡随机表或失败减半。
 
 历史内容13／14使用铜环和旧货币数值，仅用于原版本存档，不代表当前新档。物品和缇比对白见[固定内容表](../../src/content/presentation/shop-loot.ts)，旧协议见[SHOP 日期货架与交易合同](../archive/design/SHOP_SCHEDULE.md)。原六场正文不改，也不恢复S4-2。
+
+**内容 31 的首次整备**　首次通关潮声溶洞第三层时，队伍在栈道发现铜丝暗记。诺玛缺席或倒地时，返馆凭结样图辨认。下一趟动机是赶在采潮人前清路。玩家可点玛丽埃塔的金标或从日志领取准备礼，再到角色页试装。暂缓后同一角色可赴当时有效的约定，日志保留续领入口。进店出示真实旧币时，缇比提到旧战币和金库霉灰。商店进度独立，第二趟前可暂缓收礼。[首胜场景](../../src/koma-app/reef-return.ts) · [评读清单](../plans/CHAPTER_ONE_POLISH_PLAN.md#1e-章节评读与分支验收)
 
 ## 4. 待办与G5验收
 

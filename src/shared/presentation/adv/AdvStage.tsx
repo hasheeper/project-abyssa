@@ -197,6 +197,7 @@ export function AdvStage({ actors, messages, background, initialSlots, typing, h
         }
         data-active={active ? "true" : "false"}
         data-character={actorId}
+        data-silhouette={actor.silhouette ? "true" : undefined}
         data-expression={cue?.expression ?? actor.expression ?? "a"}
         key={`${phase}-${seat}-${actorId}`}
         aria-hidden={phase === "leave" || undefined}

@@ -161,7 +161,7 @@ export function ManorBattleBinding({reviewing = false, ...props}: ExpeditionBatt
     frame = {assets:storyAssets(lines,background),id:`memory:${memory.id}:${memory.attempt}:${memory.node}`, kind:"adv", content:<MemoryStory record={record}/>};
   } else if ((!v.expedition || reviewing) && endingStep !== null) {
     const step = endingStep, atHome = step === 4;
-    const manorConclusionDialogue = manorConclusionForParty(terminal?.partyIds ?? []);
+    const manorConclusionDialogue = manorConclusionForParty(terminal?.partyIds ?? [], record.schemaVersion === 4 && !!record.snapshot.campaign.chapterStory);
     const stepKey = `ending:${story?.terminalId}:${step}`;
     const prefix = atHome ? [] : manorConclusionDialogue.slice(0,step).flat();
     const lines = [...prefix,...manorConclusionDialogue[step]];

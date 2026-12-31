@@ -14,7 +14,7 @@ export async function checkStory(context) {
     : await checkExpedition(context, {patrolOnly:true, handoff:null});
   await copyFile(source, file);
   const sessionId = 'expedition';
-  let db, ledger, current;
+  let db, ledger, current, legacyFeedback;
   function reopen() {
     db?.close();
     db = database(file);
@@ -37,10 +37,10 @@ export async function checkStory(context) {
       const req = ledger.journal.events(receipt.executionId).find(e => e.kind === 'writer_request').data;
       const prompt = req.messages.map(m => m.content).join('\n');
       const role = snapshot.view.scene.role;
-      const previous = {feedback:'下次巡守时，能帮我找找那只空药箱吗', result:'先让我看看搭扣', followup:'绷带和药瓶能分开放了'};
+      const previous = {feedback:'下次巡守时，能帮我找找那只空药箱吗', result:legacyFeedback ? '先让我看看搭扣' : '下次巡守时，能帮我找找那只空药箱吗', followup:'绷带和药瓶能分开放了'};
       assert.equal(prompt.split(previous[role]).length, 2, role + ' should inherit the previous quote once');
       assert.doesNotMatch(prompt, /问问药箱的模样|问问绷带的事|说说自己的顾虑/);
-      if (role === 'feedback') {
+      if (role === 'feedback' || role === 'result') {
         assert.match(prompt, /"targetCleared":true/);
         assert.match(prompt, /"outcome":"extracted"/);
       }
@@ -67,6 +67,7 @@ export async function checkStory(context) {
     };
     const event = () => director().events.find(e => e.card.form === 'sortie');
     const eventId = event().id;
+    legacyFeedback = event().role === 'feedback';
     for (let i=0; i<4 && !current.view.mansion.entrances.some(e => e.eventId === eventId); i++) {
       await send('play', {type:'advance-phase'});
       if (current.view.mansion.phase === 'dawn') {
@@ -101,6 +102,14 @@ export async function checkStory(context) {
       const zone = ledger.readCheckpoint(current.checkpointId).zone.ref;
       assert.equal(zone.link.threadId, eventId);
       assert.equal(zone.inherit.fromZoneId, zone.link.continuesZoneId);
+      if (role === 'feedback' || role === 'result') {
+        const checkpoint = ledger.readCheckpoint(current.checkpointId);
+        const {scene} = extension.agent.projectContext(checkpoint, request('openScene', {eventId:id}), extension.readLoreCatalog());
+        const {witnessed} = JSON.parse(scene.situation).home;
+        const present = encounters.filter(job => (job.stage.actorIds ?? job.node.actorIds).includes('elora'));
+        assert.deepEqual(witnessed.map(row => row.source), present.map(job => job.id));
+        assert.deepEqual(witnessed.map(row => row.selected), present.map(job => job.stage.actorIds ? job.selected.text : undefined));
+      }
       await send('openScene', {eventId:id});
       assert.equal(current.view.scene.role, role);
       await reject('deliverCommission');
@@ -126,15 +135,23 @@ export async function checkStory(context) {
       console.log(role, memory.scope.kind, 'archived', local ? 'local' : 'model', affinity());
     }
     const terminal = campaign().settlements.at(-1);
+    const game = record().airpGame;
+    const plan = game.gm.jobs.find(job => job.stageRequestId === terminal.runId);
+    const encounters = game.nodes[plan.id].jobs.filter(job => job.status === 'completed');
+    const onReturn = settlement().receipts.length;
+    assert.equal(onReturn, 1 + encounters.length); // Accepted offer plus each completed encounter.
     const funds = balance();
     assert.equal(event().delivery.runId, terminal.runId);
-    await reject('deliverCommission');
-    await finish(eventId, 'feedback');
-    assert.equal(settlement().memories.at(-1).scope.runId, terminal.runId);
+    if (legacyFeedback) {
+      await reject('deliverCommission');
+      await finish(eventId, 'feedback');
+      assert.equal(settlement().memories.at(-1).scope.runId, terminal.runId);
+    }
+    const pendingCount = onReturn + Number(legacyFeedback);
     assert.equal(item().status, 'owned');
     assert.equal(event().delivery.status, 'pending');
     assert.equal(entry(eventId).canDeliver, true);
-    assert.equal(settlement().openThreads.length, 1);
+    assert.equal(settlement().openThreads.length, Number(legacyFeedback));
     assert.equal(current.view.commissions[0].state, 'delivery');
     const nextTrip = extension.apply(ledger.readCheckpoint(current.checkpointId), 'play', {
       type:'start-expedition', routeId:'old-manor.maintenance', runId:crypto.randomUUID(),
@@ -165,6 +182,7 @@ export async function checkStory(context) {
     assert.equal(event().delivery.status, 'confirmed');
     restart();
     await finish(eventId,'result');
+    assert.equal(settlement().memories.at(-1).scope.runId, terminal.runId);
     assert.equal(event().status, 'resolved');
     assert.equal(settlement().openThreads.length, 0);
     assert.equal(affinity(), 2);
@@ -177,7 +195,7 @@ export async function checkStory(context) {
     const deliveryMemory = director().memories.find(m => m.id === 'delivery:'+eventId);
     assert.deepEqual(deliveryMemory.knownBy, ['kael','elora']);
     assert.deepEqual(deliveryMemory.evidenceIds, [event().delivery.returnFactId, item().deliveredFactId]);
-    assert.equal(settlement().receipts.length, 4);
+    assert.equal(settlement().receipts.length, pendingCount + 1);
     await nextDay(true);
     const followup = director().events.find(e => e.parentId === eventId);
     assert.ok(followup);
@@ -190,12 +208,12 @@ export async function checkStory(context) {
     assert.equal(affinity(), 1);
     assert.equal(item().status, 'owned');
     assert.equal(event().delivery.confirmedFactId, null);
-    assert.equal(settlement().openThreads.length, 1);
+    assert.equal(settlement().openThreads.length, Number(legacyFeedback));
     assert.ok(!director().memories.some(m => m.id === 'delivery:'+eventId));
     await nextDay(false);
     assert.equal(entry(eventId).canDeliver, true);
     assert.equal(director().events.some(e => e.parentId === eventId), false);
-    assert.equal(settlement().receipts.length, 3);
+    assert.equal(settlement().receipts.length, pendingCount);
     assert.ok(!replay().some(t => t.includes('确认交付')));
     slot('save','7');
     const gift = {type:'begin-story', eventId:'event.demo.preparation-gift', basisId:terminal.id};

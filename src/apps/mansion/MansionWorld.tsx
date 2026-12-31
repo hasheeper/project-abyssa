@@ -254,7 +254,8 @@ export const MansionWorld = memo(function MansionWorld({
                 data-event-active={!!eventSignal && !(eventSignal.actionPhase !== null && eventSignal.role === "action") || undefined}
                 data-no-pan
                 style={{ left: x, top: y, "--mansion-resident-order": index % 5 } as CSSProperties}
-                aria-label={`与${character.name}交谈`}
+                aria-label={eventSignal?.card.form === "mainline" ? "与玛丽埃塔交谈 · 领取准备礼" :
+                  eventSignal?.card.form === "bond" ? `与${character.name}交谈 · 羁绊突破` : `与${character.name}交谈`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onActivateCharacter(character);
@@ -269,7 +270,7 @@ export const MansionWorld = memo(function MansionWorld({
                 </span>
                 {eventSignal && !(eventSignal.actionPhase !== null && eventSignal.role === "action") && <span className="mansion-character__bubble" data-event-kind={eventSignal.card.form} data-event-state={eventSignal.status} aria-hidden="true">
                   <DialogueBubble />
-                  <b className="mansion-character__event-mark">{eventSignal.status === "ready" ? "✓" : eventSignal.status === "feedback" ? "↩" : eventSignal.card.form === "sortie" ? "!" : eventSignal.card.form === "liaison" ? "↗" : eventSignal.card.form === "household" ? "◇" : "·"}</b>
+                  <b className="mansion-character__event-mark">{eventSignal.card.form === "mainline" ? "◆" : eventSignal.card.form === "bond" ? "✦" : eventSignal.status === "ready" ? "✓" : eventSignal.status === "feedback" ? "↩" : eventSignal.card.form === "sortie" ? "!" : eventSignal.card.form === "liaison" ? "↗" : eventSignal.card.form === "household" ? "◇" : "·"}</b>
                 </span>}
                 <span className="mansion-character__name">{character.name}</span>
               </button>

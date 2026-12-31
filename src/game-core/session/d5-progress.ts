@@ -1,3 +1,4 @@
+import { applyChapterEvent, sealChapter } from "./chapter-one";
 import { applyShopVisit } from "./shop-first-visit";
 import { advanceFacilities, applyFacilityCommand, storeFacilitySupply, supplyStorageRoom } from "./facilities";
 import { advanceOpening, validateOpeningChoice } from "./opening-progress";
@@ -85,6 +86,7 @@ export function validateD5EvidenceContent(catalog: ValidatedD5Catalog, entry: D5
     if (!catalog.data.facilities) v.invalid("facilities", "Unavailable content", "content-unavailable");
   } else if (e.type === "game-start-selected") {
     validateGameStart(catalog, e.startAt);
+    if (e.bondVersion && catalog.ref.contentVersion !== 31) v.invalid("bondVersion", "Unsupported growth policy");
     if (e.openingFlowVersion !== undefined && (catalog.ref.contentVersion < 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop")))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
   } else if (e.type === "shop-introduction-advanced") {
     validateShopIntroductionAdvance(catalog, e);
@@ -125,6 +127,8 @@ export function validateD5EvidenceContent(catalog: ValidatedD5Catalog, entry: D5
     const battle = validateD5MemoryBattle(catalog, t.finalBattle, readers);
     if (battle.run.id !== ref.id || battle.encounter.phase !== "complete") v.invalid("memory", "Receipt has no terminal battle");
     memoryVictory(catalog, battle);
+  } else if (e.type === "bond-completed") {
+    if (catalog.ref.contentVersion !== 31 || catalog.data.growth[e.growthId]?.level !== 2) v.invalid("bond", "Unavailable growth");
   } else if (e.type === "story-started") {
     if (e.eventId !== spec.chapter.storyId && e.eventId !== spec.gift.eventId) v.reference(spec.growthEvents, e.eventId, "eventId");
   } else if (e.type === "manor-story") v.number(e.step, "step", 0, MANOR_STORY_LAST_STEP);
@@ -158,6 +162,7 @@ export function d5EventEligibility(catalog: ValidatedD5Catalog, state: D5Project
     if (state.giftGrantId) v.invalid("gift", "Gift already claimed");
     return spec.gift.lastStep;
   }
+  if (state.bondVersion) v.invalid("growth", "同伴成长需完成洋馆突破", "command-not-available");
   const event = v.reference(spec.growthEvents, eventId, "eventId"), growth = catalog.data.growth[event.growthId];
   if (state.progress.appliedGrowthIds.includes(growth.id) || !terminal.partyIds.includes(growth.ownerId)) v.invalid("growth", "Growth already claimed or character did not participate");
   const previous = state.growthGrants.find(g => g.growthId === `growth.${growth.ownerId}.lv2`);
@@ -195,6 +200,14 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
     if (e.type === "game-start-selected") {
       if (entry.revision !== 1 || readers.baseline) v.invalid("startAt", "Only a fresh, unplayed save can select its start", "command-not-available");
       applyGameStart(catalog, state, e.startAt, entry.id, e.playerName);
+      if (e.chapterVersion) {
+        if (!e.bondVersion || catalog.ref.contentVersion !== 31) v.invalid("chapterVersion", "Unsupported chapter");
+        state.chapterStory = {edition: e.chapterVersion, readings: []};
+      }
+      if (e.bondVersion) {
+        if (catalog.ref.contentVersion !== 31) v.invalid("bondVersion", "Unsupported growth policy");
+        state.bondVersion = e.bondVersion;
+      }
       if (e.openingFlowVersion !== undefined) {
         if (catalog.ref.contentVersion < 28 && !(catalog.ref.contentVersion === 27 && (e.startAt === "debug-offline" || e.startAt === "debug-shop"))) v.invalid("openingFlowVersion", "Opening flow requires the current player or debugging package", "content-unavailable");
         state.openingFlowVersion = e.openingFlowVersion;
@@ -337,12 +350,10 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
       else if (story.step === MANOR_STORY_LAST_STEP) story.status = "viewed";
       else story.step++;
       if (catalog.ref.contentVersion >= 30 && story.status !== "pending" && !state.chapterClaim) {
-        const takeover = state.manor.takeover;
-        if (!takeover || takeover.terminalId !== story.terminalId) v.invalid("story", "Missing first-clear return");
-        state.chapterCompletion = {id: entry.id, terminalId: story.terminalId, revision};
-        state.chapterClaim = {id: entry.id, completionId: entry.id, revision};
-        if (!state.availableCharacterIds.includes("marietta")) state.availableCharacterIds.push("marietta");
+        if (!state.chapterStory || story.status === "skipped") sealChapter(state, entry.id, revision);
       }
+    } else if (e.type === "chapter-read" || e.type === "chapter-effect") {
+      applyChapterEvent(state, e, entry.id, revision);
     } else if (e.type === "memory-inherited") {
       noRun();
       if (!state.inheritedChapter || !state.manor.takeover || state.manor.story?.status === "pending" || state.activeStoryId || state.chapterCompletion || e.chapterId !== spec.chapter.id || runIds.has(e.runId)) v.invalid("memory", "No eligible inherited chapter");
@@ -388,6 +399,13 @@ export function projectD5Progress(catalog: ValidatedD5Catalog, raw: unknown, rea
       const m = memoryRef(e.runRef);
       if (["history-complete", "return-pending", "completed"].includes(m.node)) v.invalid("memory", "Completed result must remain recoverable");
       m.node = "left"; state.activeRunRef = null;
+    } else if (e.type === "bond-completed") {
+      noRun();
+      // The director replay verifies the joined scene and the threshold at this same revision.
+      if (!state.bondVersion || state.activeStoryId || catalog.data.growth[e.growthId]?.level !== 2 ||
+          state.progress.appliedGrowthIds.includes(e.growthId)) v.invalid("bond", "Invalid or duplicate breakthrough");
+      state.growthGrants.push({id: entry.id, growthId: e.growthId, basisId: e.eventId, revision});
+      state.progress.appliedGrowthIds.push(e.growthId);
     } else if (e.type === "story-started") {
       const existing = state.stories.find(s => s.eventId === e.eventId);
       if (state.activeStoryId || completedEvents.has(e.eventId) && e.eventId !== spec.chapter.storyId) v.invalid("story", "Another story is active or this event is already completed");

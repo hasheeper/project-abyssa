@@ -50,6 +50,8 @@ export type DirectorResidentCast = {version: 1; locations: DirectorCapabilities[
 export type DirectorScheduleOverride = {actorId: string; slot: AirpPhase; locationId: string};
 export type DirectorMeeting = {eventId: string; phase: number; actorIds: string[]; locationId: string};
 export type DirectorWorld = {
+  scheduleVersion?: 2;
+  quietDay?: boolean;
   schedule?: {overrides: DirectorScheduleOverride[]; meetings: DirectorMeeting[]};
   head: AirpHead; phase: number; eligible: boolean; availableActorIds: string[];
   occupiedActorIds: string[]; sourceIds: string[];

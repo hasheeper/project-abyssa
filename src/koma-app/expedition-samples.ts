@@ -12,21 +12,34 @@ const curios = ["潮痕铜扣", "六角旧罗盘"].map(name => ({
 export const expeditionSamples: Record<string, {tool: string; input: Record<string, Json>}> = {};
 for (const count of [0, 1, 2]) {
   for (const patrol of [true, false]) {
-    const node = patrol
-      ? {slotId: "slot:3:0:cleared", companion: 1, objectiveId: "ripple.elora.old-medicine-case",
+    const opening = {slotId: "slot:1:0:arrive", companion: [1], objectiveId: null, itemDescription: null,
+      intent: patrol ? "进门前确认要找的是勤务走廊的空药箱。" : "和同伴留意入口附近的动静。"};
+    const battle = patrol
+      ? {slotId: "slot:3:0:cleared", companion: [1], objectiveId: "ripple.elora.old-medicine-case",
         intent: "清房后同伴看看药箱上的旧搭扣。", itemDescription: "勤务走廊里找到的空药箱，黄铜搭扣已经磨暗。"}
-      : {slotId: "slot:1:0:arrive", companion: 1, objectiveId: null, itemDescription: null, intent: "留意入口附近的动静，和身边的同伴交换一个眼神。"};
+      : {slotId: "slot:1:0:cleared", companion: 1, objectiveId: null, itemDescription: null, intent: "战后与同伴确认彼此的状况。"};
     expeditionSamples["expedition:" + (patrol ? "patrol" : "explore") + ":" + count] = {
       tool: "propose_expedition",
-      input: {focus: patrol ? "巡守时留意艾洛拉的空药箱。" : "与同伴一起探路。", nodes: [node], appraisalItems: curios.slice(0, count)},
+      input: {focus: patrol ? "巡守时留意艾洛拉的空药箱。" : "与同伴一起探路。", nodes: [opening, battle], appraisalItems: curios.slice(0, count)},
     };
   }
 }
 
 export const encounterSamples = Object.fromEntries(
-  ["elora", "eustice", "norma", "kororo", "marietta"].map(actor => ["abyssa-r8:expedition:" + actor, [
+  ["elora", "eustice", "norma", "kororo", "marietta"].flatMap(actor => [["abyssa-r8:expedition:" + actor, [
     '<cue speaker="narrator"/>身旁的脚步停了下来。',
     '<cue speaker="' + actor + '" emotion="neutral"/>「要在这儿歇口气吗？」',
-    '<choice/>点头应一声', '<choice/>示意自己还有余力', '<end/>',
-  ].join("\n")]),
+    '<choice/>点头应一声',
+    '<cue speaker="' + actor + '"/>「那你坐这边。」',
+    '<cue speaker="narrator"/>一块干净的石头让了出来。',
+    '<choice/>示意自己还有余力',
+    '<cue speaker="' + actor + '"/>「行，那我跟上。」',
+    '<choice/>问她累不累',
+    '<cue speaker="' + actor + '"/>「我？我还走得动。」',
+    '<end/>',
+  ].join("\n")], ["abyssa-r8:expedition:reply:" + actor, [
+    '<cue speaker="' + actor + '"/>「听见啦，给我一小会儿。」',
+    '<cue speaker="narrator"/>她俯身紧了紧靴带。',
+    '<end/>',
+  ].join("\n")]]),
 );

@@ -1,5 +1,7 @@
 import { z, type Json, type LoreCatalog, type ToolRejection } from "@koma/protocol";
 import { additionalMeetingRooms } from "../content/gameplay/airp-director/meeting-rooms";
+import { medicineObjective } from "../game-application/airp-director/chapter";
+import { medicineReward } from "../game-core/session";
 import { HOUSEHOLD_RESIDENT_CAST } from "../content/gameplay/airp-director/residents";
 import {
   DataValidationError,
@@ -12,6 +14,7 @@ import {
 } from "../game-core/contracts";
 import {
   airpPhaseIndex,
+  canScheduleEvent,
   directorActorLocation,
   directorDay,
   directorHash,
@@ -24,6 +27,7 @@ import type { DirectorPlanningContext } from "../game-application/airp-director/
 import { airpEligible } from "../game-application/versions/airp-boundary";
 import { projectDirectorContext } from "../game-application/airp-director/context";
 import { directorActorNames } from "../game-application/airp-director/scene";
+import { storyHorizon } from "./story-horizon";
 import { withResidentCapabilities } from "../game-application/airp-director/residents";
 import { pendingHomeBoundary } from "../game-application/airp-game/home";
 import { catalog } from "./catalog";
@@ -312,15 +316,15 @@ const patrolTargets = Object.entries(content.capabilities.objectives).flatMap(([
 
 function dailyAdmission(record: D5GameRecord, ctx: DirectorPlanningContext) {
   const { world, budget } = ctx;
-  const focusBusy = world.busyFocus || world.requiredStoryIds.length || budget.focusIds.length ||
-    world.existing.some(e => e.load === "focus" || e.form === "sortie");
+  const focusBusy = budget.focusIds.length || !canScheduleEvent(world, {form: "sortie", load: "focus"});
   const targets = focusBusy ? [] : patrolTargets.filter(target =>
     ordinaryExpeditionAvailable(catalog.data, record.snapshot.campaign, target.routeId) &&
     directorActorLocation(ctx.capabilities, world, target.giverId) !== null &&
+    !(target.objectiveId === medicineObjective && record.snapshot.campaign.chapterStory?.medicine) &&
     !world.uniqueCompletedIds.includes(target.objectiveId) &&
     !world.themes.some(theme => (theme.untilPhase === null || world.phase < theme.untilPhase) &&
       theme.objectIds.some(id => target.objectIds.includes(id))));
-  const reserves = world.reserves?.filter(r => playableCard(r.card) && !content.fixed.some(f =>
+  const reserves = world.reserves?.filter(r => world.phase >= r.availableFromPhase && playableCard(r.card) && !content.fixed.some(f =>
     f.authorStatus !== "approved" && f.card.id === r.card.id));
   return { fixed: approvedCards, world: { ...world, reserves }, targets };
 }
@@ -384,7 +388,7 @@ export function effectiveDirectorContext(record: D5GameRecord) {
   const state = effectiveDirectorState(record);
   if (!state) return null;
   const campaign = record.snapshot.campaign;
-  return projectDirectorContext(catalog, state, {
+  return projectDirectorContext(catalog, {...state, scheduleVersion: 2}, {
     head: record.head,
     before: campaign,
     after: campaign,
@@ -498,7 +502,7 @@ export function staticGmBaseline(record: D5GameRecord | null, loreCatalog: LoreC
  * Shared top-level GM context skeleton aligned between `projectAnchor` and every
  * action's `projectContext`.
  */
-export function sharedGmContext(record: D5GameRecord, loreCatalog: LoreCatalog = []) {
+export function sharedGmContext(record: D5GameRecord, loreCatalog: LoreCatalog = [], audience: readonly string[] = []) {
   const campaign = record.snapshot.campaign;
   const phase = airpPhaseIndex(campaign.clock.day, campaign.clock.phase);
   const day = directorDay(phase);
@@ -506,7 +510,7 @@ export function sharedGmContext(record: D5GameRecord, loreCatalog: LoreCatalog =
   const chapter = chapterProgress(catalog.data, campaign);
   return {
     world: {
-      ...(chapter && {chapter: {stage: chapter.stage, sealLevel: chapter.sealLevel}}),
+      ...(chapter && {chapter, storyHorizon: storyHorizon(record, audience)}),
       playerName: campaign.playerName ?? "凯尔",
       day,
       clock: campaign.clock,
@@ -532,6 +536,7 @@ export function projectDailyContext(record: D5GameRecord, loreCatalog: LoreCatal
       day,
       phaseRange: { min: phase, max: day * 4 - 1 },
       ...(ctx.world.requiredStoryIds.length && {requiredStoryIds: ctx.world.requiredStoryIds}),
+      ...(ctx.world.quietDay && {quietDay: true}),
       phaseSlots: [
         { phase: dayStart, slot: "dawn", label: "清晨" },
         { phase: dayStart + 1, slot: "day", label: "白昼" },
@@ -540,14 +545,16 @@ export function projectDailyContext(record: D5GameRecord, loreCatalog: LoreCatal
       ],
       budget: ctx.budget,
       meetings: ctx.world.schedule?.meetings.filter(m => directorDay(m.phase) === day),
-      patrolTargets: admission.targets,
+      patrolTargets: admission.targets.map(t => t.objectiveId === medicineObjective && record.snapshot.campaign.chapterStory
+        ? {...t, motivation: "艾洛拉想找回带黄铜搭扣的空药箱，把药瓶和绷带分开放，给巡守的人随手取用。",
+          reward: "归还药箱并完成交谈后，小队获得 " + medicineReward + " G。"} : t),
       plannedDays: (record.airpDirector?.days ?? []).map(d => ({ day: d.day, count: d.entryIds.length })),
       existingTasks: ctx.tasks.map(t => ({
         id: t.id,
         cardId: t.card.id,
         title: t.card.title,
         load: t.card.load,
-        form: t.card.form,
+        form: record.airpDirector?.events.some(e => e.id === t.id && e.origin === "bond") ? "bond" : t.card.form,
         status: t.status,
         role: t.role,
         giverId: t.card.giverId,
@@ -566,7 +573,7 @@ export function projectDailyContext(record: D5GameRecord, loreCatalog: LoreCatal
       blockedThemes: ctx.world.themes.filter(t => t.untilPhase === null || phase < t.untilPhase),
       playedLedger: (record.airpDirector?.events ?? [])
         .filter(e =>
-          e.status !== "cancelled" &&
+          e.origin !== "cognition" && e.status !== "cancelled" &&
           e.status !== "reserve" &&
           (e.endedPhase === null || phase < e.endedPhase + DIRECTOR_LIMITS.cooldownPhases),
         )

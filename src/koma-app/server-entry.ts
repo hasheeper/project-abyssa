@@ -1,9 +1,13 @@
+import { chapterLines, chapterTitles } from "../content/presentation/chapter-one";
+import { chapterLengths, nextChapterReading } from "../game-core/session";
+import { firstReefVictory, reefCursor, reefScene, terminalParty } from "./reef-return";
 import { pack, unpack, type StoredGame } from "./checkpoint";
 import { tableSchema, tableView } from "../apps/dice/hosted-game";
 import { defineKomaApp, lensEntry, z, zoneRef, zoneState, type Json, type LoreCatalog, type Outcome, type TaskEvent } from "@koma/protocol";
 import { activateLore, advanceZone, enterZone, leaveZone } from "@koma/protocol/zone";
 import { HOUSEHOLD_RESIDENT_CAST } from "../content/gameplay/airp-director/residents";
 import { currentGamePlan } from "../game-application/airp-game/projection";
+import { chapterEffect, privateProfile, sofaOptions } from "../game-application/airp-director/chapter";
 import { stageProgressProof } from "../game-application/airp-director/stage-progress";
 import { canonicalJson, sha256, DataValidationError } from "../game-core/contracts";
 import { airpPhaseIndex, directorDay } from "../game-core/session";
@@ -68,17 +72,27 @@ import {
 } from "./settlement";
 import { projectAbyssaVfs, sharedActiveTask, validTouchPaths, type ActiveSceneScope } from "./vfs";
 import { sceneLore } from "./lore";
-import { displayReading, performance, sceneWriter, validatePerformance } from "./writer";
+import { storyHorizon } from "./story-horizon";
+import { displayReading, reading, sceneWriter, validatePerformance } from "./writer";
 import skill from "./SKILL.md?raw";
 export { inspector } from "./inspector";
 import { homeGmSamples, homeWriterSamples } from "./home-samples";
 import { modelSamples as mansionSamples } from "./offer";
 import { expeditionSamples, encounterSamples } from "./expedition-samples";
 import { acceptDeparture, bindDeparture, confirmDeparture, expeditionTool, freezeDeparture, pendingDeparture, planningContext, preparePlan, withAllowance } from "./expedition";
-import { encounterActions, encounterView, encounterWriter, requireEncounter, transitionEncounter } from "./encounter";
+import { encounterActions, encounterDraft, encounterView, encounterWriter, requireEncounter, transitionEncounter } from "./encounter";
+
+// Chapter commissions can close without a relationship grant (declined, deferred or capped).
+const gmSamples = {...mansionSamples.gm, ...homeGmSamples, ...expeditionSamples};
+const chapterSamples: typeof homeGmSamples = {};
+for (const key of ["settle:2", "settle:3", "settle:4", "settle:result"]) {
+  const {tool, input} = (gmSamples as typeof homeGmSamples)[key];
+  const episodes = (input.episodes as Record<string, Json>[]).map(ep => ({...ep, deltas: []}));
+  chapterSamples[key + ":chapter"] = {tool, input: {...input, affinity: [], episodes}};
+}
 
 export const modelSamples = {
-  gm: {...mansionSamples.gm, ...homeGmSamples, ...expeditionSamples},
+  gm: {...gmSamples, ...chapterSamples},
   writer: {...mansionSamples.writer, ...homeWriterSamples, ...encounterSamples},
 };
 
@@ -101,6 +115,9 @@ const dayAttemptSchema = z.strictObject({day: z.int().positive(), id: z.string()
 export type State = {
   dayAttempt?: z.infer<typeof dayAttemptSchema>;
   encounter?: z.infer<typeof zoneState> | null;
+  encounterDraft?: z.infer<typeof encounterDraft>;
+  chapterCursor?: number;
+  reefReturn?: z.infer<typeof reefCursor>;
   game: StoredGame | null;
   dice: z.infer<typeof tableSchema> | null;
   offer?: z.infer<typeof delivery>;
@@ -111,8 +128,8 @@ export type State = {
 const wire = (value: unknown): Json => JSON.parse(JSON.stringify(value));
 
 const FLOOR_ACTIONS = new Set([
-  "enterEncounter", "deliverEncounter", "chooseEncounter", "skipEncounter",
-  "enterScene",
+  "enterEncounter", "deliverEncounter", "deliverReply", "finishEncounter", "skipEncounter",
+  "enterScene", "enterSofa", "localSofaTurn",
   "deliverCommission",
   "deliverSceneTurn",
   "leaveScene",
@@ -120,7 +137,7 @@ const FLOOR_ACTIONS = new Set([
   "localSceneSettlement",
 ]);
 const DIRECT_INTERNAL_BLOCKED = new Set([
-  "commitExpedition", "deliverEncounter",
+  "commitExpedition", "deliverEncounter", "deliverReply",
   "commitDayPlan",
   "deliverSceneTurn",
   "focusScene",
@@ -192,6 +209,9 @@ const envelope = z.object({
 const stateSchema = z.strictObject({
   dayAttempt: dayAttemptSchema.optional(),
   encounter: zoneState.nullable().optional(),
+  encounterDraft: encounterDraft.optional(),
+  chapterCursor: z.int().nonnegative().optional(),
+  reefReturn: reefCursor.optional(),
   dice: tableSchema.nullable().default(null),
   offer: delivery.optional(),
   offerSession: offerSession.optional(),
@@ -226,9 +246,12 @@ function advanceArchived(record: D5GameRecord) {
   for (const event of state.events) {
     const proof = stageProgressProof(state, event, record.facts, record.retractedFactIds);
     if (!proof) continue;
-    record = reduceDirector(record, {
-      type: "airp-director-stage-progress", eventId: event.id, decisionId: proof.decisionId,
-    }, "progress:" + sha256(proof.decisionId)).candidate;
+    const receipt = {eventId: event.id, decisionId: proof.decisionId};
+    const effect = record.snapshot.campaign.chapterStory && chapterEffect(event);
+    record = reduceDirector(record, effect
+      ? {type: "chapter-effect", effect, ...receipt}
+      : {type: event.origin === "bond" ? "complete-bond" : "airp-director-stage-progress", ...receipt},
+    "progress:" + sha256(proof.decisionId)).candidate;
   }
   return record;
 }
@@ -242,7 +265,7 @@ function activeSceneScope(state: State, event?: TaskEvent): ActiveSceneScope | n
       actorIds: state.zone.actorIds,
     };
   }
-  if (event?.action === "enterScene") {
+  if (event?.action === "enterScene" || event?.action === "enterSofa") {
     try {
       const scene = projectOffer(read(state.game), event.payload, { allowRead: true });
       return { eventId: scene.eventId, locationId: scene.locationId, actorIds: scene.actorIds };
@@ -314,7 +337,17 @@ function sceneRelatedContext(record: D5GameRecord, actorIds: readonly string[], 
   return { knownMemories, openThreads, activeCommissions, ...(parentId && {parentId}) };
 }
 
-function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
+function chapterScene(record: D5GameRecord, cursor = 0) {
+  const next = nextChapterReading(record.snapshot.campaign);
+  if (!next) return;
+  const party = terminalParty(record, next.terminalId).filter(m => m.hp > 0).map(m => m.id);
+  const lines = chapterLines(next.beat, party);
+  if (lines.length !== chapterLengths[next.beat] || cursor >= lines.length) throw Error("章节位置已变化");
+  const homeAt = !party.includes("norma") ? 3 : party.includes("eustice") ? lines.length : 4;
+  return {...next, cursor, title: chapterTitles[next.beat], lines, onSite: next.beat === "rescue" && cursor < homeAt};
+}
+
+function view({ game, dice, zone, settlement, encounter, encounterDraft, reefReturn, chapterCursor, dayAttempt }: State) {
   if (!game) return { record: null, dice: null, route: "title" as const };
   const record = read(game, settlement);
   if (zone) {
@@ -322,6 +355,14 @@ function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
   }
   const { head, contentRef, schemaVersion, profileId, snapshot } = record;
   const journal = queries.memoryJournal(record);
+  const chapter = chapterScene(record, chapterCursor);
+  const chapterScenes = new Set([snapshot.campaign.manor.story?.terminalId,
+    ...(snapshot.campaign.chapterStory?.readings ?? []).map(row => "chapter1:" + row.beat),
+    record.airpDirector?.reefReading && `reef-return:${record.airpDirector.reefReading.terminalId}`]);
+  const chapterArchive = journal.status === "ready" ? journal.entries.filter(entry => {
+    const source = entry.blocks[0]?.source;
+    return source?.kind === "authored" && chapterScenes.has(source.sceneId);
+  }).map(({id, title, location}) => ({id, title, location})) : [];
   const memoryJournal = journal.status !== "ready" ? journal : {
     ...journal, entries: journal.entries.map(({blocks, narrative, replay, ...summary}) => ({...summary, blocks: []})),
   };
@@ -340,14 +381,16 @@ function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
     ),
     objectives: job.frames[0].context.rules.commissions.map(c => c.title),
   };
-  const activeEncounter = encounterView(record, encounter);
-  const canPlanDay = mansion.canPlanDay && !departure && !encounter && destination(record) === "menu";
+  const activeEncounter = encounterView(record, encounter, encounterDraft);
+  const canPlanDay = mansion.canPlanDay && !chapter && !reefReturn && !departure && !encounter && destination(record) === "menu";
   const journey = queries.journey(record);
   if (journey?.battle && snapshot.run?.kind === "expedition" && currentGamePlan(record)?.stageRequestId) {
     journey.battle.canUndo = false;
   }
   const scene = zone ? projectSceneView(record, zone) : undefined;
   const pendingSettlement = settlement ? projectPendingSettlementView(settlement) : undefined;
+  const progression = queries.progression(record);
+  if (progression && (zone || settlement || chapter || reefReturn)) progression.canBegin = false;
   const latestTurn = zone?.turns.at(-1);
   // Keep `offer` mirror on active first/current turn for reading tools & inspector compatibility.
   const offer = zone && latestTurn
@@ -355,13 +398,14 @@ function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
     : undefined;
   // UI consumers receive read models and the current gameplay snapshot only.
   return {
-    departure, encounter: activeEncounter,
-    route: departure ? "map" as const : settlement || (zone && !zone.paused) ? "mansion" as const : destination(record), dice: dice ? tableView(dice) : null,
+    departure, encounter: activeEncounter, chapter, reefReturn: reefReturn && reefScene(record, reefReturn),
+    route: departure ? "map" as const : chapter || reefReturn || settlement || (zone && !zone.paused) ? "mansion" as const : destination(record), dice: dice ? tableView(dice) : null,
     ...(offer && { offer }),
     ...(scene && { scene }),
     ...(pendingSettlement && { pendingSettlement }),
     mansion: {
       ...mansion,
+      chapterArchive,
       canPlanDay,
       autoPlanDay: canPlanDay && dayAttempt?.day !== mansion.day,
     },
@@ -372,7 +416,7 @@ function view({ game, dice, zone, settlement, encounter, dayAttempt }: State) {
       mansionTime: queries.mansionTime(record), archive: queries.archive(record),
       tutorial: queries.tutorial(record), startReward: queries.startReward(record),
       shop: queries.shop(record), memory: queries.memory(record),
-      progression: queries.progression(record), journey,
+      progression, journey,
       codex: queries.codex(record), memoryJournal,
       continuation: activeEncounter ? null : queries.continuation(record),
     },
@@ -420,7 +464,24 @@ function handleEnterScene(state: State, payload: Json, floorId: string | undefin
   };
 }
 
-function handleDeliverSceneTurn(state: State, payload: Json, floorId: string | undefined): Outcome<State> {
+function localSofaTurn(state: State, payload: Json, floorId: string | undefined) {
+  const reply = state.zone?.turns.length ? requireRespondTurn(state, payload) : undefined;
+  const {record, scene} = reply ?? requireOpenTurn(state, payload);
+  const event = record.airpDirector?.events.find(e => e.id === scene.eventId);
+  if (event?.origin !== "cognition" || (reply && reply.nextTurn !== 2)) throw Error("本场没有待回答的独处问题");
+  const lines = reply
+    ? [{speaker: "abyssa", emotion: "neutral", text: "「……嗯。勇者说的，我记下了。」"}]
+    : [{speaker: "narrator", emotion: "neutral", text: event.card.synopsis},
+       {speaker: "abyssa", emotion: "neutral", text: "「" + event.card.motivation + "」"}];
+  return handleDeliverSceneTurn(state, {
+    eventId: event.id, locationId: scene.locationId, turn: reply?.nextTurn ?? 1,
+    mode: !reply ? "offer" : reply.playerOrigin === "option" ? "continue" : "free_text",
+    ...(reply && {playerOrigin: reply.playerOrigin, playerInput: reply.playerInput}),
+    lane: "direct_writer", value: {lines, choices: sofaOptions[event.card.id]}, suggestedClose: !!reply,
+  }, floorId, true);
+}
+
+function handleDeliverSceneTurn(state: State, payload: Json, floorId: string | undefined, authored = false): Outcome<State> {
   const delivered = deliverSceneTurnPayload.parse(payload);
   const { record, zone } = requireActiveZone(state, delivered.eventId);
   if (zone.paused) throw Error("场景已暂离，无法交付演出");
@@ -447,6 +508,7 @@ function handleDeliverSceneTurn(state: State, payload: Json, floorId: string | u
         floorId,
         mode: delivered.mode,
         lane: delivered.lane,
+        ...(authored && {authored: true as const}),
         ...(delivered.playerInput !== undefined ? { playerInput: delivered.playerInput } : {}),
         ...(delivered.playerOrigin !== undefined ? { playerOrigin: delivered.playerOrigin } : {}),
         value: delivered.value,
@@ -552,6 +614,7 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
 
   const scene = projectOffer(initialRecord, { eventId: zone.eventId, locationId: zone.locationId }, { allowRead: true });
   const lastTurn = zone.turns.at(-1)!;
+  if (input.decision === "finish" && (scene.form === "bond" || scene.form === "cognition") && zone.turns.length < 2) throw Error("请先回应对方。");
   if (input.decision === "finish" && lastTurn.readCount !== lastTurn.value.lines.length) throw Error("请读完当前轮再确认");
   const firstTurnDone = zone.turns[0].readCount >= zone.turns[0].value.lines.length;
   if (input.decision !== "defer" && !firstTurnDone) {
@@ -756,13 +819,50 @@ function handleLocalSettlement(state: State, payload: Json, floorId: string | un
 }
 
 function planningRecord(state: State) {
-  if (!state.game || state.zone || state.encounter || state.settlement) throw Error("请先结束当前场景。");
+  if (!state.game || state.zone || state.reefReturn || state.encounter || state.settlement) throw Error("请先结束当前场景。");
   const record = read(state.game);
   if (destination(record) !== "menu" || pendingDeparture(record)) throw Error("请先完成当前旅程或整备。");
   return record;
 }
 
 function transition(state: State, action: string, payload: Json, floorId: string | undefined, prepared: Json | undefined, id: string): Outcome<State> {
+  if (state.game?.snapshot.campaign.chapterStory && action !== "start") {
+    const active = nextChapterReading(state.game.snapshot.campaign);
+    if (active && action !== "readChapter") throw Error("请先完成或跳过当前章节对话");
+    if (action === "readChapter") {
+      const input = reefCursor.extend({beat: z.string(), skip: z.boolean().optional(),
+        stance: z.enum(["guard", "report", "track"]).optional()}).parse(payload);
+      if (!active || active.beat !== input.beat || active.terminalId !== input.terminalId ||
+          input.cursor !== (state.chapterCursor ?? 0)) throw Error("当前章节已变化");
+      const record = read(state.game);
+      const {lines} = chapterScene(record, input.cursor)!;
+      if (!input.skip && input.cursor + 1 < lines.length) {
+        if (input.stance) throw Error("尚未到表态时刻");
+        return {state: {...state, chapterCursor: input.cursor + 1}, kind: "commit", result: {ok: true}};
+      }
+      const {candidate} = reduceDirector(record, {type: "chapter-read", ...active, skipped: !!input.skip,
+        readCount: input.skip ? input.cursor : lines.length, stance: input.stance ?? null}, id);
+      const {chapterCursor, ...rest} = state;
+      return {state: {...rest, game: pack(candidate)}, kind: "commit", result: {ok: true}};
+    }
+  }
+  if (action === "readReefReturn") {
+    const {terminalId, cursor, skip} = reefCursor.extend({skip: z.boolean().optional()}).parse(payload);
+    if (!state.game || !state.reefReturn || state.reefReturn.terminalId !== terminalId || state.reefReturn.cursor !== cursor)
+      throw Error("首胜阅读位置已变化");
+    const {reefReturn, ...rest} = state;
+    const record = read(state.game);
+    const {lines} = reefScene(record, reefReturn);
+    if (!skip && cursor + 1 < lines.length) {
+      return {state: {...rest, reefReturn: {terminalId, cursor: cursor + 1}}, kind: "commit", result: {ok: true}};
+    }
+    const {candidate} = reduceDirector(record, {
+      ...(record.snapshot.campaign.chapterStory && !record.airpDirector?.residentCast && {residentCast: HOUSEHOLD_RESIDENT_CAST}),
+      type: "airp-director-stage-reef", terminalId, edition: 1, readCount: skip ? cursor : cursor + 1, skipped: !!skip,
+    }, id);
+    return {state: {...rest, game: pack(candidate)}, kind: "commit", result: {ok: true}};
+  }
+  if (state.reefReturn && action !== "start") throw Error("请先读完或跳过栈道见闻");
   if (state.game && encounterActions.has(action)) {
     return transitionEncounter(state, read(state.game, state.settlement), action, payload, floorId);
   }
@@ -812,6 +912,7 @@ function transition(state: State, action: string, payload: Json, floorId: string
     validateStagePlan(record, parsed.proposal, parsed.review);
     const { candidate, receipt } = reduceDirector(record, {
       type: "airp-director-stage-day",
+      scheduleVersion: 2,
       planId: parsed.planId,
       proposal: parsed.proposal,
       ...(parsed.review ? { review: parsed.review } : {}),
@@ -851,6 +952,13 @@ function transition(state: State, action: string, payload: Json, floorId: string
     return {state: {...state, game: pack(candidate)}, kind: "commit",
       display: {label: `交付 · ${event.card.title}`}, result: wire({ok: true, receipt})};
   }
+  if (action === "enterSofa") {
+    const {eventId} = enterSceneRequest.parse(payload);
+    if (!state.game || !read(state.game).airpDirector?.events.some(e => e.id === eventId && e.origin === "cognition"))
+      throw Error("没有这次独处");
+    return handleEnterScene(state, payload, floorId);
+  }
+  if (action === "localSofaTurn") return localSofaTurn(state, payload, floorId);
   if (action === "enterScene") return handleEnterScene(state, payload, floorId);
   if (action === "deliverSceneTurn") return handleDeliverSceneTurn(state, payload, floorId);
   if (action === "readScene") return handleReadScene(state, payload, id);
@@ -911,12 +1019,12 @@ function transition(state: State, action: string, payload: Json, floorId: string
     ? read(pack(initialD5Record(catalog, id, id, "create:" + id)))
     : read(state.game!);
   const input = starting
-    ? { type: "select-game-start", ...opening.parse(payload), openingFlowVersion: 1 }
+    ? { type: "select-game-start", ...opening.parse(payload), openingFlowVersion: 1, ...(catalog.ref.contentVersion === 31 && {bondVersion: 1, chapterVersion: 1}) }
     : z.looseObject({ type: z.string() }).parse(payload);
   if (!starting && (input.type === "select-game-start" || input.type.startsWith("airp-"))) throw Error("非法指令");
   // Keep a paused activeZone intact: never advance clock or depart while a zone is still open.
-  if (!starting && state.zone && (input.type === "advance-phase" || input.type === "start-expedition")) {
-    throw Error("场景暂离期间不可推进时间或出征，请先回到场景并离场");
+  if (!starting && state.zone && ["advance-phase", "start-expedition", "begin-story"].includes(input.type)) {
+    throw Error("场景暂离期间不可推进时间、出征或开新场，请先回到场景并离场");
   }
   const command = input.type === "start-expedition"
     ? { ...input, seed: (currentGamePlan(current)?.status === "accepted" ? currentGamePlan(current)?.frames.at(-1)?.departure.seed : undefined)
@@ -935,9 +1043,11 @@ function transition(state: State, action: string, payload: Json, floorId: string
     throw Error("当前没有待处理的战斗步骤");
   }
   const { candidate, receipt } = reduce(current, request, sha256(canonicalJson(request)));
+  const reefReturn = parsed.type === "settle-expedition" && firstReefVictory(candidate);
   return {
     state: {
       game: pack(candidate),
+      ...(reefReturn && {reefReturn}),
       dice: starting ? null : state.dice,
       ...(!starting && state.dayAttempt?.day === candidate.snapshot.campaign.clock.day && {dayAttempt: state.dayAttempt}),
       ...(starting ? {} : state.zone ? { zone: state.zone } : {}),
@@ -956,9 +1066,9 @@ export const extension = defineKomaApp<State>({
   sceneFactsVersion: 1,
   activeZone: state => state.encounter ? zoneRef.parse(state.encounter) : state.zone ? zoneRef.parse(state.zone.ref) : null,
   floorActions: [...FLOOR_ACTIONS],
-  stateOnlyActions: ["play", "beginDayPlan", "skipDayPlan", "readEncounter", "readScene", "focusScene", "noteScene", "lightLore", "confirmSceneSettlement"],
-  internalActions: ["commitExpedition", "deliverEncounter", "commitDayPlan", "deliverSceneTurn", "focusScene", "noteScene", "lightLore", "submitSceneSettlement"],
-  requiresModels: ["planExpedition", "performEncounter", "planDay", "enterScene", "openScene", "respondScene"],
+  stateOnlyActions: ["play", "readChapter", "readReefReturn", "beginDayPlan", "skipDayPlan", "chooseEncounter", "readEncounter", "readScene", "focusScene", "noteScene", "lightLore", "confirmSceneSettlement"],
+  internalActions: ["commitExpedition", "deliverEncounter", "deliverReply", "commitDayPlan", "deliverSceneTurn", "focusScene", "noteScene", "lightLore", "submitSceneSettlement"],
+  requiresModels: ["planExpedition", "performEncounter", "respondEncounter", "planDay", "enterScene", "openScene", "respondScene"],
   settlement: {
     submit: "submitSceneSettlement",
     confirm: "confirmSceneSettlement",
@@ -976,7 +1086,7 @@ export const extension = defineKomaApp<State>({
     submitSceneSettlement: { recapTool: "settle_scene" },
   },
   publicActivity: {
-    actions: ["planExpedition", "performEncounter", "planDay", "openScene", "respondScene", "submitSceneSettlement"],
+    actions: ["planExpedition", "performEncounter", "respondEncounter", "planDay", "openScene", "respondScene", "submitSceneSettlement"],
     agent: "director",
     tools: {
       inspect_state: "inspecting",
@@ -1005,7 +1115,7 @@ export const extension = defineKomaApp<State>({
   agent: {
     skill,
     audience(state, event) {
-      if (event.action === "performEncounter" && state.game) return requireEncounter(read(state.game), z.object({id:z.string()}).parse(event.payload).id).job.node.actorIds;
+      if ((event.action === "performEncounter" || event.action === "respondEncounter") && state.game) return requireEncounter(read(state.game), z.object({id:z.string()}).parse(event.payload).id).actorIds;
       return activeSceneScope(state, event)?.actorIds.filter(id => id !== "kael") ?? [];
     },
     projectBrief(_state, _event, call, audience) {
@@ -1022,10 +1132,13 @@ export const extension = defineKomaApp<State>({
       }
       if (!state.game) return;
       const record = read(state.game);
-      if (turn === 1 && record.airpGame) {
+      if (record.airpGame) {
         for (const ledger of Object.values(record.airpGame.nodes)) {
-          const job = ledger.jobs.find(j => j.stage?.zoneId === zoneId && j.stage.floorId === floorId);
-          if (job) return job.reads.length;
+          const job = ledger.jobs.find(j => j.stage?.zoneId === zoneId);
+          if (!job?.stage) continue;
+          const {answer} = job.stage;
+          if (turn === 1 && job.stage.floorId === floorId) return answer?.offset ?? job.reads.length;
+          if (turn === 2 && answer?.replyFloorId === floorId) return job.reads.length - answer.offset;
         }
       }
       const archived = archivedSettlement(record, zoneId);
@@ -1099,7 +1212,7 @@ export const extension = defineKomaApp<State>({
     },
     tools: {
       propose_expedition: {
-        description: "提交本次出征的场景与逐件鉴定文案。节点用 slots 的 slotId 和同行编号 companion。普通节点的 objectiveId 和 itemDescription 都为 null，已登记目标在原房间各绑定一次。appraisalItems 严格按给定顺序与数量填写。",
+        description: "按 slots 顺序提交起势、目标房战后、可选出口。companion 填 1～2 个主戏同行编号组成的数组。普通节点的 objectiveId 和 itemDescription 都为 null，已登记目标在原房间各绑定一次。appraisalItems 严格按给定顺序与数量填写。",
         schema: expeditionTool,
         execute(state, input, event) {
           if (event.action !== "planExpedition") throw Error("当前没有出征请求");
@@ -1153,12 +1266,11 @@ export const extension = defineKomaApp<State>({
         description: "按 bookId 与 entryId 点亮本场相关的 GM 世界书词条。",
         schema: z.strictObject({ bookId: z.string().min(1), entryId: z.string().min(1) }),
         execute(state, input, _event, loreCatalog: LoreCatalog = []) {
-          const { zone, record } = requireActiveZone(state);
+          const { zone } = requireActiveZone(state);
           const { bookId, entryId } = z.strictObject({ bookId: z.string().min(1), entryId: z.string().min(1) }).parse(input);
           const books = sceneLore(loreCatalog, {
             task: "offer", locationId: zone.locationId, actorIds: zone.actorIds, playerName: zone.playerName,
             context: "", lights: [{bookId, entryId, turn: zone.ref.zoneTurn + 1}],
-            manorMemory: !!record.snapshot.campaign.chapterClaim,
           });
           const book = books.find(b => b.bookId === bookId);
           const entry = book?.entries.find(e => e.id === entryId && e.activation === "gm" && e.active);
@@ -1216,16 +1328,18 @@ export const extension = defineKomaApp<State>({
         return {
           lane: "agent", tools: ["propose_expedition"], maxSteps: 2, stopAfter: "propose_expedition",
           sampleId: "expedition:" + (commissions.length ? "patrol" : "explore") + ":" + appraisalSlots!.length,
-          task: "依据本趟实际整备和委托调用 propose_expedition。只安排一至四个可执行的短场景和缇比鉴定文案。每件委托按原 objectiveId 和 slotId 填一次。不得增设任务、断言未来战果、改写经济模板或向队员透露未鉴定物真相。",
+          task: "依据整备和委托调用 propose_expedition。安排首房起势、目标战后，按需加一处出口，共 2～3 幕。委托人随队时领起势和目标房。每件委托按原 objectiveId 和 slotId 填一次。另填缇比鉴定文案。不得增设任务、断言未来战果、改写经济模板或向队员透露未鉴定物真相。",
         };
       }
-      if (event.action === "performEncounter") {
-        if (!state.game || !state.encounter || state.encounter.zoneTurn !== 0) throw Error("当前没有待演出的战斗节点");
+      if (event.action === "performEncounter" || event.action === "respondEncounter") {
+        const reply = event.action === "respondEncounter";
+        if (!state.game || state.encounter?.zoneTurn !== (reply ? 1 : 0)) throw Error("当前没有待演出的战斗节点");
         const {job} = requireEncounter(read(state.game), z.strictObject({id: z.string()}).parse(event.payload).id);
+        if (reply && (job.stage?.answer?.index !== -1 || state.encounterDraft?.reply)) throw Error("当前没有待续写的回应");
         return {lane: "direct_writer", executionScope: "isolated", tier: "lite", trackId: job.id,
-          writer: {presetId: "abyssa-r8", mode: "offer", decision: "await-player", brief: null}};
+          writer: {presetId: "abyssa-r8", mode: reply ? "free_text" : "offer", decision: "await-player", brief: null}};
       }
-      if (encounterActions.has(event.action)) return {lane: "reducer", executionScope: "isolated"};
+      if (event.action === "readChapter" || event.action === "readReefReturn" || encounterActions.has(event.action)) return {lane: "reducer", executionScope: "isolated"};
       if (event.action === "planDay") {
         const {attemptId} = planDayRequest.parse(event.payload);
         const record = planningRecord(state);
@@ -1289,14 +1403,20 @@ export const extension = defineKomaApp<State>({
           throw Error("当前场景未授权整理或已提交");
         }
         const turns = state.settlement.totalZoneTurns;
-        const step = read(state.game, state.settlement).airpDirector?.events.find(e => e.id === state.settlement!.eventId);
+        const record = read(state.game, state.settlement);
+        const step = record.airpDirector?.events.find(e => e.id === state.settlement!.eventId);
         const home = step?.actionOutcome === "failed" ? "failed" : step?.role;
-        const sampleId = state.settlement.decision === "finish" ? "settle:" + home : turns >= 2 && turns <= 4 ? `settle:${turns}` : "submitSceneSettlement";
+        const profile = step && privateProfile(step);
+        const sampleId = profile ? "settle:" + profile + ":" + turns
+          : state.settlement.decision === "finish" ? "settle:" + home
+          : turns >= 2 && turns <= 4 ? `settle:${turns}` : "submitSceneSettlement";
         return {
           lane: "agent",
-          task: "依据本场实际已读轮次与离场程序事实调用 settle_scene 提交事后分幕与结算。",
+          task: "依据本场实际已读轮次与离场程序事实调用 settle_scene 提交事后分幕与结算。" +
+            (step?.origin === "cognition" && state.settlement.decision === "finish" ? "在 overview 里从玩家第一次回应提炼一句艾比希斯记住的事，保持两人私密。" : ""),
           tools: ["read_record", "settle_scene"],
-          sampleId,
+          sampleId: record.snapshot.campaign.bondVersion && step?.card.form === "sortie" && chapterSamples[sampleId + ":chapter"]
+            ? sampleId + ":chapter" : sampleId,
           stopAfter: "settle_scene",
           maxSteps: 3,
         };
@@ -1307,7 +1427,7 @@ export const extension = defineKomaApp<State>({
       if (event.action === "planExpedition") {
         const record = planningRecord(state);
         const {frame} = freezeDeparture(record, event.payload, event.clientRequestId);
-        return wire({...sharedGmContext(record, loreCatalog), expedition: planningContext(frame, record)});
+        return wire({...sharedGmContext(record, loreCatalog, frame.departure.partyIds), expedition: planningContext(frame, record)});
       }
       if (event.action === "planDay") {
         if (!state.game) throw Error("尚未开始旅程");
@@ -1319,7 +1439,7 @@ export const extension = defineKomaApp<State>({
       if (event.action === "openScene") {
         const { record, scene, zone } = requireOpenTurn(state, event.payload);
         return wire({
-          ...sharedGmContext(record, loreCatalog),
+          ...sharedGmContext(record, loreCatalog, scene.actorIds),
           scene: {
             ...scene,
             zoneId: zone.ref.zoneId,
@@ -1332,7 +1452,7 @@ export const extension = defineKomaApp<State>({
       if (event.action === "respondScene") {
         const { record, scene, zone, input, playerInput, playerOrigin, nextTurn } = requireRespondTurn(state, event.payload);
         return wire({
-          ...sharedGmContext(record, loreCatalog),
+          ...sharedGmContext(record, loreCatalog, scene.actorIds),
           scene: {
             ...scene,
             zoneId: zone.ref.zoneId,
@@ -1363,7 +1483,7 @@ export const extension = defineKomaApp<State>({
       return wire({});
     },
     projectWriter(state, event, call, loreCatalog = [], recent = [], _covered, perspective) {
-      if (event.action === "performEncounter" && state.game && state.encounter) {
+      if ((event.action === "performEncounter" || event.action === "respondEncounter") && state.game && state.encounter) {
         return encounterWriter(read(state.game), event.payload, loreCatalog);
       }
       const response = event.action === "respondScene" ? requireRespondTurn(state, event.payload) : undefined;
@@ -1387,7 +1507,7 @@ export const extension = defineKomaApp<State>({
         : null;
       let focus = brief?.focus;
       if (focus && Object.hasOwn(direction, focus)) {
-        focus = scene.form === "vignette" ? undefined : direction[focus];
+        focus = scene.form === "vignette" || scene.form === "bond" || scene.form === "cognition" ? undefined : direction[focus];
       }
       return sceneWriter({
         scene,
@@ -1398,7 +1518,6 @@ export const extension = defineKomaApp<State>({
         gmSuggestClose: call.decision === "suggest-close" && brief?.suggestClose,
         playerInput: response?.playerInput,
         playerOrigin: response?.playerOrigin,
-        previousChoices: response && zone.turns.at(-1)?.value.choices,
         priorTurns: zone.turns.map(t => ({
           turn: t.turn,
           playerInput: t.playerInput,
@@ -1410,14 +1529,14 @@ export const extension = defineKomaApp<State>({
         catalog: loreCatalog,
         facts: perspective?.facts,
         deck: sameCast ? deck : undefined,
-        manorMemory: !!record.snapshot.campaign.chapterClaim,
+        storyHorizon: storyHorizon(record, scene.actorIds),
         recent,
       });
     },
     displayReading,
     projectPerformance(value) {
       // Strictly exclude unchosen choices so they never pollute GM history.
-      return { lines: performance.parse(value).lines };
+      return { lines: reading.parse(value).lines };
     },
   },
   projectView: state => wire(view(state)),

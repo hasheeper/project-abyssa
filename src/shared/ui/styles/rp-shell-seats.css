@@ -150,6 +150,7 @@
 }
 
 .abyssa-rp__actor[data-active="true"] .abyssa-rp__actor-body { opacity: 1; }
+.abyssa-rp__actor[data-silhouette="true"] .abyssa-paper-doll { filter: brightness(0); }
 
 /* ---- 两层专职动画层 ----
    为什么必须新增、为什么必须是两层而不是一层,见 motions.ts 顶部。

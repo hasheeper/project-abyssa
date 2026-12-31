@@ -15,6 +15,7 @@ export interface RpActor {
   secondaryName?: string;
   avatar?: string;
   portrait?: string;
+  silhouette?: boolean;
   spriteBaseUrl?: string;
   accent?: string;
   expression?: ExpressionId;

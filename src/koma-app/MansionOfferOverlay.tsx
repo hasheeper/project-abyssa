@@ -1,10 +1,14 @@
+import { AbyssaLive } from "./AbyssaLive";
+import { chapterStances } from "../content/presentation/chapter-one";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AuthoredLine } from "../content/presentation/authored-story";
 import { AirpReading, type AirpPastScene } from "../game-client/airp-generation/AirpReading";
+import { storyActors } from "../game-client/story-actors";
 import { mansionSceneBackground } from "../game-client/mansion-backgrounds";
 import { InlineFeedback } from "../shared/ui/patterns/SceneFeedback";
 import { ReadingTool } from "../shared/presentation/adv/ReadingTool";
 import { RpgHexButton } from "../shared/ui/primitives/RpgHexButton";
+import boardwalk from "../assets/backgrounds/tide-reef/bg.tide-reef.boardwalk.jpg";
 import forwardIcon from "../assets/icons/fast-forward-button.svg";
 import { clearHostedActivityError, sendHostedCommand } from "./runtime";
 import { useHostedActivity, useSurfaceView } from "./MansionPort";
@@ -44,6 +48,46 @@ export function DirectorScene() {
       void sendHostedCommand("confirmSceneSettlement", { decisionId: pendingSettlement.decisionId }, "");
     }
   }, [pendingSettlement, activity.busy, activity.error, activity.backgroundError]);
+
+  if (view?.record && view.chapter) {
+    const {terminalId, beat, cursor, title, lines} = view.chapter;
+    const advance = async (skip = false, stance?: keyof typeof chapterStances) => {
+      await sendHostedCommand("readChapter", {terminalId, beat, cursor, skip, ...(stance && {stance})}, title);
+    };
+    const choices = Object.keys(chapterStances) as (keyof typeof chapterStances)[];
+    const vote = beat === "council" && cursor === lines.length - 1;
+    const {onSite} = view.chapter;
+    const authored = toAuthoredLines(beat, lines.map(line => ({...line, emotion: "neutral"})));
+    const actors = beat === "epilogue"
+      ? storyActors(authored).map(a => a.id === "lenore"
+        ? {...a, name: "？？？", fullName: "？？？", secondaryName: undefined, silhouette: true}
+        : a)
+      : undefined;
+    return <div style={{position:"fixed", inset:0, zIndex:700}} data-chapter-beat={beat}>
+      <AirpReading key={beat} sceneId={"chapter1:" + beat} title={title} wide location={onSite ? "潮声溶洞" : "洋馆"}
+        background={onSite ? boardwalk : mansionSceneBackground(beat === "epilogue" ? "library" : "dining", view.mansion.phaseIndex)}
+        lines={authored} actors={actors} cursor={cursor}
+        busy={activity.busy} error={activity.error || undefined} onNext={() => advance()} onAdvance={() => advance()}
+        renderEffect={beat === "seal" ? () => <AbyssaLive seal/> : undefined}
+        choice={vote ? {id: beat, prompt: "关于哨所", options: choices.map((key, i) => ({id: optionIds[i], label: chapterStances[key]}))} : null}
+        onChoose={id => advance(false, choices[optionIds.indexOf(id)])}
+        finalLabel={beat === "briefing" ? "准备出发" : "继续"}
+        controls={<ReadingTool label="跳过本段" caption="SKIP" icon={forwardIcon} disabled={activity.busy} onClick={() => void advance(true)}/>}/>
+    </div>;
+  }
+
+  if (view?.record && view.reefReturn) {
+    const {terminalId, onSite, cursor, lines} = view.reefReturn;
+    const advance = (skip = false) => sendHostedCommand("readReefReturn", {terminalId, cursor, skip}, "栈道见闻");
+    return <div style={{position: "fixed", inset: 0, zIndex: 700}} data-reef-return={terminalId}>
+      <AirpReading sceneId={terminalId} wide title="栈道上的铜丝" location={onSite ? "潮声溶洞" : "洋馆"}
+        background={onSite ? boardwalk : mansionSceneBackground("dining", view.mansion.phaseIndex)}
+        lines={toAuthoredLines(terminalId, lines.map(line => ({...line, emotion: "neutral"})))}
+        cursor={cursor} busy={activity.busy} error={activity.error || undefined}
+        onNext={() => advance()} onAdvance={() => advance()} finalLabel="回到洋馆"
+        controls={<ReadingTool label="跳过见闻" caption="SKIP" icon={forwardIcon} disabled={activity.busy} onClick={() => void advance(true)}/>}/>
+    </div>;
+  }
 
   // A restored decision and a new exit use the same confirmation path.
   const leaveAndAutoSettle = (payload: Record<string, unknown>, label: string) =>
@@ -121,6 +165,7 @@ export function DirectorScene() {
           <h2 style={{ margin: 0, fontSize: 18 }}>{scene.title}</h2>
           <div style={{ fontSize: 13, color: "#c2d2d0" }}>场景已入场，尚未开启首轮演出。可继续开场或撤回入场返回洋馆。</div>
           {activity.error && <InlineFeedback message={activity.error} tone="warning" />}
+          {scene.form === "cognition" && <RpgHexButton size="sm" disabled={activity.busy} onClick={() => void sendHostedCommand("localSofaTurn", {eventId: scene.eventId})}>直接听她问</RpgHexButton>}
           <div style={{ display: "flex", gap: 12, justifyContent: "flex-end" }}>
             <RpgHexButton
               size="sm"
@@ -169,7 +214,7 @@ export function DirectorScene() {
 
   const turn = scene.currentTurn;
   const lines = toAuthoredLines(`${scene.eventId}:t${turn.turn}`, turn.lines);
-  const background = mansionSceneBackground(scene.locationId, scene.phase);
+  const background = mansionSceneBackground(scene.form === "cognition" ? "hall" : scene.locationId, scene.phase);
   const previousScenes: AirpPastScene[] = scene.historyTurns
     .filter(h => h.readCount > 0)
     .map(h => ({
@@ -206,15 +251,16 @@ export function DirectorScene() {
   const choice = turnReadComplete && scene.canContinue
     ? {
       id: `${scene.eventId}:t${turn.turn}:continue`,
-      prompt: "继续交谈 · 不代替任务决定",
+      prompt: scene.form === "cognition" ? "回答艾比希斯" : "继续交谈 · 不代替任务决定",
       options: turn.choices.map((label, i) => ({ id: optionIds[i], label })),
     }
     : null;
 
+  const responseAction = scene.form === "cognition" && (scene.authored || activity.error && turn.turn === 1) ? "localSofaTurn" : "respondScene";
   const onChoose = async (picked: (typeof optionIds)[number]) => {
     const index = optionIds.indexOf(picked);
     if (index < 0 || busy || !turnReadComplete) return;
-    await sendHostedCommand("respondScene", {
+    await sendHostedCommand(responseAction, {
       kind: "option",
       eventId: scene.eventId,
       turn: turn.turn,
@@ -226,7 +272,7 @@ export function DirectorScene() {
     e.preventDefault();
     const trimmed = freeText.trim();
     if (!trimmed || busy || !turnReadComplete || !scene.canContinue) return;
-    const res = await sendHostedCommand("respondScene", {
+    const res = await sendHostedCommand(responseAction, {
       kind: "free_text",
       eventId: scene.eventId,
       turn: turn.turn,
@@ -245,6 +291,7 @@ export function DirectorScene() {
         location="MANSION"
         background={background}
         lines={lines}
+        renderEffect={scene.form === "cognition" ? () => <AbyssaLive tier={view?.record ? view.mansion.tier : 0} thinking={busy && activity.action === "respondScene"}/> : undefined}
         previousScenes={previousScenes}
         cursor={cursor}
         busy={busy}

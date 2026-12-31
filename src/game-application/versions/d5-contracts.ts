@@ -64,7 +64,9 @@ export type D5Command =
   | import("../../game-core/contracts").FacilityCommand
   | {type: "start-expedition"; runId: string; routeId: string; partyIds: string[]; itemIds?: string[]; supplyQuantities?: Record<string, number>; seed: number}
   | { type: "advance-phase" }
-  | { type: "select-game-start"; startAt: import("../../game-core/session").GameStartPoint; playerName?: string; openingFlowVersion?: 1 }
+  | { type: "select-game-start"; startAt: import("../../game-core/session").GameStartPoint; playerName?: string; openingFlowVersion?: 1; bondVersion?: 1; chapterVersion?: 1 }
+  | Extract<D5ProgressEvent, {type: "chapter-read" | "chapter-effect"}>
+  | { type: "complete-bond"; eventId: string; decisionId: string }
   | AirpPoolCommand
   | AirpOnlineCommand
   | AirpDirectCommand

@@ -8,6 +8,39 @@ import type { ExpeditionJob } from "../airp-expedition-gm/contracts";
 import type { NodeProgram, NodeSource } from "./contracts";
 import { nodePosition } from "./context";
 import { publicGameAppraisal } from "../airp-game/appraisals";
+import type { DemoEvent } from "../../game-core/battle";
+
+// A room begins with departure or a move. The first round of the departure
+// battle is created with the run and has no separate round-started event.
+function clearedBattle(catalog: ValidatedD5Catalog, effective: D5GameRecord["facts"], roomId: string, encounterId: string) {
+  const events: DemoEvent[] = [];
+  for (const fact of effective) {
+    if (fact.kind !== "journey") continue;
+    if (["start", "advance", "exit"].includes(fact.payload.operation.type)) events.length = 0;
+    events.push(...fact.payload.events);
+  }
+  if (!events.some(e => e.type === "room-completed" && (e.payload as {roomId: string}).roomId === roomId)) return;
+  const enemies = [...catalog.data.encounters[encounterId].enemyIds];
+  const changes = new Map<string, NonNullable<NodeProgram["battle"]>["hpChanges"][number]>();
+  const downed: string[] = [], spent: string[] = [];
+  let rounds = 1;
+  for (const event of events) {
+    const data = event.payload as Record<string, string | number>;
+    if (event.type === "round-started") rounds = Number(data.round);
+    if (event.type === "enemy-summoned") enemies.push(String(data.definitionId));
+    if (event.type === "unit-downed" && event.actorId) downed.push(event.actorId);
+    if (event.type === "item-used" && data.roomId === roomId) spent.push(catalog.data.journey!.items[data.definitionId].name);
+    const damage = event.type === "damage-applied" && data.targetKind === "party-member";
+    if (!damage && event.type !== "healing-applied") continue;
+    const id = String(data.targetId), amount = Number(data.applied), after = Number(data.hpAfter);
+    const change = changes.get(id) ?? {id, before: after + (damage ? amount : -amount), after, damage: 0, healed: 0};
+    change.after = after;
+    if (damage) change.damage += amount;
+    else change.healed += amount;
+    changes.set(id, change);
+  }
+  return {enemies: enemies.map(id => catalog.data.enemies[id].name ?? id), rounds, hpChanges: [...changes.values()], downed, spent};
+}
 
 /** Owner records this association in the SAME root commit as the legacy gameplay calculation. */
 export type NodeProgramCommit = { head: HeadRef; before: HeadRef; factIds: string[]; gameplayHead: HeadRef };
@@ -56,8 +89,11 @@ export function projectD5NodeProgram(options: { catalog: ValidatedD5Catalog; rec
     }
   }
   const terminal = state.node === "finished" ? state.result.outcome : null;
+  const battle = plan.stageRequestId && state.node === "room-complete" && room.kind === "battle"
+    ? clearedBattle(catalog, effective, state.run.roomIds[state.run.layer - 1][state.run.room], room.encounterId) : undefined;
   const {commissionRewards: _rewards, ...playerDeparture} = start.payload.operation.input;
   return { runId, routeId: state.run.routeId, phase, position: nodePosition({ layer: state.run.layer, roomIndex: state.run.room, timing }), slotIds: terminal ? [] : [slotId], actorIds: alive, terminal, sources: [source], objectiveProgress, actions,
+    ...(battle && {battle}),
     start: { factId: start.id, commandHash: expeditionPlanHash(playerDeparture), beforeHead: mapped(start.id).before },
-    events: (record.airpDirector?.events ?? []).map(e => ({ id: e.id, status: ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status) ? e.status === "offered" ? "offered" : "accepted" : "closed" })) };
+    events: (record.airpDirector?.events ?? []).filter(e => e.origin !== "cognition").map(e => ({ id: e.id, status: ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status) ? e.status === "offered" ? "offered" : "accepted" : "closed" })) };
 }

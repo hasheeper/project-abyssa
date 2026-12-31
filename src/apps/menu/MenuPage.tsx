@@ -293,6 +293,8 @@ export function MenuPageContent({ memoryData: previewData, codexEntries, preview
 
           <div className="menu-app__dial">
             <MenuCommandDial
+              pendingAppraisals={import.meta.env.MODE === "koma" && record.schemaVersion === 4
+                ? record.snapshot.campaign.loot?.filter(item => !item.resultId).length : 0}
               selectedId={selectedCommand}
               onSelect={(id) => {
                 setSelectedCommand(id);

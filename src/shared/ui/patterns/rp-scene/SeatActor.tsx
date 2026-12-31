@@ -94,6 +94,7 @@ export function SeatActor({ actor, seat, phase, active, expression, crop, cue, h
       ref={hostRef}
       className="abyssa-rp__actor"
       data-character={actor.id}
+      data-silhouette={actor.silhouette ? "true" : undefined}
       data-phase={phase}
       data-active={active ? "true" : "false"}
       aria-hidden={phase === "leave" || undefined}

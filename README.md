@@ -7,7 +7,7 @@
 | 用途 | 构建命令 | 存档线 | 教学后入口 |
 | --- | --- | --- | --- |
 | 默认试玩 | `npm run build:koma` | `abyssa-d5-30` | 潮声溶洞与旧庄园巡守 |
-| 第一章机制验证 | `npm run build:koma -- --chapter` | `abyssa-d5-31` | 溶洞整备 → 庄园五层初战 → 返馆收束 → 巡守 |
+| 第一章机制验证 | `npm run build:koma -- --chapter` | `abyssa-d5-31` | 两趟溶洞与交底 → 庄园五层 → 返馆授印、巡守 → 沙发私答与序引 |
 
 ## 从这里开始
 

@@ -24,10 +24,19 @@ export function parseDirectorCommand(raw: unknown): DirectorCommand {
     if (c.lowMaterial !== undefined) v.record(c.lowMaterial, "lowMaterial", ["version", "preset", "sources", "common", "specials"]);
     return {type, ...(c.residentCast === undefined ? {} : {residentCast: parseResidentCast(c.residentCast)}), material: parseDirectMaterial(c.material), ...(c.lowMaterial === undefined ? {} : { lowMaterial: structuredClone(c.lowMaterial) as import("../airp-low/contracts").LowMaterial }), ...(c.lowReadVersion === undefined ? {} : { lowReadVersion: v.choice(c.lowReadVersion, [2, 3, 4, 5, 6] as const, "lowReadVersion") }), ...(c.lowContextVersion === undefined ? {} : { lowContextVersion: v.choice(c.lowContextVersion, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] as const, "lowContextVersion") })};
   }
+  if (type === "airp-director-stage-reef") {
+    v.record(c, "command", ["type", "terminalId", "edition", "readCount", "skipped"], ["residentCast"]);
+    const skipped = v.boolean(c.skipped, "skipped");
+    if (c.edition !== 1) v.invalid("edition", "Unknown reef scene edition");
+    return {type, ...(c.residentCast === undefined ? {} : {residentCast: parseResidentCast(c.residentCast)}), terminalId: v.id(c.terminalId, "terminalId"), edition: 1, skipped,
+      readCount: v.number(c.readCount, "readCount", skipped ? 0 : 7, skipped ? 6 : 7)};
+  }
   if (type === "airp-director-stage-day") {
-    v.record(c, "command", ["type", "planId", "proposal"], ["review", "residentCast"]);
+    v.record(c, "command", ["type", "planId", "proposal"], ["review", "residentCast", "scheduleVersion"]);
+    if (c.scheduleVersion !== undefined && c.scheduleVersion !== 2) v.invalid("scheduleVersion", "Unknown schedule version");
     return {
       type,
+      ...(c.scheduleVersion === 2 && {scheduleVersion: 2 as const}),
       planId: v.id(c.planId, "planId"),
       proposal: v.parseDirectorPlan(c.proposal),
       ...(c.review === undefined ? {} : {review: v.parseDirectorReview(c.review)}),

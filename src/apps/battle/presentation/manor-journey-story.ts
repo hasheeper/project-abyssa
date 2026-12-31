@@ -14,10 +14,10 @@ export function manorJourneyStory(v: DemoJourneyView): JourneyStory | null {
   }
   let scene: ManorScene, title: string;
   if (node === "event" && v.event) {
-    scene = `${v.event.kind}-intro`;
+    scene = v.event.kind === "register" && v.event.id === "event.old-manor.relic" ? "ledger-intro" : `${v.event.kind}-intro`;
     title = v.event.name;
   } else if (node === "room-complete" && result && result.method !== "skip") {
-    scene = result.method === "read" ? result.eventId === "event.old-manor.seats" ? "seats-read" : "register-read" : result.method === "failed" ? "relic-lost" : "relic-kept";
+    scene = result.method === "read" ? result.eventId === "event.old-manor.seats" ? "seats-read" : result.eventId === "event.old-manor.relic" ? "ledger-read" : "register-read" : result.method === "failed" ? "relic-lost" : "relic-kept";
     title = result.method === "read" ? "庄园记录" : "整理遗物";
   } else if (node === "exit") {scene = "exit"; title = "门扉之后";}
   else return null;

@@ -5,7 +5,7 @@ import { directorActorNames } from "../game-application/airp-director/scene";
 import { CHARACTER_EMOTION_PROFILES } from "../content/presentation/character-emotions";
 import { EMOTION_LABELS, normalizeEmotion } from "../shared/domain/presentation/emotion";
 import { sceneLore } from "./lore";
-import { format, mansionPreset, styleCadenceReminder, writerPresetId, type SceneMode } from "./writer-preset";
+import { encounterFormat, format, mansionPreset, styleCadenceReminder, writerPresetId, type SceneMode } from "./writer-preset";
 
 export type Offer = {
   cardId: string;
@@ -40,21 +40,23 @@ export type SceneWriteOptions = {
   playerInput?: string;
   playerOrigin?: "option" | "free_text";
   priorTurns?: readonly PriorSceneTurn[];
-  previousChoices?: readonly string[];
+  storyHorizon?: string;
   injections?: Array<ZoneState["injections"][number] & { knownBy?: string[] }>;
   activeLore?: ZoneState["activeLore"];
   lens?: readonly LensEntry[];
   catalog?: LoreCatalog;
   facts?: readonly StateFact[];
   deck?: WriterPerspective["deck"];
-  manorMemory?: boolean;
   recent?: readonly EpisodeMemory[];
 };
 
 const lineSentence = z.string().trim().min(1).max(12000).regex(/^[^<>\r\n\u3040-\u30ff]+$/u).regex(/[\p{L}\p{N}…？！?!~—]/u);
 const choiceSentence = z.string().trim().min(1).max(80).regex(/^[^<>\r\n\u3040-\u30ff]+$/u).regex(/[\p{L}\p{N}]/u);
+const lines = z.array(z.strictObject({speaker: z.string().min(1), emotion: z.string().min(1), text: lineSentence})).min(1).max(256);
+export const replyLines = lines.max(4);
+export const reading = z.object({lines, playerName: z.string().min(1).optional()});
 export const performance = z.strictObject({
-  lines: z.array(z.strictObject({speaker: z.string().min(1), emotion: z.string().min(1), text: lineSentence})).min(1).max(256),
+  lines,
   choices: z.array(choiceSentence).min(2).max(3),
   playerName: z.string().min(1).optional(),
 }).refine(value => new Set(value.choices).size === value.choices.length, "回应选项重复");
@@ -65,7 +67,12 @@ function emotions(actorId: string) {
 
 export function validatePerformance(value: unknown, actors: string[]) {
   const result = performance.parse(value);
-  for (const [index, line] of result.lines.entries()) {
+  validateLines(result.lines, actors);
+  return result;
+}
+
+function validateLines(lines: PriorSceneTurn["lines"], actors: string[]) {
+  for (const [index, line] of lines.entries()) {
     if (line.speaker === "narrator") {
       // Reject spoken dialogue smuggled into narration; allow short inline quoted terms without sentence stops.
       if (/^「[^「」]+[。！？!?…]」/u.test(line.text)) throw Error(`第 ${index + 1} 框旁白夹带了「」对白`);
@@ -79,8 +86,8 @@ export function validatePerformance(value: unknown, actors: string[]) {
       throw Error("角色台词须用「」包裹");
     }
   }
-  if (!result.lines.some(line => line.speaker !== "narrator" && line.speaker !== "kael")) throw Error("邀约缺少角色对白");
-  return result;
+  if (!lines.some(line => actors.includes(line.speaker))) throw Error("邀约缺少角色对白");
+  return lines;
 }
 
 function extractLegacyBilingual(text: string): string {
@@ -133,8 +140,8 @@ function cleanDialogue(text: string): string {
 
 function parseCueAttrs(rawAttrs: string): Record<string, string> {
   const attrs: Record<string, string> = Object.create(null);
-  for (const match of rawAttrs.matchAll(/([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/gu)) {
-    const name = match[1].toLowerCase();
+  for (const match of rawAttrs.matchAll(/(speaker\s+name|[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/giu)) {
+    const name = /^speaker\s+name$/iu.test(match[1]) ? "speaker" : match[1].toLowerCase();
     const value = (match[2] ?? match[3] ?? "").trim();
     if (name === "speaker" && attrs.speaker && attrs.speaker !== value) throw Error("说话者标记冲突");
     attrs[name] = value;
@@ -151,7 +158,7 @@ function resolveActorEmotion(actorId: string, rawEmotion: string | undefined, la
   return rawEmotion;
 }
 
-function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<string, string> = new Map()) {
+function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<string, string>, expedition: boolean, reply: boolean) {
   let body = raw.trim();
   while (/^<(?:think|thinking|planning)\b[^>]*>/iu.test(body)) {
     const note = /^<(think|thinking|planning)\b[^>]*>([\s\S]*?)<\/\1\s*>/iu.exec(body);
@@ -187,6 +194,20 @@ function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<s
     }
   };
   consumeSuggestClose();
+  // Preserve older flat choice lists. New expedition groups keep their own cue rows.
+  const groups: string[][] = [];
+  if (expedition && !reply) {
+    const start = rows.findIndex(row => /^<choice\s*\/>/iu.test(row));
+    if (start >= 0 && rows.slice(start).some(row => row.startsWith("<cue "))) {
+      const tail = rows.splice(start);
+      for (const row of tail) {
+        if (/^<choice\s*\/>/iu.test(row)) {
+          rows.push(row);
+          groups.push([]);
+        } else groups.at(-1)!.push(row);
+      }
+    }
+  }
   const rawChoices: string[] = [];
   while (rows.length) {
     const choice = /^<choice\s*\/>(.*)$/iu.exec(rows.at(-1)!);
@@ -201,9 +222,10 @@ function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<s
     if (!choices.includes(label)) choices.push(label);
     if (choices.length === 3) break;
   }
-  if (choices.length < 2) throw Error("缺少可选回应");
+  if (!reply && choices.length < 2) throw Error("缺少可选回应");
+  if (groups.length && groups.length !== choices.length) throw Error("见闻回应与选项不对应");
   const lastEmotion = new Map(initialEmotions);
-  const lines = rows.map(row => {
+  function parseLine(row: string) {
     const cue = /^<cue\s+((?:[^>"']|"[^"]*"|'[^']*')+?)\s*\/>\s*(.+)$/u.exec(row);
     if (!cue) throw Error("缺少角色与分幕标记");
     const attrs = parseCueAttrs(cue[1]);
@@ -218,13 +240,24 @@ function decodeRaw(raw: string, actors: string[], initialEmotions: ReadonlyMap<s
       lastEmotion.set(speaker, emotion);
     }
     return {speaker, emotion, text: cleanDialogue(original)};
+  }
+  const lines = rows.map(parseLine);
+  if (reply) {
+    validateLines(replyLines.min(2).parse(lines), actors);
+    return {value: {lines, choices: []}, writerSuggestClose: false};
+  }
+  const value = validatePerformance({lines, choices}, actors);
+  const atChoice = new Map(lastEmotion);
+  const branches = groups.map(group => {
+    for (const id of actors) lastEmotion.set(id, atChoice.get(id) ?? "neutral");
+    return validateLines(replyLines.max(2).parse(group.map(parseLine)), actors);
   });
-  return {value: validatePerformance({lines, choices}, actors), writerSuggestClose};
+  return {value, branches, writerSuggestClose};
 }
 
 export function displayReading(presetId: string, value: Json): ReadingBlock[] {
   if (presetId !== writerPresetId) throw Error("未知演出预设");
-  const parsed = performance.parse(value);
+  const parsed = reading.parse(value);
   const protagonist = parsed.playerName ?? "凯尔";
   return parsed.lines.map(({speaker, emotion, text}) => {
     const noPortrait = speaker === "narrator" || speaker === "kael";
@@ -269,11 +302,12 @@ function buildHistory(prior: readonly PriorSceneTurn[], actors: string[], budget
 export function sceneWriter(options: SceneWriteOptions): WriterPreset {
   const {
     scene, focus, lane, mode, turn, gmSuggestClose = false,
-    playerInput, playerOrigin, priorTurns = [], previousChoices = [], injections = [], activeLore = [],
-    lens = [], catalog = [], facts = [], recent = [], deck, manorMemory,
+    playerInput, playerOrigin, priorTurns = [], storyHorizon, injections = [], activeLore = [],
+    lens = [], catalog = [], facts = [], recent = [], deck,
   } = options;
   const {actorIds, playerName, locationId, eventId} = scene;
   const expedition = scene.form === "expedition";
+  const reply = expedition && mode === "free_text";
   const visibleContext = [
     scene.title,
     scene.situation,
@@ -281,7 +315,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
   ].join("\n");
   const loreBooks = sceneLore(catalog, {
     task: expedition ? "expedition" : "offer", locationId, actorIds, playerName, context: visibleContext,
-    lights: activeLore, inherited: deck?.lore, manorMemory,
+    lights: activeLore, inherited: deck?.lore,
   });
   const actors = actorIds.map(id => ({
     id, name: directorActorNames[id], emotions: emotions(id),
@@ -301,9 +335,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
       const parts = new Set([item.digest, item.quote, emphasis?.hint].filter(Boolean));
       return [[...parts].join(" · ")];
     }
-    // Stage labels a partial audience in the digest. Never include a private quotation.
-    if (readers === "*" || !actorIds.some(id => readers.includes(id))) return [];
-    return [item.digest];
+    return [];
   });
   // Honor GM's curate_scene_context emphasize entries & hints (only for audience-authorized targets).
   const foregroundLines = lens
@@ -331,6 +363,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
     ]
     : [];
   const gmNoteSlots = [
+    ...(storyHorizon ? [slot("storyHorizon", "本场共知", storyHorizon)] : []),
     ...inheritedNotes.map(note => ({...note, id: "previous_" + note.id, title: "前场场记"})),
     ...(focus ? [slot("focus", "导演简报", focus)] : []),
     ...abyssaGuard,
@@ -346,10 +379,6 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
   if (last) {
     const reminder = styleCadenceReminder(last.lines, playerInput);
     if (reminder) gmNoteSlots.push(slot("cadence", "上轮复读提醒", reminder));
-    // Only the selected label is player input. Other labels expire with this request.
-    const unused = previousChoices.filter(label => label !== playerInput);
-    if (unused.length) gmNoteSlots.push(slot("choices", "上轮选项避重",
-      "上一轮已给出的选项（未选，均未发生）：" + unused.join(" / ") + "（本轮避开同类重复）。"));
     const newestFirst = priorTurns.flatMap(item => item.lines).reverse();
     for (const actor of actors) {
       const expression = newestFirst.find(line => line.speaker === actor.id)?.emotion;
@@ -367,15 +396,16 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
   let original: string | undefined;
   return {
     preset: {
-      ...mansionPreset(mode, turn, playerName, !expedition),
+      ...mansionPreset(mode, turn, playerName, !expedition, expedition),
       ...(scene.homeStep && mode === "offer" && {generationProfileRef: "abyssa-r8:" + scene.homeStep}),
-      ...(expedition && {generationProfileRef: "abyssa-r8:expedition:" + actorIds[0]}),
+      ...((scene.form === "bond" || scene.form === "cognition") && mode !== "offer" && {generationProfileRef: "abyssa-r8:" + scene.homeStep + ":reply"}),
+      ...(expedition && {generationProfileRef: "abyssa-r8:expedition:" + (reply ? "reply:" : "") + actorIds[0]}),
     },
     ...(!expedition && {askGM: "planning" as const}),
     loreBooks,
     history,
     input,
-    format,
+    format: expedition ? encounterFormat(reply) : format,
     slots: {
       character_and_scene: [
         slot("cast", "在场角色与差分", JSON.stringify({playerName, locationId, actors, emotionLabels: EMOTION_LABELS})),
@@ -394,7 +424,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
         .replace(/<(choice|suggest_close|end)>/gu, "<$1/>");
       if (normalized === raw) return [];
       try {
-        const {value} = decodeRaw(normalized, actorIds, priorEmotions);
+        const {value} = decodeRaw(normalized, actorIds, priorEmotions, expedition, reply);
         original = normalized.trim();
         return value.lines.map(line => line.text);
       } catch {
@@ -403,9 +433,10 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
     },
     decode(raw): ReturnType<WriterPreset["decode"]> {
       if (original !== undefined && raw.trim() !== original) throw Error("格式修复改变了演出原文");
-      const {value: decoded, writerSuggestClose} = decodeRaw(raw, actorIds, priorEmotions);
+      const {value: decoded, branches, writerSuggestClose} = decodeRaw(raw, actorIds, priorEmotions, expedition, reply);
       const value = playerName && playerName !== "凯尔" ? {...decoded, playerName} : decoded;
-      if (expedition) return {value, mutation: {action: "deliverEncounter", payload: {id: eventId, value}}};
+      if (reply) return {value, mutation: {action: "deliverReply", payload: {id: eventId, lines: value.lines}}};
+      if (expedition) return {value, mutation: {action: "deliverEncounter", payload: {id: eventId, value, branches: branches ?? []}}};
       const suggestedClose = suggestClose(lane, writerSuggestClose, gmSuggestClose);
       return {
         value,

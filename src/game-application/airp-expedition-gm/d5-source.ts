@@ -35,8 +35,10 @@ export function projectD5ExpeditionPreparation(options: {
   const gmRecord = options.memoryVersion === 19 ? options.gmRecord ?? r : r;
   const memoryView = options.memoryVersion === 19 ? recordMemoryContext(gmRecord) : undefined;
   const shared = director?.stageSettlement;
-  const memories = shared?.memories ?? (memoryView ? effectiveSettlementMemories(settlement.memories, memoryView) : settlement.memories);
-  const openThreads = shared?.openThreads ?? (memoryView ? effectiveThreads(memoryView) : settlement.openThreads);
+  const privateIds = new Set(director?.events.filter(e => e.origin === "cognition").map(e => e.id));
+  const publicScope = (m: {scope: {eventId: string | null}}) => !m.scope.eventId || !privateIds.has(m.scope.eventId);
+  const memories = shared?.memories.filter(publicScope) ?? (memoryView ? effectiveSettlementMemories(settlement.memories, memoryView) : settlement.memories);
+  const openThreads = shared?.openThreads.filter(publicScope) ?? (memoryView ? effectiveThreads(memoryView) : settlement.openThreads);
   const deny = (message: string): never => { throw new ExpeditionGMError("invalid", message); };
   if (expeditionPlanHash(r.contentRef) !== expeditionPlanHash(catalog.ref) || !sameHead(settlement.state.head, r.head)) deny("Wrong Catalog or stale settlement state");
   validateSettlementSnapshot({ head: r.head, worldHead: settlement.state.head, ledger: settlement, appliedItemOperations: [] });
@@ -50,7 +52,8 @@ export function projectD5ExpeditionPreparation(options: {
   const add = (id: string, kind: ExpeditionSource["kind"], text: string, sourcePhase: number, knownBy: string[], evidenceIds: string[]) => {
     if (!sources.some(s => s.id === id)) sources.push({ id, kind, text, phase: sourcePhase, knownBy: [...new Set(knownBy)], evidenceIds, digest: sha256(text) });
   };
-  const allTasks = director?.events.filter(e => !["cancelled", "reserve", "planned"].includes(e.status)) ?? [];
+  const scheduleEvents = director?.events.filter(e => !privateIds.has(e.id)) ?? [];
+  const allTasks = scheduleEvents.filter(e => !["cancelled", "reserve", "planned"].includes(e.status));
   const tasks = allTasks.map(e => ({ id: e.id, status: e.status, stepId: e.card.actions[e.actionIndex]?.id ?? null, selected: e.selected.map(s => ({ id: s.id, intent: s.intent, sourceId: s.sourceId })), evidenceIds: e.evidenceIds.filter(id => effective.some(f => f.id === id)) }));
   add(`snapshot:${expeditionPlanHash(r.head)}`, "program", canonicalJson({ kind: "current-program-state", clock: c.clock, playerName: c.playerName ?? "凯尔", availableActorIds: c.availableCharacterIds, tasks, departure: { runId: d.runId, routeId: d.routeId, partyIds: d.partyIds, itemIds: d.itemIds, intent: options.intent, status: "confirmed-not-started" } }), phase, ["kael"], [effective.at(-1)!.id]);
   for (const f of effective) if (f.kind === "progression" && f.payload.type === "expedition-settled" && f.payload.terminal.routeId === d.routeId) add(f.id, "program", canonicalJson({ kind: "past-run-result", runId: f.payload.terminal.runId, routeId: d.routeId, outcome: f.payload.terminal.outcome, deepestLayer: f.payload.terminal.deepestLayer }), airpPhaseIndex(f.worldTime.day, f.worldTime.phase), ["kael"], [f.id]);
@@ -68,7 +71,9 @@ export function projectD5ExpeditionPreparation(options: {
     if (!job?.scene || !line || !job.scene.actorIds.some(id => requiredActorIds.includes(id))) continue;
     add(`read:${f.id}`, "read", `${line.speaker}：${line.text}`, airpPhaseIndex(f.worldTime.day, f.worldTime.phase), ["kael", ...job.scene.actorIds], [f.id]);
   }
-  for (const m of memories) add(m.id, "settlement", canonicalJson(m), m.phase, ["gm"], m.sources.map(s => s.id));
+  for (const m of memories) {
+    add(m.id, "settlement", canonicalJson(m), m.phase, ["gm"], m.sources.map(s => s.id));
+  }
   for (const j of settlement.jobs.filter(j => j.mode === "program-only" && j.status === "applied")) add(`assessment:${j.id}`, "settlement", canonicalJson({ taskId: j.id, assessment: "program-only", narrativeVariables: "not-assessed", originalTextRetained: true }), j.frames.at(-1)!.input.state.phase, ["gm"], [j.id]);
   add(`assets:${expeditionPlanHash(r.head)}`, "program", canonicalJson({ kind: "actual-program-assets", authority: "program; no narrative extra award", owned: (c.loot ?? []).map(item => ({ instanceId: item.instanceId, resultId: item.resultId })), trades: (c.lootTrades ?? []).map(t => ({ id: t.id, kind: t.kind, instanceId: t.item.instanceId, resultId: t.item.resultId, gold: t.gold })) }), phase, ["kael"], [effective.at(-1)!.id]);
   const slots: ExpeditionPlanInput["slots"] = [];
@@ -89,17 +94,17 @@ export function projectD5ExpeditionPreparation(options: {
     return { ...(options.commissionRewardVersion ? {itemTemplateId: `commission-object:${expeditionPlanHash([e.id, a.id])}`} : {}), eventId: e.id, stepId: a.id, definitionId: e.card.id, title: e.card.title, objectiveId: a.objectiveId, slotId: slot.id, actorIds: e.card.actorIds, basisIds: [sourceId], returnRequired: true };
   });
   for (const doc of options.documents.filter(d => d.kind === "author")) add(doc.id, "author", doc.text, phase, ["gm"], [sources[0].id]);
-  const active = director?.events.filter(e => ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status)) ?? [];
+  const active = allTasks.filter(e => ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status));
   const rules: ExpeditionPlanInput = {
     ...(options.appraisalPlanVersion ? {appraisalPlanVersion: 1 as const, appraisalSlots: expeditionAppraisalSlots(catalog, d)} : {}),
     ...(options.commissionRewardVersion ? {commissionRewardVersion: 1 as const} : {}),
     protocol: 1, head: r.head, phase, departure: { runId: d.runId, routeId: d.routeId, partyIds: [...d.partyIds], itemIds: [...d.itemIds], commandHash: expeditionPlanHash(d), intent: options.intent }, capabilityId: `d5:${catalog.ref.digest}`,
     slots, commissions, sourceIds: sources.map(s => s.id),
     schedule: { budget: cloneExpedition(director?.budgets.find(b => b.day === day) ?? emptyDirectorBudget(day)),
-      reservations: (director?.events.filter(e => e.status === "planned" && Math.floor(e.fromPhase / 4) + 1 === day) ?? []).map(e => ({ id: e.id, ownerId: "day-director", day, load: e.card.load, themeKey: e.card.themeKey, themeDescription: e.card.themeDescription, objectIds: e.card.objectIds })),
-      themes: (director?.events.filter(e => e.status === "planned" || active.some(a => a.id === e.id) || e.endedPhase !== null) ?? []).map(e => ({ key: e.card.themeKey, description: e.card.themeDescription, objectIds: e.card.objectIds, sourceId: e.id, untilPhase: e.endedPhase === null ? null : e.endedPhase + 256 })),
+      reservations: scheduleEvents.filter(e => e.status === "planned" && Math.floor(e.fromPhase / 4) + 1 === day).map(e => ({ id: e.id, ownerId: "day-director", day, load: e.card.load, themeKey: e.card.themeKey, themeDescription: e.card.themeDescription, objectIds: e.card.objectIds })),
+      themes: scheduleEvents.filter(e => e.status === "planned" || active.some(a => a.id === e.id) || e.endedPhase !== null).map(e => ({ key: e.card.themeKey, description: e.card.themeDescription, objectIds: e.card.objectIds, sourceId: e.id, untilPhase: e.endedPhase === null ? null : e.endedPhase + 256 })),
       existing: active.map(e => ({ id: e.id, load: e.card.load, status: e.status === "offered" ? "offered" : e.status === "ready" ? "ready" : "accepted" })), requiredStoryIds: requiredStoryIds(catalog.data, c), busyFocus: !!c.activeRunRef,
-      uniqueCompletedIds: (director?.events.filter(e => e.status === "resolved" && e.card.repeat === "once") ?? []).flatMap(e => [e.card.id, ...e.card.actions.flatMap(a => a.kind === "patrol" ? [a.objectiveId] : [])]) },
+      uniqueCompletedIds: scheduleEvents.filter(e => e.status === "resolved" && e.card.repeat === "once").flatMap(e => [e.card.id, ...e.card.actions.flatMap(a => a.kind === "patrol" ? [a.objectiveId] : [])]) },
     fixedEvents: cloneExpedition(options.fixedEvents ?? []), itemTemplates: options.commissionRewardVersion ? commissions.map(c => {
       const label = patrolItemLabel(catalog.data.airpDirector!, c.objectiveId);
       if (!label) return deny("Commission lacks an authored quest object");

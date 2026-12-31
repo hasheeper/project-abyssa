@@ -142,7 +142,7 @@ export function manorLog(c: RuleCatalog, record: JourneyLogRecord) {
         case "event-resolved":
           text =
             p.method === "read"
-              ? p.eventId === "event.old-manor.seats" ? "核对空席：宾客增强举杯，主位仍是陷阱。" : "读过迎宾簿，留下关于主人权限的线索。"
+              ? p.eventId === "event.old-manor.seats" ? "核对空席：宾客增强举杯，主位仍是陷阱。" : p.eventId === "event.old-manor.relic" ? "读过旧宅遗物册，末席的银餐刀始终没有销账。" : "读过迎宾簿，留下关于主人权限的线索。"
               : p.method === "skip"
                 ? "谨慎绕行，继续前进。"
                 : `整理遗物：${p.method === "failed" ? "未能保全" : "保全成功"}。`;

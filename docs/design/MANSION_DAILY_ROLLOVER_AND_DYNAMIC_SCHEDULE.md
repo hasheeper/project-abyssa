@@ -4,6 +4,8 @@
 > **编写日期**：2026-12-30  
 > **接入进展**　时钟先入账，每个分支每游戏日首次可自由行动时登记自动尝试。GM 落盘后按会面、空闲微调、默认表求站位。GM 主动留白算完成，跳过或失败可在日志补排。天气采用晴、多云、阴、雨，依据存档标识和游戏日复算。实际实现与验收见 [2G-B 交接](../plans/KOMA_STAGE_REMAINING_HANDOFF.md#第二批--日度编排与恢复)。
 > **阅读范围**　第一节记录旧包 29 的问题。其余章节包含设计目标，当前执行和恢复以[作品运行链](../architecture/LLM_AND_AIRP.md)与上方交接为准。
+>
+> **Step 1 已接入**　新日程按 `scheduleVersion: 2` 分别判定当日发布预算、长期在手容量与同相位角色会面。跨日处理与头像优先级见[事件分层 §4.3](MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md#3-日度预算与入口仲裁)。
 > **关联文档**：[项目最高宪法](../ABYSSA_CONSTITUTION.md) · [v2 机制减法定稿](V2_MECHANICS_SUBTRACTION_AND_SCOPE_CUT.md) · [旧事件流设计](../archive/architecture/AIRP_DIRECTOR_AND_EVENT_FLOW.md) · [演区与导演交付架构](../plans/KOMA_STAGE_ZONE_DELIVERY_ARCHITECTURE.md)
 
 ---
@@ -68,8 +70,8 @@
 
 | 处理项 | 具体动作 | 与现行代码关系 |
 | --- | --- | --- |
-| **1. 时钟与预算翻转** | `clock` 推进至 `{ day: N + 1, phase: "dawn" }`，按当日投影 `DirectorDayBudget`，首次发布时写入（`1 focus + 1 light` 上限）。 | 替换当前 `night → dawn` 无感直跳。 |
-| **2. 前日事件生命周期收尾** | ① 前一日未发布的 `planned` 清为 `cancelled`；② 到期且未曝光的 `inert` 邀约转 `reserve`（次日可重新排入）；③ 到期已曝光或 `consequential` 邀约结为 `expired / missed`，有 `aftermath` 者写入幕后记忆。 | 将散落在 [reducer.ts](../../src/game-application/airp-director/reducer.ts) 尾部的跨日清理收束到明确日度边界。 |
+| **1. 时钟与预算翻转** | `clock` 推进至 `{ day: N + 1, phase: "dawn" }`，当日 `DirectorDayBudget` 首次发布时写入，上限 `1 focus + 1 light`。 | 提案和发布共用 `canScheduleEvent`。待领主线礼物允许日常发布，已接委托次日仅占在手容量。 |
+| **2. 前日事件生命周期收尾** | 新规下，过窗未发布的排期结束，普通未开日常跨日翻篇，精选未点开的委托可再排，已接委托保留。 | [日程结算](../../src/game-application/airp-director/reducer.ts)在次日清晨关闭未打开的普通邀约，未开的精选巡守转入 `reserve`。已读后主动暂缓的邀约沿用原发布起算的 4／8 相位。旧档按原规则重放。[复核分支](MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md#评审基线) |
 | **3. 冷却、后续与委托资格刷新** | 依据新相位更新 64 日主题冷却窗口，刷新新达标的 `followup` 资格、`reserve` 可重发池与 `patrolTargets` 候选池。 | 复用 `projectDirectorContext` 现有不变量。 |
 | **4. 商店报价日期同步** | 推进 `shop.day` 对齐新日期；严格维持 v29「按通关进度解锁常驻装备」，**不恢复**按日期随机抽货架。 | 复用 [shop-schedule.ts](../../src/game-core/session/shop-schedule.ts)。 |
 | **5. 每日氛围底图（轻量天气）** | 基于 `saveId` 与 `day` 确定次日天气（`clear / cloudy / overcast / rain`），同时驱动洋馆大地图光影天气与 GM 排戏语境（消除 [MansionPage.tsx](../../src/apps/mansion/MansionPage.tsx) 中写死的本地 `clear` state）。 | 地图、GM 与 VFS 共用确定性投影，无需另存随机数。 |

@@ -4,7 +4,7 @@ import { PLAYER_NAME_TOKEN } from "../../shared/domain/player-identity";
 type Line = Omit<AuthoredDialogueLine,"id"> | Omit<AuthoredAction,"id">;
 type Voice = "eustice" | "elora" | "kororo" | "norma" | "marietta";
 type Voices = Partial<Record<Voice,[text:string,expression:string]>>;
-export type ManorScene = "register-intro" | "seats-intro" | "relic-intro" | "register-read" | "seats-read" | "relic-kept" | "relic-lost" | "exit";
+export type ManorScene = "ledger-intro" | "ledger-read" | "register-intro" | "seats-intro" | "relic-intro" | "register-read" | "seats-read" | "relic-kept" | "relic-lost" | "exit";
 const say=(characterId:string,text:string,expression="a"):Line=>({characterId,text,expression});
 const action=(text:string):Line=>({kind:"action",text});
 
@@ -15,8 +15,13 @@ function companion(partyIds:readonly string[],preferred:Voice,variants:Voices,fa
 }
 
 export function manorJourneyDialogue(scene:ManorScene,partyIds:string[],actorId:string|null,canContinue:boolean):Line[] {
+  if (scene === "ledger-intro") return [{text:"半本器物清单从柜底滑出来。封皮上，旧宅遗物册几个字只剩一道浅浅的压痕。"}];
+  if (scene === "ledger-read") return [
+    {text:"银餐刀，十二柄。每年都有一行小字报损，唯独末席那一柄，从来没有销过账。"},
+    action("一截断线夹在末页，线头结着细密的蛛网。"),
+  ];
   if(scene==="register-intro")return[
-    {text:"接待台上摊着一本厚厚的登记簿。纸页泛黄，宾客栏的墨迹却还湿着。"},
+    {text:"门厅的白布下露出几道焦黑的砸痕。每一道都从门外往里，直奔接待台。台上摊着一本厚厚的登记簿。纸页泛黄，宾客栏的墨迹却还湿着。"},
     companion(partyIds,"kororo",{
       kororo:["还要看书啊……队长帮我翻页。沾墨的地方别碰，感觉不太好。","k"],
       eustice:["先别乱翻。这种宅邸的迎宾簿通常不只是摆设，尤其是墨还没干的时候。","g"],

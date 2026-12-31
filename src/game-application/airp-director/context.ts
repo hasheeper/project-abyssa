@@ -12,7 +12,8 @@ import { withResidentCapabilities } from "./residents";
 import { directorReplyPurposeV20 } from "./event-brief-v20";
 import { tutorialMemories } from "./tutorial-memories";
 
-export const ongoingDirectorEvent = (e: DirectorEvent) => ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status);
+export const ongoingDirectorEvent = (e: DirectorEvent) => e.origin !== "cognition" && ["offered", "accepted", "waiting-action", "feedback", "ready"].includes(e.status);
+export const curatedPatrol = (e: DirectorEvent) => e.card.form === "sortie" && (e.origin === "fixed" || e.origin === "reserve");
 export function directorFollowupCard(parent: DirectorEvent): DirectorCard {
   return {...structuredClone(parent.card), id: `${parent.card.id}.followup`, title: `${parent.card.title} · 后续`, form: "vignette", load: "light", actions: [],
     synopsis: "承接已完成并读完的结果，只继续一个新生活节拍，不重新发布原任务。", motivation: "只据父事件的实际经历与已读文本。",
@@ -23,10 +24,11 @@ export function directorFollowupCard(parent: DirectorEvent): DirectorCard {
 // for a room outside that round, at the original time of day.
 function dailySchedule(state: DirectorState, world: DirectorWorld, capabilities: DirectorCapabilities) {
   const meetings: DirectorMeeting[] = [];
-  const windows = state.events.filter(e => e.status === "planned" || e.status === "offered");
+  const windows = state.events.filter(e => e.origin !== "cognition" && (e.status === "planned" || e.status === "offered"));
   const overrides = state.days.find(d => d.day === directorDay(world.phase))?.scheduleOverrides ?? [];
   const slots = ["dawn", "day", "dusk", "night"] as const;
   for (const e of state.events) {
+    if (e.origin === "cognition") continue;
     const invitation = e.status === "offered";
     if (!invitation && e.status !== "feedback" && e.status !== "ready") continue;
     if (e.card.form !== "vignette" && e.card.form !== "sortie") continue;
@@ -55,6 +57,11 @@ function dailySchedule(state: DirectorState, world: DirectorWorld, capabilities:
   return {meetings, overrides};
 }
 
+/** Stage scene IDs are digests. Use the source facts to identify private sofa memories. */
+export function sofaEvidence(state?: DirectorState) {
+  return new Set(state?.events.filter(e => e.origin === "cognition").flatMap(e => e.evidenceIds.slice(1)));
+}
+
 export function projectDirectorContext(catalog: ValidatedD5Catalog, state: DirectorState, input: AirpReplayInput): DirectorPlanningContext {
   const content = catalog.data.airpDirector!, c = input.after, phase = airpPhaseIndex(c.clock.day, c.clock.phase);
   const effective = input.facts.filter(f => !input.retracted.includes(f.id));
@@ -62,20 +69,28 @@ export function projectDirectorContext(catalog: ValidatedD5Catalog, state: Direc
     text: canonicalJson(isAirpGameVersion(catalog.ref.contentVersion) && f.kind === "progression" && f.payload.type === "expedition-settled" ? { type: f.payload.type, runId: f.payload.terminal.runId, routeId: f.payload.terminal.routeId, outcome: f.payload.terminal.outcome, deepestLayer: f.payload.terminal.deepestLayer } : f.payload), knownBy: ["kael"], evidenceIds: [f.id]}] : []);
   const shared = directorSettlementContext(input, withResidentCapabilities(content.capabilities, state.residentCast), isAirpGameVersion(catalog.ref.contentVersion), (state.lowContextVersion ?? 0) >= 19 ? directorMemoryContext(state, input) : undefined);
   facts.push(...shared.facts);
-  const memories = [...state.memories.filter(m => m.phase <= phase && m.evidenceIds.every(id => effective.some(f => f.id === id))), ...tutorialMemories(catalog, input), ...shared.memories];
+  const privateFacts = sofaEvidence(state);
+  const memories = [...state.memories.filter(m => !m.evidenceIds.some(id => privateFacts.has(id)) && m.phase <= phase && m.evidenceIds.every(id => effective.some(f => f.id === id))), ...tutorialMemories(catalog, input), ...shared.memories];
   const world: DirectorWorld = {
     head: {...input.head}, phase, eligible: airpEligible(c, catalog), availableActorIds: [...new Set([...c.availableCharacterIds, ...Object.keys(state.residentCast?.locations ?? {})])], occupiedActorIds: state.residentCast ? [...new Set([...shared.occupiedActorIds, ...(input.run?.run.party.map(p => p.id) ?? [])])] : shared.occupiedActorIds,
     sourceIds: [...facts.map(f => f.id), ...memories.map(m => m.id)],
     existing: state.events.filter(ongoingDirectorEvent).map(e => ({id: e.id, load: e.card.load, form: e.card.form, status: e.status === "offered" ? "offered" : e.status === "ready" ? "ready" : "accepted"})),
     requiredStoryIds: requiredStoryIds(catalog.data, c), busyFocus: !!c.activeRunRef,
-    reserves: state.events.filter(e => e.status === "reserve").map(e => ({eventId: e.id, card: e.card, availableFromPhase: (Math.floor(e.expiresPhase! / 4) + 1) * 4})),
-    themes: state.events.filter(e => e.status === "planned" || ongoingDirectorEvent(e) || e.endedPhase !== null).map(e => ({key: e.card.themeKey, description: e.card.themeDescription, objectIds: e.card.objectIds, sourceId: e.id, untilPhase: e.endedPhase === null ? null : e.endedPhase + 256})),
-    uniqueCompletedIds: state.events.filter(e => e.status === "resolved" && e.card.repeat === "once" && !e.parentId).flatMap(e => [e.card.id, ...e.card.actions.flatMap(a => a.kind === "patrol" ? [a.objectiveId] : [])]),
-    followups: state.events.filter(e => !e.parentId && e.status === "resolved").map(e => ({parentId: e.id, card: directorFollowupCard(e), consumed: e.followupConsumed,
+    reserves: state.events.filter(e => e.status === "reserve" && (!state.scheduleVersion || curatedPatrol(e))).map(e => ({eventId: e.id, card: e.card,
+      availableFromPhase: state.scheduleVersion === 2 ? e.expiresPhase! : (Math.floor(e.expiresPhase! / 4) + 1) * 4})),
+    themes: state.events.filter(e => e.origin !== "cognition" && (e.status === "planned" || ongoingDirectorEvent(e) || e.endedPhase !== null)).map(e => ({key: e.card.themeKey, description: e.card.themeDescription, objectIds: e.card.objectIds, sourceId: e.id, untilPhase: e.endedPhase === null ? null : e.endedPhase + 256})),
+    uniqueCompletedIds: state.events.filter(e => e.origin !== "cognition" && e.status === "resolved" && e.card.repeat === "once" && !e.parentId).flatMap(e => [e.card.id, ...e.card.actions.flatMap(a => a.kind === "patrol" ? [a.objectiveId] : [])]),
+    followups: state.events.filter(e => e.origin !== "bond" && e.origin !== "cognition" && !e.parentId && e.status === "resolved").map(e => ({parentId: e.id, card: directorFollowupCard(e), consumed: e.followupConsumed,
       eligible: e.readSceneIds.length > 0 && (state.memories.some(m => m.id === `excerpt:${e.readSceneIds.at(-1)}`) ||
         effective.some(f => f.kind === "airp-director" && f.payload.command.type === "airp-director-stage-progress" && f.payload.command.eventId === e.id ||
+          f.kind === "progression" && f.payload.type === "chapter-effect" && f.payload.eventId === e.id ||
           f.kind === "airp-game" && f.payload.settlement?.memory.scope.eventId === e.id && f.payload.settlement.memory.scope.kind === "event"))})),
   };
+  if (state.scheduleVersion === 2) {
+    world.scheduleVersion = 2;
+    const claimId = c.chapterClaim?.id;
+    world.quietDay = !!claimId && effective.some(f => f.id === claimId && f.worldTime.day === c.clock.day);
+  }
   if (catalog.ref.contentVersion >= 30) world.schedule = dailySchedule(state, world, shared.capabilities);
   return {version: 1, sourceKind: "gameplay", playerName: c.playerName ?? "凯尔", world, capabilities: shared.capabilities, fixed: content.fixed,
     authorSources: content.authorSources.map(s => ({id: s.id, text: canonicalJson(s.body), digest: s.digest})), facts, memories,
@@ -91,6 +106,8 @@ export function directorEntrance(e: DirectorEvent, c: DirectorPlanningContext): 
   const a = e.card.actions[e.actionIndex];
   const actorId = e.role === "action" || e.role === "feedback" ? a?.actorId ?? e.card.giverId : e.card.giverId;
   const locationId = e.role === "action" || e.role === "feedback" ? a?.locationId ?? e.card.locationId : e.card.locationId;
+  if (e.origin === "cognition") return e.status === "offered" && c.world.availableActorIds.includes(actorId)
+    ? {actorId, locationId} : null;
   const schedule = c.world.schedule;
   if (schedule && (e.card.form === "vignette" || e.card.form === "sortie") &&
       (e.status === "offered" || e.status === "feedback" || e.status === "ready")) {
@@ -131,7 +148,7 @@ export function projectDirectorScene(catalog: ValidatedD5Catalog, state: Directo
   const sharedFacts = context.memories.filter(known);
   const deliveryMemory = state.memories.find(m => m.id === `delivery:${e.id}`);
   if (deliveryMemory && known(deliveryMemory) && !sharedFacts.some(m => m.id === deliveryMemory.id)) sharedFacts.push(deliveryMemory);
-  const stageIntent = e.role === "action" ? `当前行动前的交谈。${a?.intent}。停在玩家做法选择前。` : e.role === "feedback" ? `只反馈玩家刚才的实际行动，结果为${e.actionOutcome}。${a?.intent}。失败不能宣称完成。`
+  const stageIntent = e.origin === "bond" || e.origin === "cognition" ? e.card.scenes.result : e.role === "action" ? `当前行动前的交谈。${a?.intent}。停在玩家做法选择前。` : e.role === "feedback" ? `只反馈玩家刚才的实际行动，结果为${e.actionOutcome}。${a?.intent}。失败不能宣称完成。`
     : e.role === "aftermath" ? e.card.aftermath!.intent : e.role === "followup" ? "承接父事件已读结果的额外生活后续，不重新接受原任务。" : e.card.scenes[e.role as keyof typeof e.card.scenes];
   const source = context.authorSources.find(s => s.id === (context.fixed.find(f => f.card.id === e.card.id)?.sourceId));
   const purpose = {role: e.role, turn: e.dialogueTurn ?? 0, intent: stageIntent ?? e.card.scenes.result};

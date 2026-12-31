@@ -48,6 +48,7 @@ export async function checkBattleUI({directory, page, frame, patrol, manor, outc
     const {nextD5PlayCommand} = await vite.ssrLoadModule('/src/game-application/testing/d5-playthrough.ts');
     const catalogs = await vite.ssrLoadModule('/src/game-runtime/estate-context.ts');
     const catalog = game().contentRef.contentVersion === 31 ? catalogs.CHAPTER_CATALOG : catalogs.DAILY_AIRP_CATALOG;
+    if (patrol) await encounter();
     let seen = false;
     for (let i = 0; i < 700; i++) {
       const record = game();
@@ -99,21 +100,44 @@ export async function checkBattleUI({directory, page, frame, patrol, manor, outc
       assert.equal(saved.airpDirector.events.find(e => e.delivery)?.delivery.status, 'pending');
     } else if (outcome === 'cleared') {
       await page.reload();
-      await ready('menu');
       if (catalog.ref.contentVersion === 31) {
-        const home = frame.getByRole('button', {name:/^府邸 · /});
-        if (await home.getAttribute('aria-pressed') !== 'true') await home.click();
-        await home.click();
         await ready('mansion');
-        await click('日志');
-        await frame.getByText('把空着的那一手用起来', {exact:true}).first().click();
-        await click('谈起 · 把空着的那一手用起来');
+        const reader = frame.locator('[data-reef-return]');
+        await reader.getByText(/铜丝/).first().waitFor();
+        await click('下一句');
+        await reader.getByText(/王都黑街/).waitFor();
+        await page.reload();
+        await ready('mansion');
+        await reader.getByText(/王都黑街/).waitFor();
+        for (const text of [/指甲/, /背着篓子/, /生面孔/, /棒棒糖/, /采潮的人/]) {
+          await click('下一句');
+          await reader.getByText(text).waitFor();
+        }
+        await click('回到洋馆');
+        await reader.waitFor({state:'detached'});
+        const gift = frame.getByRole('button', {name:'与玛丽埃塔交谈 · 领取准备礼'});
+        await gift.locator('[data-event-kind="mainline"]').waitFor();
+        await gift.click();
         await click('稍后继续');
         await expect.poll(() => game().snapshot.campaign.stories.some(s => s.deferred)).toBe(true);
+        await click('日志');
+        await expect(frame.getByRole('tab', {name:/尚未开放/})).toHaveCount(0);
+        await expect(frame.locator('[data-journal-entry="chapter:manor"]')).toHaveCount(1);
+        await frame.getByRole('tab', {name:/已归档/}).click();
+        await frame.getByText('栈道上的铜丝', {exact:true}).first().click();
+        await frame.getByText(/王都黑街/).first().waitFor();
+        await frame.getByRole('tab', {name:/当前主线/}).click();
+        await click('继续 · 把空着的那一手用起来');
+        await click('稍后继续');
+        await expect.poll(() => game().snapshot.campaign.stories.some(s => s.deferred)).toBe(true);
+        await click('日志');
+        await frame.getByRole('link', {name:'前往潮声溶洞'}).click();
+        await ready('map');
         await page.reload();
         await ready('menu');
-        console.log('Chapter gift opened from journal and deferred');
-      }
+        await frame.getByText(/待鉴定 \d+/).first().waitFor();
+        console.log('Chapter copper wire replay, gift badge, deferred journal, map and appraisal passed');
+      } else await ready('menu');
       const shop = frame.getByRole('button', {name:/^商店 · /});
       if (await shop.getAttribute('aria-pressed') !== 'true') await shop.click();
       await shop.click();

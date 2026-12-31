@@ -10,10 +10,12 @@ export type MansionDay = {
   activityPhases: number[];
   nextPhase: number;
   confirmAdvance: boolean;
+  sofa?: {eventId: string; required: boolean; title: string; canOpenOffer: boolean; open: () => void}[];
   advance: () => Promise<CommittedBatch | null>;
 };
 
 export type MansionEventBadge = {
+  eventId?: string;
   card: { form: string };
   status: string;
   role: string;
@@ -39,6 +41,7 @@ export function useMansionDirector(record: AnyGameRecord | null, session: GameSe
   const director = useMemo(() => directorView(record), [record]);
   return useMemo(() => ({
     daily: null as MansionDay | null,
+    greetings: undefined as Record<string, string> | undefined,
     availableActorIds: director ? director.context.world.availableActorIds : null,
     actorLocation(actorId: string, phase: "dawn" | "day" | "dusk" | "night") {
       return director ? director.context.capabilities.locations[actorId]?.[phase] : undefined;

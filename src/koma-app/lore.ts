@@ -10,7 +10,6 @@ type LoreScope = {
   context: string;
   lights?: ZoneState["activeLore"];
   inherited?: NonNullable<WriterPerspective["deck"]>["lore"];
-  manorMemory?: boolean;
 };
 
 // Match subjects in the visible scene, never other entries or a resident's name alone.
@@ -45,7 +44,7 @@ export function sceneLore(catalog: LoreCatalog, scope: LoreScope) {
     }
   }
   const env = {
-    task, locationId, actors: actorIds, household: task === "offer", manorMemory: !!scope.manorMemory,
+    task, locationId, actors: actorIds, household: task === "offer",
     tibby: actorIds.includes("tibby") || task === "appraisal",
     returnThread: /归还线|团灭|濒死/.test(text),
     protoplasm: /黑泥|原生质/.test(text),
@@ -53,7 +52,9 @@ export function sceneLore(catalog: LoreCatalog, scope: LoreScope) {
   };
   // Re-evaluate grants, matches and mounts on the current edition, including old saved lights.
   const visible = catalog.filter(book => book.enabled !== false).map(book => ({
-    ...book, entries: book.entries.filter(entry => sharedBy(entry.knownBy, actorIds)),
+    // The demo has no private Lv.3 scene. Old light references never grant that authority.
+    ...book, entries: book.entries.filter(entry => sharedBy(entry.knownBy, actorIds) &&
+      !(book.bookId === primaryBook && /^(elora|eustice|kororo|norma|marietta)-past$/.test(entry.id))),
   }));
   const books = projectLore(visible, env, {playerName},
     [...active, ...inherited.map(ref => ({...ref, turn: 1}))], value => value.replaceAll("{{user}}", () => playerName));

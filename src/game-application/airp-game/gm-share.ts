@@ -6,6 +6,7 @@ import { sameHead } from "../transaction";
 import type { D5Fact, D5GameRecord } from "../versions/d5-contracts";
 import type { ExpeditionFrame, ExpeditionJob } from "../airp-expedition-gm/contracts";
 import type { GMShare } from "./gm-share-contracts";
+import { nodeActors } from "../airp-expedition-play/contracts";
 import { correctionEnvelope } from "../airp-memory/effective";
 import { carriesDirectorGMBaseline } from "../airp-director/contracts";
 import { compareEvidenceHeads, copyOriginHeads, withinEvidenceHead, withCopyEvidence } from "../versions/d5-copy-evidence";
@@ -38,7 +39,7 @@ function nodeReads(record: D5GameRecord, head: HeadRef): GMShare["reads"] {
       const line = node.text!.lines[index];
       if (!line) return fail("Read cursor exceeds original text");
       return [{ sourceId: `read:${node.id}:${index}`, sceneId: node.id, runId: frame.context.rules.departure.runId,
-        text: `${line.speaker}：${line.text}`, knownBy: line.speaker === "narrator" ? ["kael"] : ["kael", ...(node.stage ? node.node.actorIds : Object.keys(node.frame!.scene.actors))], head: readHead }];
+        text: `${line.speaker}：${line.text}`, knownBy: line.speaker === "narrator" ? ["kael"] : ["kael", ...(node.stage ? nodeActors(node) : Object.keys(node.frame!.scene.actors))], head: readHead }];
     });
   }));
 }

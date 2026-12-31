@@ -21,6 +21,10 @@
 .expedition-reader { position: absolute; inset: 0; z-index: 700; background: var(--abyssa-rp-backdrop, #0c1215); }
 .expedition-reader .airp-reader--embedded { position: absolute; inset: 0; pointer-events: auto; background: var(--abyssa-rp-backdrop, #0c1215); }
 
+.encounter-input { display: flex; gap: 8px; padding: 9px; background: #0c1418ef; border: 1px solid #537b7b; }
+.encounter-input input { flex: 1; min-width: 0; padding: 8px; font: inherit; color: #fff4df; background: #172e32; border: 1px solid #537b7b; }
+.encounter-input button { padding: 6px 18px; font: inherit; color: #fff4df; background: #2e6b6b; border: 1px solid #699; cursor: pointer; }
+
 .day-plan-notice {
   position: fixed;
   inset: auto 0 8%;

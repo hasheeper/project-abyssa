@@ -238,14 +238,14 @@ function buildSettlementInput(
   mode: "model" | "program-only",
 ) {
   const director = record.airpDirector;
-  const policy = gameSettlementPolicy(catalog, director?.residentCast);
+  const policy = gameSettlementPolicy(catalog, director?.residentCast, record.snapshot.campaign.bondVersion);
   const ss = director?.stageSettlement;
   const receipts = ss?.receipts ?? [];
   const event = director!.events.find(e => e.id === pending.eventId)!;
   const { scope, lifecycle, source, deliveryId } = stageBoundary(event, pending.decisionId, record.facts, record.retractedFactIds);
   const grants = mode === "program-only"
     ? []
-    : stageSceneGrants({ policy, receipts }, pending.actorIds, scope, event.delivery?.status === "pending");
+    : stageSceneGrants({ policy, receipts, affinity: ss?.affinity ?? [] }, pending.actorIds, scope, event, record.snapshot.campaign.progress.appliedGrowthIds);
   const actorCardDigests = mode === "program-only" ? [] : actorCardDigestsFromLore(loreCatalog, pending.actorIds);
   const { evidence, texts } = buildAuthoritativeEvidence(record, pending);
   for (const row of evidence) row.runId = scope.runId;

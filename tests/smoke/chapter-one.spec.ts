@@ -54,7 +54,9 @@ async function load(page: Page, id: string) {
     await ready(page);
   }
 }
-const frames = (id: string) => manuscript.nodes.filter(n => n.kind === "beat" && n.sectionId === id).flatMap(n => n.frames ?? []);
+type ChapterFrame = NonNullable<(typeof manuscript.nodes)[number]["frames"]>[number];
+const frames = (id: string) => manuscript.nodes.filter(n => n.kind === "beat" && n.sectionId === id)
+  .flatMap<ChapterFrame>(n => n.frames ?? []);
 // Computed SVG paint and text colors are rgb(); check readability separately
 // from the intentionally quiet contrast between structural surfaces.
 function colorContrast(a: string, b: string) {

@@ -19,13 +19,18 @@
 | 选择或自由输入 | `respondScene` 对确定的普通点选走 `direct_writer`，需查证的选择与自由输入走 `agent`。`readScene` 提交实际已读进度。 |
 | 离场 | `leaveScene` 后由宿主调度 `submitSceneSettlement` 分幕整理，界面自动确认。整理期间显示进度并暂停时间与出征。恢复时可回场或选择 `localSceneSettlement` 仅记程序事实。 |
 | 出征 | 无本趟目标时直接进入确定性玩法。匹配已登记目标时，作品冻结队伍、补给、种子与目标，GM 在授权槽位规划见闻与奇物。确认计划后出发。 |
-| 返馆 | 程序核对终局、持有实例和交付资格。商店用实例既有身份与报价鉴定。明确交付或暂缓各自留痕，后续按下次合法日程处理。 |
+| 同行见闻 | 首房起势、目标房战后、可选出口。开幕按存活同伴授权，随队且能行动的委托人领前两幕。战报取本房有效事实，Writer Lite 只收到奇物暂名与外观。首稿预配三个选项和各自收尾，点选零追加请求，自填走一次隔离 Writer Lite。战斗回合本地执行。 |
+| 返馆 | 当时段头像短句取本档终局与在场者。带回巡守物后可暂缓或明确交付，核销该实例再演一场结果，返程和交付均须有据。未带回即可再出发。旧反馈按原场次续读。 |
 
-新排与候补支持零行动日常或单目标巡守委托。固定导演卡须经作者审定。内容 31 的准备礼、参战者成长和庄园收束属于确定性剧情。巡守委托须在实际获得资格后进入编排，已排当天按原日程走。[日程](../../src/koma-app/daily.ts) · [出征](../../src/koma-app/expedition.ts) · [结算](../../src/koma-app/settlement.ts) · [路线和成长](../GAME_SYSTEMS_AND_CONTENT_SPEC.md)
+新排与候补支持零行动日常或单目标巡守委托。固定导演卡须经作者审定。内容 31 的两趟溶洞、准备礼、交底、家宴与返馆表态、授印和序引沿用固定剧情。31 新开局由程序结算返程分，GM 只在场景授权内评档。五人满分后的 `bond` 和沙发 `cognition` 复用演区，程序校验真实回应、归档和成长依据。独处按问题来源存档，日程与远征另行计数。巡守委托须在实际获得资格后进入编排，已排当天按原日程走。[计分与排期](../../src/game-application/airp-director/bond.ts) · [日程](../../src/koma-app/daily.ts) · [出征](../../src/koma-app/expedition.ts) · [结算](../../src/koma-app/settlement.ts) · [路线和成长](../GAME_SYSTEMS_AND_CONTENT_SPEC.md)
 
 ## 3. 知情与恢复
 
-GM 可通过 `inspect_state`、`query_memories`、`read_lore` 等按需查证。Writer 使用当前演区的在场者、授权场记、已启用词条与已读范围。换场后重新投影。玛丽埃塔的旧庄园往事要求真实 `chapterClaim` 与本人独处。历史精读按来源、知情人与阅读游标裁切。章末沙发私答的跨章原文回引列入[打磨计划](../plans/CHAPTER_ONE_POLISH_PLAN.md)。
+GM 缺现况用 `inspect_state`，缺原设用 `read_lore`。旧约缺幕号时用 `query_memories` 按人物、路径或短词定位。近似命中只作线索，核对原话用 `read_episode(includeRawTurns: true)`，需要下传时按知情范围调焦。[导演手册](../../src/koma-app/SKILL.md) · [同档对照](../plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#九gm-查阅与记忆复用)
+
+Writer 按本场在场者、已读范围和授权材料装配。洋馆 Writer 可通过 `<ask_gm>` 请求核验同幕摘要之外的已读细节。换场继承只去重普通召回，仍可求证同幕已读且未送达的原句。`storyHorizon` 按当前分支和在场名单重算，日程只取公开战果，洋馆和远征只带全员共知的已读细节。五位同伴的私人往事保留在 GM 查阅侧。归队、独处、旧点亮和同场继承均须通过当期授权。沙发印记仅向艾比希斯独处开放。见[独处复跑](../plans/CHAPTER_ONE_POLISH_PLAN.md#step-3--第一章内容接入)及 [ISSUE-25](../plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#issue-25-部分继承后的同幕求证)。
+
+新见闻发布时冻结 `stage.actorIds`。对白与当面选中的话或动作由凯尔和当时能行动的同伴共知，旁白留给凯尔。首稿预配只保留在宿主检查点。选后锁定玩家言行，收尾逐句写入已读证据。下一幕只取同趟已完成、当前全员见证的正文对白末四句、实际选择和已读收尾对白。主动结束同样只结算一次。历史稿沿用原计划授权，旧选择保留凯尔个人知情。[见闻投影](../../src/koma-app/encounter.ts) · [阅读结算](../../src/game-application/airp-expedition-play/stage.ts)
 
 宿主通过检查点恢复活动场景、阅读进度和待结算状态。切支后只接纳当前分支有效的进度和回包。仅记程序事实时保留已读证据和已发生的操作。记忆页按事件、幕、切片提供只读回想。[记忆投影](MEMORY_NARRATIVE_AND_REPLAY.md) · [2H 恢复专项](../plans/KOMA_STAGE_REMAINING_HANDOFF.md#2h--验收与容量)
 

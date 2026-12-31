@@ -111,7 +111,8 @@ export type DirectorJobCommand =
   | {type: "airp-director-result"; jobId: string; attemptId: string; output: string; usage: Usage; at: number; diagnostics?: import("../airp-generation/diagnostics").CallDiagnostics}
   | {type: "airp-director-fail"; jobId: string; attemptId: string; error: "provider-error" | "cancelled" | "interrupted"; outcomeUnknown: boolean; usage: Usage; at: number; diagnostics?: import("../airp-generation/diagnostics").CallDiagnostics};
 
-export type DirectorEvent = DirectorAcceptedEntry & {
+export type DirectorEvent = Omit<DirectorAcceptedEntry, "origin"> & {
+  origin: DirectorAcceptedEntry["origin"] | "bond" | "cognition";
   status: "planned" | "offered" | "accepted" | "waiting-action" | "feedback" | "ready" | "resolved" | "closed" | "reserve" | "cancelled";
   publishedPhase: number | null; expiresPhase: number | null; endedPhase: number | null;
   exposed: boolean; deferredUntil: number; role: DirectorSceneRole; actionIndex: number; occurrence: number;
@@ -156,6 +157,8 @@ export type StageSettlementState = {
   sceneEpisodes: StageSceneEpisodeLink[];
 };
 export type DirectorState = {
+  scheduleVersion?: 2;
+  reefReading?: {terminalId: string; edition: 1; readCount: number; skipped: boolean; onSite: boolean; knownBy: string[]};
   residentCast?: import("../../game-core/contracts").DirectorResidentCast;
   version: 1; materialHash: string | null; materials: Record<string, DirectorMaterial>;
   /** Explicit replayable upgrade: accepting a single-path patrol registers it independently of reading. */
@@ -164,6 +167,10 @@ export type DirectorState = {
   questItems?: {item: import("../../game-core/contracts").CommissionItem; status: "owned" | "delivered"; receivedFactId: string; deliveredFactId: string | null}[];
   /** Lightweight Koma Stage post-scene settlement state (validated by prepareAirpSettlement). */
   stageSettlement?: StageSettlementState;
+  imprints?: {
+    eventId: string; sceneId: string; decisionId: string; sourceId: string; sourceDay: number; day: number; replyId: string;
+    title: string; question: string; answer: string; origin: "option" | "free_text"; insight: string; knownBy: string[];
+  }[];
   jobs: DirectorJob[]; events: DirectorEvent[]; budgets: DirectorDayBudget[];
   days: ({day: number; jobId: string; entryIds: string[]} & Pick<DirectorPlanProposal, "scheduleOverrides" | "morningNote">)[];
   memories: DirectorSource[];
@@ -185,7 +192,8 @@ export type DirectorCommand = DirectorJobCommand
   | {type: "airp-director-reconnect"; jobId: string; config: import("../airp-generation/contracts").ModelConfiguration}
   | {type: "airp-director-accept-day"; jobId: string}
   | {type: "airp-director-open"; eventId: string}
-  | {type: "airp-director-stage-day"; planId: string; proposal: DirectorPlanProposal; review?: DirectorThemeReview; residentCast?: import("../../game-core/contracts").DirectorResidentCast}
+  | {type: "airp-director-stage-reef"; residentCast?: import("../../game-core/contracts").DirectorResidentCast; terminalId: string; edition: 1; readCount: number; skipped: boolean}
+  | {type: "airp-director-stage-day"; scheduleVersion?: 2; planId: string; proposal: DirectorPlanProposal; review?: DirectorThemeReview; residentCast?: import("../../game-core/contracts").DirectorResidentCast}
   | {type: "airp-director-stage-finish"; eventId: string; sceneId: string; homeVersion?: 1}
   | {type: "airp-director-stage-deliver"; eventId: string; returnFactId: string}
   | {type: "airp-director-stage-progress"; eventId: string; decisionId: string}

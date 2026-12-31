@@ -4,6 +4,7 @@
 
 /** 类别决定阅读区语境行里的类别名,以及目录图标的素材库检索词。 */
 export const JOURNAL_CATEGORIES = {
+  mainline: {label: "主线", icon: "打开的书"},
   companion: {label: "同伴片段", icon: "打开的书"},
   gift: {label: "整备赠礼", icon: "赠礼"},
   commission: {label: "委托", icon: "封缄卷轴"},
@@ -16,9 +17,10 @@ export const JOURNAL_CATEGORIES = {
 export type JournalCategory = keyof typeof JOURNAL_CATEGORIES;
 
 export function manorPreparationHint(chapter: {reefClears: number; requiredClears: number; giftClaimed: boolean}) {
-  if (chapter.reefClears >= chapter.requiredClears) return "请在日志收下准备礼。";
-  const progress = `通关潮声溶洞（${chapter.reefClears}/${chapter.requiredClears}）`;
-  return chapter.giftClaimed ? `${progress}后可前往旧庄园。` : `${progress}，并在日志收下准备礼。`;
+  if (!chapter.reefClears) return "先去潮声溶洞，沿退潮的黑礁探到三层木栈道。";
+  if (chapter.reefClears >= chapter.requiredClears) return "栈道已打通。到日志找玛丽埃塔收下准备礼，商量旧庄园的事。";
+  const next = `再去潮声溶洞清一趟栈道（${chapter.reefClears}/${chapter.requiredClears}）。`;
+  return next + (chapter.giftClaimed ? "在角色页的骰装里分配短刃和药囊。" : "出发前可在日志收下玛丽埃塔的准备礼。");
 }
 
 /** 状态词只有这一本字典。同义的说法(待交谈 / 有事相谈 / 可交谈)合并为一个。
@@ -44,7 +46,8 @@ export const JOURNAL_STATUS = {
 
 /** 目录分组。顺序即显示顺序;分组只改变归属,不改变条目自身的版式。 */
 export const JOURNAL_GROUPS = [
-  {id: "current", label: "当前事项"},
+  {id: "mainline", label: "当前主线"},
+  {id: "current", label: import.meta.env.MODE === "koma" ? "支线与同伴" : "当前事项"},
   {id: "archive", label: "已归档"},
   {id: "locked", label: "尚未开放"},
 ] as const;

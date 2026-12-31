@@ -1,17 +1,17 @@
 # Koma Stage 剩余实施交接 · Stage 2 / 3
 
-2026-12-30 更新。**默认试玩为内容 30，第一章机制包为内容 31，两线均使用规则 4。** [2H 自动验收](#2h--验收与容量) · [第一章机制包](#第一章机制包--内容-31)。 [2G-B](#第二批--日度编排与恢复) 已接入自动日度编排、动态站位与 CUT-10 回忆战退役。内容 29 为 2G-A 的历史对照。2E、2F 和 GM 两步的原记录对应内容 28。[2G 执行清单](#2g--内容-29-与日度编排) · [当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md) · [实档复核](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#八2g-a-格式与离场)
+2026-12-31 更新。**默认试玩为内容 30，第一章机制包为内容 31，两线均使用规则 4。** [双包复核](#第一章后续) · [2H 自动验收](#2h--验收与容量) · [第一章机制包](#第一章机制包--内容-31)。 [2G-B](#第二批--日度编排与恢复) 已接入自动日度编排、动态站位与 CUT-10 回忆战退役。内容 29 为 2G-A 的历史对照。2E、2F 和 GM 两步的原记录对应内容 28。[2G 执行清单](#2g--内容-29-与日度编排) · [当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md) · [实档复核](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#十内容-30-自然试玩与原稿回放)
 
 [最高宪法](../ABYSSA_CONSTITUTION.md) · [迁移总纲](KOMA_STAGE_MIGRATION_PLAN.md) · [当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md) · [原评审](../audits/2026-12-27-koma-stage-migration-review.md) · [Stage 0 / 1 验收](../audits/2026-12-27-koma-stage-acceptance.md)
 
 ## 接手方法
 
-1. **核对宿主版本**　从作品目录进入 `../koma-stage`，先读 `docs/kernel-0.6-plan.md`。确认工作树及 `4b2aeaf` 基线、Stage 0.6.0、协议 0.6.0、Node 26、pnpm 11.25.0 和相邻已构建的 Lutie 包。K0～K5 的实现、实际测试和未验项登记在宿主主文档。
-2. **保留作品对照。** `project-abyssa` 已提交 Stage 0～2B `6d11def`、2C `31c78a6`、2D `255affa`。核对 `git status --short --untracked-files=all`、`src/koma-app/`、打包与验收脚本、`vendor/koma-protocol-0.6.0.tgz` 和锁文件。在作品根运行 `node ../abyssa-stage1-compat-20261227/compat.mjs` 复核 Stage 1 样本。在宿主根运行 `node ../koma-stage-k0-compat-20261228/verify.mjs`，用 K0 原包与一致性副本复核两部作品的场景中途、两种半结算、已汇合归档和旧槽分叉。
+1. **核对宿主版本**　从作品目录进入 `../koma-stage`，先读 `docs/kernel-0.6-plan.md`。确认工作树及 0.6.0 内核提交 `c5aea47`、协议 0.6.0、Node 26、pnpm 11.25.0 和相邻已构建的 Lutie 包。K0～K5 的实现、实际测试和未验项登记在宿主主文档。
+2. **保留作品对照。** `project-abyssa` 已提交 Stage 0～2B `6d11def`、2C `31c78a6`、2D `255affa`、2E～2H 与 ISSUE-24 `e4b5ad8`、远征修复与角色规划 `2a776cf`。核对 `git status --short --untracked-files=all`、`src/koma-app/`、打包与验收脚本、`vendor/koma-protocol-0.6.0.tgz` 和锁文件。在作品根运行 `node ../abyssa-stage1-compat-20261227/compat.mjs` 复核 Stage 1 样本。在宿主根运行 `node ../koma-stage-k0-compat-20261228/verify.mjs`，用 K0 原包与一致性副本复核两部作品的场景中途、两种半结算、已汇合归档和旧槽分叉。
 3. **版本配对**　按[工程配置](../../config/README.md)准备宿主和 Chromium。两包同为 `appId=abyssa`，按 `saveLine` 与服务端摘要识别。第一章用 [31 独立目录](#第一章机制包--内容-31)。默认试玩用 `abyssa-d5-30`，先在同一版本生成 04 返程槽，再派生 05～07。旧 2E、2F 和 Stage 1 库只配对应旧包做对照。内容 29 原包副本在 `../abyssa-29-return/abyssa.koma-app`，只配历史存档线。
 4. 每轮在本页末尾填交接记录，注明实际动作名、改动文件、重现命令、通过及失败项、证据路径、下一步。任务编号用于交接，运行时代码按现有领域命名。只在暴露具体回归时增加用例。每次迭代先跑相关小范围验证，完整基线留给阶段验收。
 
-**当前边界**　内容 30 沿用四起点与 `openingFlowVersion: 1`。完成或跳过教学直开巡守，首通、返馆收束授予玛丽埃塔战斗资格与往事解禁、Lv.3 用同版本历史入口独立验。无本趟目标时直出，已登记且匹配本路线的目标走 GM 规划和票据。Stage 保存全部业务事实并管理模型、供应商和恢复。Surface 只保留临时交互状态。[准入](../../src/game-core/session/game-start.ts) · [出征判定](../../src/game-application/airp-game/validation.ts)
+**当前边界**　内容 30 沿用四起点与 `openingFlowVersion: 1`。完成或跳过教学直开巡守，首通、返馆收束授予玛丽埃塔战斗资格、Lv.3 用同版本历史入口独立验。无本趟目标时直出，已登记且匹配本路线的目标走 GM 规划和票据。Stage 保存全部业务事实并管理模型、供应商和恢复。Surface 只保留临时交互状态。[准入](../../src/game-core/session/game-start.ts) · [出征判定](../../src/game-application/airp-game/validation.ts)
 
 ## 闭环与基础能力清单
 
@@ -57,7 +57,7 @@
 - **GM 第一步实档（2F 原包）**　只读打开 [2F 库](#2f--回馆交付结果次日)。以 `knownBy: ["elora"]`、`path: "/relations/elora"`、`query: "药箱"`、`limit: 2` 直接调用宿主工具。06 槽两页 4 幕，07 槽仅邀约与反馈，跨支游标失效。艾洛拉与诺玛共知 0 幕。06 槽按事件链命中 3 幕，2E 旧邀约缺少 `link.threadId`，以路径和关键词找回。关系历史 3、4、6 条共 13 条无重复。GM 私有目录 3 项，主书 `economy` 的 3,000 与 909 码点两段拼回原文。
 - **GM 用量基线**　2F 原包 4 次 `openScene` 用同一档内的模型回执做 Mock 回放，`recentEpisodes` 与 `evidence` 按幕 ID 重复数从 2、1、2、1 降至全 0，均完成委派。06 槽 `Compactor.inspect` 估算原生工具声明 5,656 → 6,121 tokens，系统指令 4,493 → 4,507，基座 25,480。固定目录会产生声明开销。
 - **GM 第二步已验**　[场景专项](../../scripts/lib/check-koma-scene.mjs)走日程三次查阅、首稿驳回和一次改交，共 5 步。开场用三次查阅、场记、点亮、调焦和委派走满 7 步。GM 续谈同预算，普通点选直交 Writer，结算限编号回查与提交。查阅回执留在 GM 线程，Writer 只消费当前授权的材料。
-- **作品投影**　[分书](../../scripts/lib/koma-assets.mjs)保留 20 份原件摘要和条目来源。[原文核对](../../scripts/lib/check-koma-writer.mjs)逐行查回 18 份入书资料的 1,569 行非空文本，另两份规范映射到对白口径和输出协议。人物结算按现场卡、关系、来历、能力与例句五部分合算摘要。玛丽埃塔旧庄园往事须有归队凭据 `chapterClaim` 且本人独处才可点亮。实档 `b06d3e11` 的开场前检查点允许点亮玛丽埃塔的个人关系，拒绝其旧庄园往事和艾洛拉私事。内容 28 的直接巡守资格不提供此凭据。王庭密档和艾比希斯来历仅供 GM 查阅。[投影](../../src/koma-app/lore.ts) · [结算](../../src/koma-app/settlement.ts)
+- **作品投影**　[分书](../../scripts/lib/koma-assets.mjs)保留 20 份原件摘要和条目来源。[原文核对](../../scripts/lib/check-koma-writer.mjs)逐行查回 18 份入书资料的 1,569 行非空文本，另两份规范映射到对白口径和输出协议。人物结算按现场卡、关系、来历、能力与例句五部分合算摘要。Step 1 起五人的私人往事仅供 GM 查阅，旧点亮和继承逐次按场景复核。实档 `b06d3e11` 的开场前检查点允许点亮玛丽埃塔的个人关系，拒绝其旧庄园往事和艾洛拉私事。内容 28 的直接巡守资格不提供此凭据。王庭密档和艾比希斯来历仅供 GM 查阅。[投影](../../src/koma-app/lore.ts) · [结算](../../src/koma-app/settlement.ts)
 - **换场与压缩**　同一事件同席重逢重查已启用词条和实际场记，旧简报与候选在原场到期。传话从艾洛拉房间换到小广场，尤斯缇丝看不到前场场记和情境词条。前场原文与本场历史合计超出 800 tokens 时，宿主回退到获准摘要。2F 原库 06、07 槽分别查回 4 幕、2 幕，跨支游标失效，4 次开场回放去重后交集为零。另在 `06253a8e` 以 `native` 和 `text_compat` 各跑一次查幕、精读、查王庭密档与委派，均为 GM 4 次、Writer 1 次。密档原文仅见于 GM。旧锚点在新周目或压缩时刷新。
 - **长档**　[2H](#2h--验收与容量) 已覆盖多趟长正文、跨支恢复、SQLite 与 WAL。后续按实际天数和检查点量级复测。
 
@@ -65,18 +65,19 @@
 
 默认 `npm run build:koma` 继续构建内容 30。首章通过 `--chapter` 单独生成 `dist-koma/chapter/abyssa.koma-app`，`saveLine=abyssa-d5-31`，独立数据目录。两者共享规则 4、Stage 0.6.0、已有素材、四个起点和同一组作品动作。测试和运行入口见[工程配置](../../config/README.md)。[构建器](../../scripts/build-koma.mjs) · [内容目录](../../src/content/gameplay/demo-v31/content.ts)
 
-**暂行门槛**　先验逻辑与存读。正式节奏、指定剧情及成长阈值留给分段复核。[大纲](../design/MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md) · [宪法](../ABYSSA_CONSTITUTION.md)
+**版本门槛**　内容 31 新开局同时写入 `bondVersion: 1` 与 `chapterVersion: 1`。只有前者时沿用 Step 2 的诺玛突破、两胜收礼开图和原家宴结算。更早的 31 档按返程资格成长。下表描述新版。[第一章验收](CHAPTER_ONE_POLISH_PLAN.md#step-3--第一章内容接入) · [大纲](../design/MAINLINE_STORY_AND_SUPPLEMENTAL_LORE.md)
 
 | 真实凭据 | 作品动作与可见变化 |
 | --- | --- |
 | 完成或跳过教学 | 开放潮声溶洞和洋馆日常。教学、撤离与团灭均不计溶洞通关。默认包内容 30 仍直接开放巡守。 |
-| 首次三层溶洞通关 | 可从日志发起准备礼和参战队员 Lv.2 片段。准备礼可暂缓，恢复时仍绑定原返程。领取只发一次，重复提交被拒。 |
-| 至少两次溶洞通关且已收准备礼 | 开放庄园五层初战。商店、随机掉落、全员升级与模型调用均为可选。撤离或团灭后可再战。 |
+| 首次三层溶洞通关 | 结算后读《栈道上的铜丝》，可跳过或读档续读。日志优先列准备礼，新档参战同伴各得 1 点，旧档保留 Lv.2 片段。准备礼可暂缓，恢复时仍绑定原返程。领取只发一次，重复提交被拒。 |
+| 第二次通关与收礼 | 第二胜接救援，结束后诺玛另得 2 点。救援与收礼齐备接交底。两段均可跳过，结束后开放庄园五层初战。收礼与第二胜顺序可换。撤离或团灭后可再战。 |
 | 庄园初战通关 | 先落接管战果与接管奖励。收束待演时回到原远征《家宴落幕》，暂停出征、时钟和日程编排。 |
-| 收束读完或跳过 | 用同一条 `chapterClaim` 派生第一格授印、开放玛丽埃塔亲征与往事、开放巡守。授印与商店余额分开。新委托按下次合法编排判断，已排的当天沿用原安排。 |
-| Lv.2 后重新出征 | 接管后按实际参战与合格返程认定 Lv.3。接管前的溶洞战果仅支持 Lv.2。玛丽埃塔须归队后参加巡守。 |
+| 家宴、表态和授印 | 读完家宴后返馆三选一，表态后写入 `chapterClaim`。跳过家宴或表态也授印归队。授印段结束后可巡守。旧药箱在下次合法排期由 GM 择机发出，交付与结果归档后一次发 300 G（暂定）。 |
+| 同伴满 7 点 | 诺玛、尤斯缇丝、艾洛拉、柯萝萝与玛丽埃塔共用一个当日重点位。已排重点优先，读完、实际回应并归档后升 Lv.2。 |
+| 沙发独处 | 首胜后开放。客厅、修补、首笔采购共三次可选来源。授印后另有章末发问，玩家作答后接蕾诺尔序引。印记按来源去重，第二枚起为 Tier 1。 |
 
-[核心准入与章节投影](../../src/game-core/session/ordinary-expeditions.ts)从 `settlements / giftGrantId / manor.takeover / chapterClaim` 派生进度，供地图、日志和角色页读取。[成长重演](../../src/game-core/session/d5-progress.ts)核对出征版本、参战者和结算。准备礼、返馆收束进入 `requiredStoryIds`，有待办时空档推进逐相位停靠。[日程](../../src/koma-app/daily.ts)只向 GM 提供阶段、授印级别与本次准入，详细证据走 [VFS](../../src/koma-app/vfs.ts) 的 `/party/growth`。剧情素材沿用现有内容。点破、交底等正式节点待作者确认后再挂接。
+地图、日志与角色页按 `settlements / giftGrantId / manor.takeover / chapterClaim / chapterStory` 查询进度。固定戏按终局、段名、游标恢复。沙发使用 Stage 演区与独立的程序问答路径。VFS 的 `/party/growth` 供查询当前进度，`/relations/abyssa` 在艾比希斯独处时提供印记。构建 31 时若相邻 `../layer-rig` 的示例和播放器就绪，将半尺寸 Live 资源导出到 `web/live`。缺资源、减动效或渲染失败时显示静帧。[准入](../../src/game-core/session/ordinary-expeditions.ts) · [固定戏](../../src/game-core/session/chapter-one.ts) · [演区与凭据](../../src/game-application/airp-director/chapter.ts) · [VFS](../../src/koma-app/vfs.ts)
 
 ```sh
 npm run build:koma -- --chapter
@@ -86,9 +87,9 @@ npm run check:koma -- --chapter
 npm run check:koma:surface -- --chapter --reef
 ```
 
-**验证范围**　`--quick` 走序幕、首晨与自由行动，`--tutorial` 走 114 步教学与首次进店。首章专项用打包后的 reducer 执行战斗操作，把完整战斗终局挂回临时 SQLite 后经正式命令结算。分别验溶洞和庄园的撤离、团灭与通关，再验返馆重启、读完与跳过分支、巡守及 Lv.3。Chromium 从标题出征，通关后进日志打开准备礼并暂缓，重载后鉴定出售。[账本脚本](../../scripts/check-koma.mjs) · [实机操作脚本](../../scripts/lib/check-koma-battle-ui.mjs)
+**验证范围**　`--quick` 走序幕、首晨与自由行动，`--tutorial` 走 114 步教学与首次进店。首章专项用打包后的 reducer 执行战斗操作，把完整战斗终局挂回临时 SQLite 后经正式命令结算。分别验溶洞和庄园的撤离、团灭与通关，再验返馆重启、读完与跳过分支、零突破巡守、诺玛 Lv.2、药箱交接和沙发 3＋1 分支。Chromium 从标题出征，通关后进日志打开准备礼并暂缓，重载后鉴定出售。[账本脚本](../../scripts/check-koma.mjs) · [实机操作脚本](../../scripts/lib/check-koma-battle-ui.mjs)
 
-**首通现场复跑**　第一条命令使用新的空目录，保留首通已结算、第一句待演的库。第二条从该库副本继续最近观测，到第 3 段时刷新，完成五段后检查授印、亲征资格和回馆。已在 1600×900 无头 Chromium 验过。[返馆恢复脚本](../../scripts/check-koma-surface.mjs)
+**首通现场复跑**　第一条命令使用新的空目录，保留首通已结算、家宴第一句待演的库。第二条从该库副本恢复，家宴中途刷新，完成五段，选择守家，检查授印、沙发自由输入与蕾诺尔序引。末尾核对一次归队及印记原文。[返馆恢复脚本](../../scripts/check-koma-surface.mjs)
 
 ```sh
 ABYSSA_STAGE_HANDOFF=../abyssa-31-return npm run check:koma -- --chapter
@@ -99,7 +100,35 @@ ABYSSA_STAGE_SOURCE=../abyssa-31-return npm run check:koma:surface -- --chapter 
 
 ### 第一章后续
 
-准备礼与交底、授印、沙发私谈、Koma Live 映射和 ISSUE-17 评读统一见[第一章与 DEMO 打磨计划](CHAPTER_ONE_POLISH_PLAN.md)。本页维护机制、复跑证据与 Stage 3 交付。
+2026-12-31 · 1A～1E 与事件 Step 1～2 工作树基于作品 `2a776cf` 与宿主 `c5aea47`。按[工程配置](../../config/README.md)重建宿主服务端、内容 30 和 31，摘要见[状态页](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md)。
+
+| 检查 | 结果 |
+| --- | --- |
+| 作品 | 四组类型检查、模块边界及远征／记忆手记 15 文件 79 项通过。双包校验 20 份打包来源，主书 66、辅书 28 条。 |
+| 账本与模型替身 | 内容 30 的 `--writer`、`--daily`、`--scene`、`--expedition --direct`、`--expedition`、`--story` 与内容 31 的 `--chapter` 均通过。1A／1B 基线覆盖两场返程和旧成长规则。 |
+| 宿主与实档 | 宿主类型检查、服务端构建及 32 文件 221 项通过。部分继承可补同幕缺句。原稿 5/6 通过，歧义稿可恢复。[ISSUE-25、26](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#十内容-30-自然试玩与原稿回放) |
+| 历史 r8 | `node scripts/check-airp-style-baseline.mjs` 20 份载荷完整。`node scripts/check-airp-low-r8.mjs` 按 ID 使用冻结缺席简稿，消息逐字一致，34 项编译跟踪及采样通过。现行两包继续读取新版诺玛卡。[离线对照](../../scripts/check-airp-low-r8.mjs) · [冻结简稿](../baselines/airp-style-r8/context/absent-briefs.json) |
+| 1B 巡守 | 账本验首房、目标战后和出口。Chromium `--patrol` 禁用浏览器业务存储，起势与战后均半读刷新后继续，第三层撤离成功。出征区间 3 次 Mock 调用，规划 1 次、见闻 2 次，回合内 0 次。[同房对照](CHAPTER_ONE_POLISH_PLAN.md#1b-药箱巡守战后样本) |
+| 1B 返馆复核 | 苦战撤离后，艾洛拉可引用入场时听过的对白。她倒地时的目标房和出口内容均被隔离。旧流程按每场见闻各一笔、返馆反馈和交付各一笔计数。确认交付、暂缓、第三日后续和程序结算分支均通过。[返馆专项](../../scripts/lib/check-koma-story.mjs) |
+
+**1C～1E 复跑通过**　四组类型检查、模块边界及 17 文件 89 项测试通过，其中两项并发超时后以原时限单独复跑通过。账本和 Chromium 使用临时 SQLite 和宿主 Mock。旧反馈用合并交接前生成的 04 槽复跑。多人声线、接话节奏与实际供应商等待留待[分段评读](CHAPTER_ONE_POLISH_PLAN.md#1c1e-分支与评读入口)。
+
+| 入口 | 核对项 |
+| --- | --- |
+| `check:koma -- --expedition --patrol` | 预设点选不调用模型，选后重载、收尾半读、主动结束、自填失败重试或结束。收尾逐句入账，`finishEncounter` 只回流一次。 |
+| `check:koma -- --story` | 新返程事实带 `handoverVersion: 1`，单路径实物巡守直接待交付，未带回可重出。确认后以 `home:return` 和 `home:delivery` 在结果场一并结案。旧档仍核对反馈归档。 |
+| `check:koma:surface -- --story` | 起势与战后各点选一次，规划加两幕共 3 次调用。追加 `--custom` 把第二次点选换为自填，共 4 次。浏览器验证暂缓、交付、手记与次日跟进。 |
+| `check:koma -- --chapter` | 31 首胜时诺玛在场或缺席、已售旧币、跳过见闻、第一趟收礼或暂缓后第二胜补领。按实际角色的原生空面对比短刃与药囊，续验庄园和巡守。 |
+| `check:koma -- --chapter --tutorial` | 从教学 114 步到商店首访与交易，验证 32 个存档槽。 |
+| `check:koma:surface -- --chapter --reef` | 主线直出，三层首胜、铜丝戏半读刷新、头像暂缓、归档回顾、日志续领和地图直达、鉴定与出售，共 0 次模型调用。 |
+
+**事件 Step 3 复跑**　首通后从同一宿主检查点分叉。支线通过合法 GM 提案接下药箱，真实远征至撤离，交付核销后重挂，再读结果、归档并重试。独处覆盖选项、自由输入、隔日 Writer 回引、同源去重、群像与旧分支隔离。另用无模型账本提交一次完整回答，按 Step 2 旧档核对诺玛 4 点和巡守。全程使用临时 SQLite。[支线专项](../../scripts/lib/check-koma-bond.mjs) · [独处专项](../../scripts/lib/check-koma-sofa.mjs)
+
+**事件 Step 2 复跑**　内容 31 的 `--chapter` 末尾运行[诺玛同档对照](../../scripts/lib/check-koma-bond.mjs)。临时宿主库分别验证普通返程、首通、四档计分、满分让位、跨日挂单、已读回应、半结算恢复、下一趟骰面和重复提交。另用旧包生成的 31 检查点冷读负分、半结算、成长暂缓和已领成长。Chromium 在洋馆分别从头像与日志进入独处，选项和自由输入均可完成。第二轮刷新后续读，归档核对骰面说明。[版本与计分口径](CHAPTER_ONE_POLISH_PLAN.md#step-2--诺玛突破样本)
+
+**事件 Step 1 复跑**　沿用上表入口和[首通返馆副本](#第一章机制包--内容-31)。31 的 `--chapter` 在白昼同时安排玛丽埃塔和艾洛拉。另从首胜铜丝戏已读、准备礼待领的检查点起，在 Chromium 点金标、暂缓，经日志续读后再次暂缓，两个日常入口都可见，点击玛丽埃塔进入原约定。家宴半读刷新后可完成授印。30 的 `--daily` 验跨日名额，`--scene` 和 `--writer` 验往事授权与已读范围，浏览器 `--story` 验交付至次日跟进，`--recovery` 验补排和换支。旧档样本及新规则启用时点见[兼容边界](CHAPTER_ONE_POLISH_PLAN.md#第一批补充--事件与主线骨架)。
+
+普通 `isolated` Writer 在 Stage 0.6 的 `Ledger.start` 中与玩家操作共用同分支队列，后台提交绑定场景结算。当前头像用真实终局、队伍和倒地状态直接取句。若后续宿主支持独立后台任务，再按归来事实、分支和相位验收生成回包。
 
 ## 作品接点与回馆交接
 
@@ -320,7 +349,7 @@ ABYSSA_STAGE_SOURCE=../abyssa-29-return-new ABYSSA_STAGE_HANDOFF=../abyssa-29-st
 2. **每日一次自动编排。** Surface 离开标题后发送 `beginDayPlan`，宿主按当前分支、日期和检查点保存尝试。`planDay → propose_day_plan → commitDayPlan` 一次提交当天 0～2 场、可选 `scheduleOverrides` 和 `morningNote`。GM 留白 `entries: []` 算正常完成。无模型、超时或中断后可按默认表继续，日志补排剩余时段。跳过先用 `skipDayPlan` 移动宿主检查点，再结束本地等待。宿主校验尝试 ID 和检查点，重载以已保存的尝试和日程为准。[触发](../../src/koma-app/DailyArrival.tsx) · [服务端](../../src/koma-app/server-entry.ts) · [日程](../../src/koma-app/daily.ts)
 3. **地图、会面与入场。** 发布候选按名单、房间、占用和证据核对，已发布邀约在窗口内全员到场。窗口外复见和返馆反馈按发起人原作息匹配，新增房间按原邀约时段复见。旧邀约的复见机会让位于已经排定的其他场次。已登记的外出任务释放站位。地图、日志、GM、演出与 VFS 同源。存档标识与游戏日决定晴、多云、阴、雨。[位置校验](../../src/game-core/session/airp-director-rules.ts) · [会面](../../src/game-application/airp-director/context.ts) · [投影](../../src/koma-app/offer.ts)
 4. **玩家操作。** 已安排日程的空档可推进到下一处动静或夜晚，内部仍逐相位入账并检查中途出现的机会。未排日保留单步。相位栏只标时段，晨间提示也可在日志回看。错过会面、交付或带着未赴约事项结束今日前提示确认。[洋馆](../../src/apps/mansion/MansionPage.tsx) · [推进](../../src/koma-app/MansionPort.tsx)
-5. **CUT-10 退役独立回忆战。** 角色记事与日志撤下入口及锁定预告，内容 30 拒绝新开及继承。真实首通战果先写接管，`manor-story` 最后一句或跳过以同一事实写 `chapterCompletion`、`chapterClaim`，一次授予玛丽埃塔亲征资格、旧庄园往事世界书访问权。战斗资格和洋馆常驻名单各自判断。普通新档仍直开巡守，巡守通关不会授予首通权益。`--routes` 用历史开局独立验完整阅读与跳过两支。本次验收针对内容 30。第一章新开局与第一格见上方内容 31，沙发私谈待接，历史 `run.kind === "memory"` 在 Stage 3A 清理。[角色页](../../src/apps/character-status/App.tsx) · [准入](../../src/game-runtime/d5-views.ts) · [第一章后续](#第一章后续)
+5. **CUT-10 退役独立回忆战。** 角色记事与日志撤下入口及锁定预告，内容 30 拒绝新开及继承。真实首通战果先写接管，`manor-story` 最后一句或跳过以同一事实写 `chapterCompletion`、`chapterClaim`，一次授予玛丽埃塔亲征资格。私人往事按 Step 1 的剧情授权判断。战斗资格和洋馆常驻名单各自判断。普通新档仍直开巡守，巡守通关不会授予首通权益。`--routes` 用历史开局独立验完整阅读与跳过两支。本次验收针对内容 30。第一章新开局、授印与沙发私谈见上方内容 31，历史 `run.kind === "memory"` 在 Stage 3A 清理。[角色页](../../src/apps/character-status/App.tsx) · [准入](../../src/game-runtime/d5-views.ts) · [第一章后续](#第一章后续)
 
 **复建交接档**　在项目根目录使用两个新的空目录。前者含巡守出发 03 和撤离返程 04，后者从 04 派生反馈、交付与暂缓分支。本机两份库由内容 30 同线包 `7a9755bbe9fc` 生成，后续修复了复见占用次场的冲突，现包已从 04 重新跑通两支。返程档为 `../abyssa-30-return-2gb/stage.sqlite`，04 检查点 `36819972-c9f4-438a-b384-46e265b47797`，运行 `c0319c80-a855-4ca5-bdd5-1e7dc8b250d6`，事件 `director-event:e4c3d5a530e46410ab3fb64b5ca31693`。复跑时凭据会变化。
 
@@ -349,7 +378,8 @@ ABYSSA_STAGE_LEGACY_29=../abyssa-29-return/abyssa.koma-app npm run check:koma --
 - [x] `--switch` 通过真实 SDK 解码器与受控端口，对本地 `play` 和托管命令注入跨支迟到进度、失败、后台错误，再用新分支同请求 ID 的有效消息验证接收。分支重置清理本地推进计数，重试与返回按挂载代次核对。Chromium `--recovery` 在真实临时宿主复核跳过、旧回包、重载和双向切支。[运行适配](../../src/koma-app/runtime.ts) · [协议回归](../../scripts/lib/check-koma-switch.mjs)
 - [x] 相邻 Stage 的 `model-settings`、`model-routing`、`surface-activity` 共 22 项通过。本地 HTTP 替身和离线 Mock 核对绑定、回落和换绑下一轮生效。作品 `--writer` 覆盖旧 Fast、Writer Lite、原文与阅读块、格式修复和回放。
 
-- [x] 按[GM 查阅与记忆复用](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#九gm-查阅与记忆复用)修复并复测 ISSUE-24（宿主滑动双字检索、已读原句定位与 `<ask_gm>` 同幕单次补回，作品查证规则与追问约束）。宿主 220/220、作品五组专项及 4 组 Live 同档实连（`<ask_gm>` 核验、窗外旧约原话、错误前提纠偏、换人非知情人隔离）均通过；压缩后 `read_record` 实连待自然触发压缩的长档观察。
+- [x] [ISSUE-24 同档查证](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#九gm-查阅与记忆复用)已验证摘要后的单次原句补回、窗外旧约、错误前提纠偏和换人隔离。首稿 `<ask_gm>` 由脚本触发。自然压缩后的 `read_record` 实连待长档观察。
+- [x] 复测[部分继承与远征格式](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#十内容-30-自然试玩与原稿回放)，修正[旧 r8 请求的输入版本](#第一章后续)。
 - [ ] 在配置好的 Live 环境人工复核 GM 原生工具和 `text_compat`、Writer 两种串行、GM Lite 和 Writer Lite 独立绑定与回落、旧 Fast 预设、换绑后下一轮生效。按现行[洋馆预设](../../src/koma-app/writer-preset.ts)评读纯简中、角色独立差分、玩家主权、续谈、引文与场景收束。r8 用于历史对照。记录模型角色、样例和判断，屏蔽密钥。缺可用 Live 环境时标记待验。
 - [ ] 目标设备复测 1600×900、全屏、手机横屏、整备长帧和地图实际帧率。安排 G5 真人试玩、图鉴 10/14 项线稿和 10-03 留白签收。缺原始 GIF 时注明仅核验成品与静帧。把自动化结果、人工待验和素材缺口分别登记到状态页。
 
@@ -415,7 +445,7 @@ git diff --check
 
 **下一轮可直接交给执行模型的指令**
 
-> 默认试玩与委托回归选内容 30，首章验证选[内容 31](#第一章机制包--内容-31)。首批从[第一趟溶洞到再次整备](CHAPTER_ONE_POLISH_PLAN.md#第一批--从首次出征到再次整备)着手。Live [同档对照](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#gm-第二步同档回放)与设备验收单独安排。
+> 默认试玩与委托回归选内容 30，首章验证选[内容 31](#第一章机制包--内容-31)。[1A～1E](#第一章后续) 已接入。[事件骨架](CHAPTER_ONE_POLISH_PLAN.md#第一批补充--事件与主线骨架)已接入。[第一章 Step 3](CHAPTER_ONE_POLISH_PLAN.md#step-3--第一章内容接入)已接入，下一步分段评读。Live [同档对照](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#gm-第二步同档回放)与设备验收单独安排。
 
 | 任务与日期 | 变更文件及接口 | 实测命令与证据 | 未通过或待验 | 下一步 |
 | --- | --- | --- | --- | --- |
@@ -443,6 +473,10 @@ git diff --check
 | 第一章机制 · 2026-12-30 | 内容 31，服务端 `bba737f0f3e5`，独立构建 | [首章资格与返馆](#第一章机制包--内容-31) | 剧本与阈值待定 | 确认首个内容节点 |
 | 文档整治 · 2026-12-30 | 入口、玩法、AIRP、首章计划与分版本手册 | [文档审查与手册复核](../audits/2026-12-30-documentation-audit.md) | 双包教学 114 步、战前和战中各 13 节 | G5 真人试教与首趟溶洞 |
 | ISSUE-24 查证与记忆复用 · 2026-12-30 | 宿主 `gm-lookup / causality / writer-perspective / working-memory / agent`（已重编 `dist/`），作品内容 30 `a55808f92bf2`、内容 31 `4641715f205a`（`server-entry / SKILL / writer / check-koma-scene`） | 宿主类型检查与 Vitest 220/220，作品 `typecheck:app` 与 `--writer / --daily / --scene / --story / --chapter` 全通过，99/99 受保护文件完好，4 组 Live 同档对照通过（见[问题账本](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#九gm-查阅与记忆复用)） | 压缩后 `read_record` 实连及 2H 其余 Live / 设备项待验 | 2H 人工 Live 评读与设备验收 |
+| 事件分层评审 · 2026-12-31 | [事件分层方案](../design/MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md)与[首章分计划](CHAPTER_ONE_POLISH_PLAN.md#第一批补充--事件与主线骨架) | 内容 31 `6180e37950ce` 离线分支复核。准备礼、日常跨日、首胜阅读、世界书点亮与首日速通见[评审基线](../design/MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md#评审基线) | 设计修订，功能待实施 | 第一步先接已有四处剧情，复跑 30／31 |
+| 事件 Step 1 · 2026-12-31 | 内容 30 `e58c108d79f6`、31 `0d59ab18bbd0`。主线目标、阅读凭据、日程与头像、剧情授权、日志 | [账本与 Chromium](#第一章后续) 通过。旧版 30 的 04 槽可交付，31 半读分支按已读回放，旧暂缓档可补领一次 | 临时 SQLite 与模型替身。精选重排、诺玛倒地用夹具。真实模型文风与自然节奏待评读 | [Step 2 诺玛突破](../design/MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md#六分阶段落地顺序) |
+| 事件 Step 2 · 2026-12-31 | 30 `07dd04b3f161`、31 `f6aebbcd7a95`。31 新开局使用 `bondVersion: 1` | [诺玛突破与旧档复跑](#第一章后续)，30 的日程、场景、Writer 和药箱交付回归 | 临时 SQLite 与离线模型，实模给分和人物节奏待评读 | Step 3 先接 P1.6～1.8 |
+| 事件 Step 3 · 2026-12-31 | 30 `e6c34f0da025`、31 `efbe034899db`。31 新开局使用 `chapterVersion: 1` | [首章内容接入](CHAPTER_ONE_POLISH_PLAN.md#step-3--第一章内容接入)，五人突破、药箱和沙发私答 | 离线模型、宿主账本与 Chromium。声线、节奏和经济待评读 | 首章连续试玩 |
 
 **内容 28 存档复跑说明**　账本专项以同一加载器注册宿主模块，冷读经 `loadApp` 重新装载作品包，确保和正式启动一致地识别 `abyssa-d5-28`。首次核对发现独立导入宿主模块会让内存中的存档线注册表分离，导出的库只能在同一测试环境重挂。已替换为通过正式宿主冷读的 04 槽副本。
 

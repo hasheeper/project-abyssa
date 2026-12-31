@@ -39,6 +39,14 @@ export function validateDirectorCapability(card: DirectorCard, c: DirectorCapabi
   }
 }
 
+/** Stage v2: invitations use today's slots. Carrying an accepted job only occupies the patrol slot. */
+export function canScheduleEvent(world: DirectorWorld, card: Pick<DirectorCard, "form" | "load">) {
+  if (!world.eligible || world.busyFocus) return false;
+  if (world.quietDay && card.form === "vignette" && card.load === "light") return false;
+  if (card.form === "sortie" && world.existing.some(e => e.form === "sortie")) return false;
+  return !world.existing.some(e => e.status === "offered" && e.load === card.load);
+}
+
 /** Validate an entire proposal, never silently delete invalid entries and accept a different plan. */
 export function validateDirectorPlan(input: {
   proposal: unknown; capabilities: DirectorCapabilities; world: DirectorWorld;
@@ -112,9 +120,13 @@ export function validateDirectorPlan(input: {
   const focus = entries.filter(e => e.card.load === "focus"), light = entries.filter(e => e.card.load === "light");
   if (b.publishedIds.length + entries.length > DIRECTOR_LIMITS.dailyNew || b.focusIds.length + focus.length > DIRECTOR_LIMITS.dailyFocus || b.lightIds.length + light.length > DIRECTOR_LIMITS.dailyLight) v.invalid("director.budget", "Shared daily capacity exceeded");
   if (w.existing.filter(e => e.status === "offered").length + entries.length > DIRECTOR_LIMITS.offered) v.invalid("director.backlog", "Unaccepted offers already occupy the available space");
-  const existingFocus = w.existing.some(e => e.load === "focus");
-  if (light.length && w.existing.some(e => e.load === "light")) v.invalid("director.load", "An existing vignette already occupies the light slot");
-  if (focus.length && (w.busyFocus || w.requiredStoryIds.length || existingFocus)) v.invalid("director.load", "Continue existing work before proposing another complex event");
+  if (w.scheduleVersion === 2) {
+    if (entries.some(e => !canScheduleEvent(w, e.card))) v.invalid("director.load", "该类安排今日不可用，请核对在手委托、会面和收束日限制");
+  } else {
+    const existingFocus = w.existing.some(e => e.load === "focus");
+    if (light.length && w.existing.some(e => e.load === "light")) v.invalid("director.load", "An existing vignette already occupies the light slot");
+    if (focus.length && (w.busyFocus || w.requiredStoryIds.length || existingFocus)) v.invalid("director.load", "Continue existing work before proposing another complex event");
+  }
   if (entries.some(e => e.card.form === "sortie") && w.existing.some(e => e.form === "sortie" && e.status !== "offered")) v.invalid("director.sortie", "Only one active patrol commission");
   if (p.focus?.kind === "new" ? focus.length !== 1 || focus[0].id !== p.focus.id : focus.length > 0) v.invalid("director.focus", "New focus must reference exactly its planned entry");
   if (p.focus?.kind === "existing" && !w.existing.some(e => e.id === p.focus!.id && e.load === "focus")) v.invalid("director.focus", "Missing existing focus");

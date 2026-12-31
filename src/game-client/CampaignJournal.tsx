@@ -6,6 +6,7 @@ import "./campaign-journal.css";
 
 export type CampaignReportView = "journal" | "preparation";
 export interface CampaignReportControls {
+  journalEntryId?: string;
   view: CampaignReportView | null;
   onViewChange: (view: CampaignReportView | null) => void;
   onPresentChange?: (view: CampaignReportView, present: boolean) => void;

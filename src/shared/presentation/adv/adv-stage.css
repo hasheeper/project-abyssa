@@ -176,6 +176,10 @@
   translate: 0 -1.6%;
 }
 
+.rp-adv__actor[data-silhouette="true"] {
+  filter: brightness(0) drop-shadow(0 0 20px rgb(0 0 0 / 55%));
+}
+
 /* ---- 对话框 ---- */
 /* 换条时正文淡入(框体本身不动 —— 它是常驻部件,不该跟着闪)。
    打字机负责逐字,这一层只给整段一个极短的托底淡入,

@@ -104,6 +104,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   const [growthReview,setGrowthReview] = useState<string|null>(null);
   const [growthNotice,setGrowthNotice] = useState<string|null>(null);
   const [reportView, setReportView] = useState<CampaignReportView | null>(null);
+  const [journalEntryId, setJournalEntryId] = useState<string>();
   const [stockPresented, setStockPresented] = useState(false);
   const [reportsPresented, setReportsPresented] = useState({journal: false, preparation: false});
   const utilityPresented = stockPresented || reportsPresented.journal || reportsPresented.preparation;
@@ -251,8 +252,8 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
     kind: "say",
     actorId: activeCharacter.id,
     emotion: MANSION_EMOTIONS[activeCharacter.id]?.[phase] ?? "neutral",
-    text: activeCharacter.lines[phase]
-  }] : [], [activeCharacter, phase]);
+    text: director.greetings?.[activeCharacter.id] ?? activeCharacter.lines[phase]
+  }] : [], [activeCharacter, phase, director.greetings]);
   /** 对话开启时,世界与四角挂件一律退出可交互与无障碍树。
    *  原先这个三元在 7 处重复写成 `activeCharacter ? true : undefined`。 */
   const chromeInert = activeCharacter || growthEventId || presentation.blocked || reportView || stockOpen || utilityPresented ? true : undefined;
@@ -359,7 +360,9 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
 
   const activateCharacter = useCallback((character: MansionCharacter) => {
     if (isClickSuppressed()) return;
-    if (director.eventSignal(character.id)?.canDeliver) {
+    const signal = director.eventSignal(character.id);
+    if (signal?.canDeliver) {
+      setJournalEntryId(signal.eventId);
       setReportView("journal");
       return;
     }
@@ -389,7 +392,7 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
   const {closeStock, toggleStock} = estate;
   // Room hover/camera movement must not rerun the journal/expedition queries.
   const reportControls = useMemo<CampaignReportControls>(() => ({
-    view: reportView, onViewChange: setReportView,
+    view: reportView, onViewChange: setReportView, journalEntryId,
     onPresentChange: (view, present) => setReportsPresented(previous => previous[view] === present ? previous : {...previous, [view]: present}),
     returnFocusRefs: {journal: journalButtonRef, preparation: preparationButtonRef},
     renderEntries: actionable => <MansionUtilityRail active={stockOpen ? "stock" : reportView}
@@ -399,9 +402,9 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
         if (chromeInert) return;
         setHoveredRegionId(null); setSelectedRegionId(null);
         if (entry === "stock") { setReportView(null); toggleStock(); }
-        else { closeStock(); setReportView(entry); }
+        else { closeStock(); setJournalEntryId(undefined); setReportView(entry); }
       }}/>,
-  }), [reportView, stockOpen, stockTotal, chromeInert, railCovered, closeStock, toggleStock]);
+  }), [reportView, journalEntryId, stockOpen, stockTotal, chromeInert, railCovered, closeStock, toggleStock]);
 
   return (
     <Stage background="#0a1114" canvasClassName="mansion-stage-canvas">
@@ -478,6 +481,10 @@ function MansionScene({suspended = false}: {suspended?: boolean}) {
           />
           {daily?.morningNote && phase === "dawn" && !sceneBlock &&
             <div className="mansion-morning-note" role="status">{daily.morningNote}</div>}
+          {!sceneBlock && !!daily?.sofa?.length && <div className="mansion-sofa" aria-label="沙发独处" style={{display:"flex", justifyContent:"center", gap:8}}>
+            {daily.sofa.map(s => <RpgHexButton key={s.eventId} size="sm" variant={s.required ? "teal" : undefined}
+              disabled={!s.canOpenOffer} onClick={s.open}>{s.required ? "章末" : "独处"} · {s.title}</RpgHexButton>)}
+          </div>}
           {sceneBlock && !sceneBlock.settling && <div style={{ textAlign: "center" }}>
             <RpgHexButton size="sm" onClick={sceneBlock.resume}>{sceneBlock.label}</RpgHexButton>
           </div>}

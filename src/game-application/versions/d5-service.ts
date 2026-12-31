@@ -97,7 +97,10 @@ export function createD5Reducer(catalog: ValidatedD5Catalog, readers: D5RunReade
     } else if (command.type === "settle-expedition") {
       const run = record.snapshot.run;
       if (run?.kind !== "expedition" || run.state.node !== "finished" || run.state.result.id !== command.terminalRef) v.invalid("terminalRef", "No matching committed terminal");
-      event = { type: "expedition-settled", terminal: run.state.result, finalRun: run.state };
+      // Old returns must replay through their original feedback scene. Only the host can opt in.
+      const handover = run.state.run.commissionRewards?.manifest.length && currentGamePlan(record)?.stageRequestId === run.id;
+      event = { type: "expedition-settled", terminal: run.state.result, finalRun: run.state,
+        ...(handover && {handoverVersion: 1 as const}) };
       record.snapshot.run = null;
     } else if (command.type === "acknowledge-story") {
       event = { type: "manor-story", terminalId: command.terminalId, step: command.step, choice: command.choice };
@@ -118,6 +121,12 @@ export function createD5Reducer(catalog: ValidatedD5Catalog, readers: D5RunReade
       record.snapshot.run = { kind: "memory", id: command.runRef.id, attempt: command.runRef.attempt + 1, battle: null };
     } else if (command.type === "leave-memory") {
       event = { type: "memory-left", runRef: command.runRef }; record.snapshot.run = null;
+    } else if (command.type === "chapter-read" || command.type === "chapter-effect") {
+      event = command;
+    } else if (command.type === "complete-bond") {
+      const scene = record.airpDirector?.events.find(e => e.id === command.eventId);
+      if (scene?.origin !== "bond") v.invalid("bond", "Missing bond scene");
+      event = {...command, type: "bond-completed", growthId: scene.card.id};
     } else if (command.type === "begin-story") {
       const spec = catalog.data.progression;
       if (command.eventId !== chapter.storyId && command.eventId !== spec.gift.eventId) v.reference(spec.growthEvents, command.eventId, "eventId");

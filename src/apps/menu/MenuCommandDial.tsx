@@ -81,12 +81,14 @@ const commandIcons: Record<MenuCommandId, string> = {
 };
 
 export interface MenuCommandDialProps {
+  pendingAppraisals?: number;
   selectedId: MenuCommandId;
   onSelect: (id: MenuCommandId) => void;
   onActivate: (id: MenuCommandId) => void;
 }
 
-export function MenuCommandDial({ selectedId, onSelect, onActivate }: MenuCommandDialProps) {
+export function MenuCommandDial({ selectedId, onSelect, onActivate, pendingAppraisals = 0 }: MenuCommandDialProps) {
+  const appraisal = pendingAppraisals ? `待鉴定 ${pendingAppraisals}` : "";
   const uid = useId().replace(/:/g, "");
   const diamondId = `menu-dial-diamond-${uid}`;
   const sideId = `menu-dial-side-${uid}`;
@@ -182,6 +184,7 @@ export function MenuCommandDial({ selectedId, onSelect, onActivate }: MenuComman
           <span className="menu-dial__label">
             <span className="menu-dial__label-reveal"><span className="menu-dial__label-text">{command.displayLabel}</span></span>
             <i className="menu-dial__label-rule" aria-hidden="true" />
+            {command.id === "shop" && appraisal && <small className="menu-dial__appraisal">{appraisal}</small>}
           </span>
           <span
             className="menu-dial__icon"
@@ -200,7 +203,7 @@ export function MenuCommandDial({ selectedId, onSelect, onActivate }: MenuComman
           className="menu-dial__button"
           data-command={command.id}
           data-selected={command.id === selectedId || undefined}
-          aria-label={`${command.label} · ${command.caption}`}
+          aria-label={`${command.label} · ${command.caption}${command.id === "shop" && appraisal ? " · " + appraisal : ""}`}
           aria-pressed={command.id === selectedId}
           onClick={() => {
             const kind = command.id === selectedId ? "confirm" : "select";

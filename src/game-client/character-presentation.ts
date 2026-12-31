@@ -140,10 +140,22 @@ function covenantText(
     stageLimit: 2,
   };
 }
+function bondNote(ch: Extract<ArchiveCharacterView, {version: 2}>) {
+  const level = `当前羁绊 Lv.${ch.config.level}。`;
+  if (!ch.bondVersion) return level + (ch.config.level === 3 ? "已达本 DEMO 成长上限。" : "成长片段在洋馆查看。");
+  if (ch.config.level === 2) return level + "已达本章上限。";
+  return ch.chapterAnchors || ch.id === "norma" ? level + "在洋馆相处或一同出征，满 7 点可迎来突破。" : level;
+}
+
 function growthText(
   ch: Extract<ArchiveCharacterView, { version: 2 }>,
   leaderId: string,
 ) {
+  if (ch.bondVersion) {
+    if (ch.id === leaderId) return "同伴在洋馆完成羁绊突破后，新的骰面从下次出征起生效。";
+    if (ch.config.level === 2) return "Lv.2 · 已达本章羁绊上限。";
+    if (!ch.chapterAnchors && ch.id !== "norma") return "当前羁绊 Lv.1。";
+  }
   if (ch.id === leaderId)
     return `团队里程碑：${ch.teamLevel3Ids.length} 人达到 Lv.3；${ch.teamLevel3Ids.length >= 2 ? "护卫面已变金" : "任意两人达到 Lv.3 后，护卫面变金"}。`;
   if (!ch.next) return "Lv.3 · 已达本 DEMO 成长上限。";
@@ -363,7 +375,7 @@ export function presentCharacterArchive(view: CharacterArchiveView, playerName?:
               : view.contentRef.rulesVersion === 4
                 ? view.runRef?.kind === "memory" && ch.inRun
                   ? "回忆固定配置；当下成长不受影响。"
-                  : `当前羁绊 Lv.${ch.config.level}。${ch.config.level === 3 ? "已达本 DEMO 成长上限。" : "成长片段在洋馆查看。"}`
+                  : bondNote(ch)
                 : "篇章进度尚无可读取的记录。",
             !ch.covenant && id !== view.leaderId
               ? "此内容版本尚未配置该角色铭约。"

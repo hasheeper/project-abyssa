@@ -217,13 +217,13 @@ async function expedition(patrol, afterReturn) {
   await checkBattleUI({directory, page, frame, patrol, manor, outcome, encounter, ready, button, click});
   const calls = countModels() - before;
   console.log('Expedition model calls', calls);
-  if (!patrol) assert.equal(calls, 0);
-  else assert.ok(calls >= 2);
+  assert.equal(calls, patrol ? 3 + Number(process.argv.includes('--custom')) : 0);
   db.close();
   if (afterReturn) await afterReturn();
   await page.close();
 }
 
+let answered = 0;
 async function encounter() {
   await click('查看见闻');
   const reader = frame.locator('[data-hosted-encounter]');
@@ -235,7 +235,19 @@ async function encounter() {
   await ready('battle');
   await reader.getByText(/要在这儿歇口气吗/).waitFor();
   await click('确认本段已读');
-  await reader.getByText('点头应一声', {exact: true}).click();
+  const custom = ++answered === 2 && process.argv.includes('--custom');
+  if (custom) {
+    await reader.getByRole('textbox', {name:'自由回应'}).fill('先把鞋带系好。');
+    await reader.getByRole('button', {name:'回应', exact:true}).click();
+  } else await reader.getByText('点头应一声', {exact: true}).click();
+  await reader.getByText(custom ? /听见啦/ : /那你坐这边/).waitFor();
+  await click('下一句');
+  const tail = reader.getByText(custom ? /紧了紧靴带/ : /干净的石头/);
+  await tail.waitFor();
+  await page.reload();
+  await ready('battle');
+  await tail.waitFor();
+  await click('继续探索');
   await reader.waitFor({state: 'detached'});
   console.log('Read, reload and respond to hosted encounter passed');
 }
@@ -253,6 +265,27 @@ function checkAutoSettlement() {
   } finally {
     db.close();
   }
+}
+
+function sceneReader() {
+  const freeInput = frame.locator('[data-scene-free-input="true"]');
+  const readCurrentTurn = async () => {
+    for (let i = 0; i < 16; i++) {
+      if (await freeInput.isVisible()) break;
+      const nextBtn = frame.getByRole('button', {name: /^(下一句|显示全文)$/}).first();
+      if (await nextBtn.isVisible()) {
+        // The last line can finish rendering and replace the button with the input mid-click.
+        try {
+          await nextBtn.click({timeout: 5000});
+        } catch (error) {
+          if (error.name !== 'TimeoutError' || !await freeInput.isVisible()) throw error;
+        }
+      }
+      await page.waitForTimeout(150);
+    }
+    await freeInput.waitFor();
+  };
+  return {freeInput, readCurrentTurn};
 }
 
 async function recoverChapter() {
@@ -279,8 +312,41 @@ async function recoverChapter() {
         await ready('battle');
       }
     }
-    await click('返回洋馆');
-    await ready('mansion');
+    if (campaign().chapterStory) {
+      await ready('mansion');
+      const council = frame.locator('[data-chapter-beat="council"]');
+      await council.waitFor();
+      const vote = council.getByText(/先守好家/).first();
+      for (let n = 0; n < 20 && !await vote.isVisible(); n++) {
+        const next = council.getByRole('button', {name:/^(下一句|显示全文|继续)$/}).first();
+        if (await next.isVisible() && await next.isEnabled()) await next.click();
+        await page.waitForTimeout(250);
+      }
+      await vote.click();
+      const seal = frame.locator('[data-chapter-beat="seal"]');
+      await seal.waitFor();
+      await seal.locator('.abyssa-live').waitFor({state:'attached'});
+      await click('跳过本段');
+      await frame.getByRole('button', {name:/规矩与旧物/}).click();
+      const {freeInput, readCurrentTurn} = sceneReader();
+      await frame.locator('[data-hosted-offer][data-scene-turn="1"]').waitFor();
+      await readCurrentTurn();
+      const answer = '因为家里还有人等着大家回去。';
+      await freeInput.fill(answer);
+      await click('发送');
+      await frame.locator('[data-hosted-offer][data-scene-turn="2"]').waitFor();
+      await readCurrentTurn();
+      await click('记下这次回答');
+      await frame.locator('[data-chapter-beat="epilogue"]').waitFor();
+      const mark = JSON.parse(row.get().stateJson).game.airpDirector.imprints.at(-1);
+      assert.equal(mark.answer, answer);
+      await click('跳过本段');
+      await frame.locator('[data-chapter-beat]').waitFor({state:'detached'});
+      assert.equal(campaign().chapterStory.readings.find(r => r.beat === 'council').stance, 'guard');
+    } else {
+      await click('返回洋馆');
+      await ready('mansion');
+    }
     const {chapterClaim, chapterCompletion, availableCharacterIds} = campaign();
     assert.equal(chapterClaim.completionId, chapterCompletion.id);
     assert.equal(availableCharacterIds.filter(id => id === 'marietta').length, 1);
@@ -411,11 +477,8 @@ async function daily(patrol = false) {
   await click('日志');
   const locked = frame.getByRole('tab', {name:/尚未开放/});
   await frame.getByRole('navigation', {name:'日志条目'}).waitFor();
-  if (await locked.isVisible()) {
-    await locked.click();
-    await expect(frame.getByText('停下来的钟声')).toHaveCount(0);
-    await frame.getByRole('tab', {name:/当前/}).click();
-  }
+  await expect(locked).toHaveCount(0);
+  await expect(frame.getByText('停下来的钟声')).toHaveCount(0);
   await frame.getByText('今日安排', {exact: true}).first().click();
   await frame.getByText(/第 1 日的洋馆日程已登记/).waitFor();
   await page.reload();
@@ -471,23 +534,7 @@ async function daily(patrol = false) {
   await frame.getByText(/艾洛拉把最后一卷绷带塞进布袋/).waitFor();
 
   // Read Turn 1 completely (revealing typewriter if needed), verify free-text input & continuation choices appear!
-  const freeInput = frame.locator('[data-scene-free-input="true"]');
-  const readCurrentTurn = async () => {
-    for (let i = 0; i < 16; i++) {
-      if (await freeInput.isVisible()) break;
-      const nextBtn = frame.getByRole('button', {name: /^(下一句|显示全文)$/}).first();
-      if (await nextBtn.isVisible()) {
-        // The last line can finish rendering and replace the button with the input mid-click.
-        try {
-          await nextBtn.click({timeout: 5000});
-        } catch (error) {
-          if (error.name !== 'TimeoutError' || !await freeInput.isVisible()) throw error;
-        }
-      }
-      await page.waitForTimeout(150);
-    }
-    await freeInput.waitFor();
-  };
+  const {freeInput, readCurrentTurn} = sceneReader();
   await readCurrentTurn();
 
   // Turn 2: free-text input (routes through GM agent -> Writer, returns suggestClose hint!)
@@ -579,9 +626,6 @@ async function daily(patrol = false) {
     assert.equal(planCount(), planned + 1);
     await duskSignal.waitFor();
     await advance('dusk');
-    await elora.click();
-    await finish(/先让我看看搭扣/, '确认反馈');
-    console.log('Patrol feedback read and joined');
     await elora.click();
     await frame.getByText('旧药箱的搭扣').first().click();
     await click('稍后交付');

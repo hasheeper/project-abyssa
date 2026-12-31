@@ -39,7 +39,8 @@ export function d5ProgressionView(catalog: ValidatedD5Catalog, record: D5GameRec
     return null;
   };
   const sessions = new Map(campaign.stories.map(s => [s.eventId, s]));
-  const events = [...Object.values(spec.growthEvents).map(e => ({ eventId: e.id, kind: "growth" as const, growthId: e.growthId, ownerId: catalog.data.growth[e.growthId].ownerId, level: catalog.data.growth[e.growthId].level }), ), { eventId: spec.gift.eventId, kind: "gift" as const, growthId: null, ownerId: null, level: null }].map(base => {
+  const storyGrowth = campaign.bondVersion ? [] : Object.values(spec.growthEvents);
+  const events = [...storyGrowth.map(e => ({ eventId: e.id, kind: "growth" as const, growthId: e.growthId, ownerId: catalog.data.growth[e.growthId].ownerId, level: catalog.data.growth[e.growthId].level }), ), { eventId: spec.gift.eventId, kind: "gift" as const, growthId: null, ownerId: null, level: null }].map(base => {
     const session = sessions.get(base.eventId) ?? null;
     const completed = base.kind === "gift" ? !!campaign.giftGrantId : campaign.progress.appliedGrowthIds.includes(base.growthId!);
     return { ...base, completed, session: session ? { id: session.id, basisId: session.basisId, step: session.step, lastStep: session.lastStep, deferred: session.deferred } : null,
@@ -50,7 +51,7 @@ export function d5ProgressionView(catalog: ValidatedD5Catalog, record: D5GameRec
   const occupied = new Set(campaign.inventory.flatMap(i => i.location.kind === "inventory" ? [] : [i.location.ownerId]));
   const applicableOwners = campaign.availableCharacterIds.filter(id => Object.values(catalog.data.equipment).some(def => equipmentTargets(catalog.data, id, def).length > 0));
   return {
-    events, chapter,
+    events, chapter, giftGrantId: campaign.giftGrantId,
     activeStoryId: campaign.activeStoryId,
     canBegin: mansion && !campaign.activeStoryId,
     teamMilestone: campaign.teamMilestone,

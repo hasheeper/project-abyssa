@@ -353,8 +353,7 @@ export async function checkScene(ctx) {
   assert.ok(JSON.stringify(rewritten.at(-1).data.messages).includes('查证结果'));
   for (const request of [...verifyRequests, ...rewritten.map(row => JSON.stringify(row.data.messages))]) {
     assert.ok(!request.includes('导演私稿不可见'));
-    assert.ok(request.includes('上一轮已给出的选项（未选，均未发生）：问问药箱的模样 / 先听她说完 / 说说自己的顾虑'));
-    assert.equal(request.split('说说自己的顾虑').length, 2);
+    assert.doesNotMatch(request, /问问药箱的模样|先听她说完|说说自己的顾虑/);
   }
   for (const {data} of rewritten) {
     const history = data.entries.filter(e => e.marker === 'chat_history');
@@ -410,7 +409,7 @@ export async function checkScene(ctx) {
   assert.ok(!t3Prompt.includes('说说自己的顾虑'), 'Avoidance expires after one turn');
   assert.equal(t3Prompt.split('记下黄铜搭扣的特征').length, 2, 'Selected label is only input');
   const lastMessage = t3WriterReq.messages.at(-1).content;
-  assert.ok(lastMessage.includes('上一轮已给出的选项（未选，均未发生）：问问为什么不要里面的药 / 再确认一下位置'));
+  assert.doesNotMatch(t3Prompt, /问问为什么不要里面的药|再确认一下位置/);
   assert.ok(lastMessage.includes('上一幕结束时艾洛拉停留的神情为 smile（情绪未变时沿用此差分，有新变化再切换；旁白不标差分）。'));
   assert.ok(lastMessage.includes('<ask_gm>'), 'direct_writer must also enable <ask_gm> verification');
   assert.match(lastMessage, /<depth_anchor>本轮指定 continue[\s\S]*<\/planning>$/);
@@ -827,8 +826,7 @@ export async function checkScene(ctx) {
     const req = ledger.journal.events(opened.receipt.executionId).find(e => e.kind === 'writer_request').data;
     const prompt = req.messages.map(m => m.content).join('\n');
     assert.deepEqual(req.historyRecall.audience, [...actorIds].sort());
-    assert.equal(prompt.includes('艾洛拉说明空药箱的黄铜搭扣特征'), actorIds.includes('elora'));
-    assert.equal(prompt.includes('【仅elora知情】'), actorIds.length === 2);
+    assert.doesNotMatch(prompt, /艾洛拉说明空药箱的黄铜搭扣特征|【仅elora知情】/);
     assert.equal(prompt.split('箱盖边角有两枚发暗的黄铜搭扣').length, 1);
     assert.ok(!prompt.includes('导演私稿不可见'));
   }
@@ -889,7 +887,8 @@ export async function checkScene(ctx) {
     const prompt = request.messages.map(m => m.content).join('\n');
     assert.ok(prompt.includes('这是轻日常'));
     assert.equal(prompt.split('药箱旁搁着一束干薄荷').length, 2);
-    assert.equal(prompt.split('流民聚落').length, 2);
+    assert.doesNotMatch(prompt, /流民聚落/);
+    assert.ok(!request.loreBooks.some(book => book.entries.some(e => e.id === 'elora-past' && e.active)));
     const notes = request.entries.find(e => e.marker === 'gm_notes').items;
     assert.equal(notes.filter(i => i.id === 'focus').length, 1);
     assert.ok(notes.some(i => i.id === (prior.length ? 'previous_zone_note_1' : 'zone_note_1')));

@@ -40,7 +40,11 @@ function ShopScene() {
         : undefined,
       initialMode: new URLSearchParams(routeSearch()).get("mode") === "appraise" ? "appraise" : "buy",
       loot: shop.loot ? {
-        items: shop.loot.items.map(item => ({...(item.generatedAppraisal ? presentGeneratedShopLoot(item.generatedAppraisal) : presentShopLoot(item)), definitionId: item.definitionId, stackable: item.stackable, instanceId: item.instanceId, resultId: item.resultId,
+        items: shop.loot.items.map(item => ({...(item.generatedAppraisal ? presentGeneratedShopLoot(item.generatedAppraisal) : presentShopLoot(item)), definitionId: item.definitionId,
+          ...(record.contentRef.contentVersion === 31 && item.definitionId === "loot.tutorial.cross-coins" && {
+            offer: {text: "这点灰可不是海盐，是老金库里的霉灰。仗都打完半年了，边境还有人拿旧战币雇打手呀？", emotion: "wry" as const},
+          }),
+          stackable: item.stackable, instanceId: item.instanceId, resultId: item.resultId,
           appraisalFee: item.appraisalFee, normalAppraisalFee: item.definition.appraisalFee,
           appraisalReason: item.appraisalFee === 0 && item.definition.appraisalFee > 0 ? "落货查验" : undefined,
           salePrice: item.salePrice ?? 0, sellable: item.salePrice !== null, appraisable: item.appraisable,

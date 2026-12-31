@@ -32,7 +32,8 @@ async function mount() {
   }
   render(surface.entryIntent === "title");
   surface.subscribe((view, previous, continuous) => {
-    if (!continuous || view.record?.head.epoch !== previous.record?.head.epoch) render();
+    if (!continuous || view.record?.head.epoch !== previous.record?.head.epoch ||
+        view.record && view.chapter && !(previous.record && previous.chapter)) render();
   });
 }
 void mount().catch(reason => {

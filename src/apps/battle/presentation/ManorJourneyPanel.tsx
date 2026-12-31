@@ -41,6 +41,8 @@ function resultText(view: DemoJourneyView) {
   const result = view.lastEvent;
   if (!result) return view.routes[view.expedition!.run.routeId]?.ending === "plain" ? "这处战斗已经结束。整备行囊，准备继续前行。" : "红线松弛下来，前路暂时安静。";
   if (result.method === "skip") return "没有惊动这里的遗物。队伍可以继续前行。";
+  if (result.method === "read" && result.eventId === "event.old-manor.relic")
+    return "器物清单上的银餐刀年年报损，末席那一份却始终没有销账。";
   if (result.method === "read") return result.eventId === "event.old-manor.seats"
     ? "宾客越少，举杯越轻。主位仍空着，她也是被吊线控制的一员。"
     : "迎宾簿记下了执行者，却没有写下能够取消家宴的人。";
@@ -108,7 +110,7 @@ export function ManorJourneyActions({view:v, actorId, busy, eventRoll, onChoice,
   if (event) return <div className="manor-journey-actions">
     <DiceActionButton label="绕行" disabled={busy || canChoose?.("skip") === false} onClick={() => onChoice("skip")}/>
     <span>{eventRoll ? `${actor?.name} · ${eventRoll.phase === "rolling" ? "掷骰中" : "判定中"}` : busy ? "正在整理……" : event.kind === "relic" ? !actor ? "选择一名队员" : cannotAttempt ? "散金不足" : `${actor.name}整理` : "查阅庄园记录"}</span>
-    <DiceActionButton ref={anchor("battle.event-confirm")} primary label={event.kind === "register" ? "阅读迎宾簿" : event.kind === "seats" ? "核对席位" : "ROLL"} disabled={busy || !!cannotAttempt || canChoose?.(event.kind === "relic" ? "attempt" : "read") === false} onClick={() => onChoice(event.kind === "relic" ? "attempt" : "read")}/>
+    <DiceActionButton ref={anchor("battle.event-confirm")} primary label={event.kind === "register" ? "阅读" + event.name : event.kind === "seats" ? "核对席位" : "ROLL"} disabled={busy || !!cannotAttempt || canChoose?.(event.kind === "relic" ? "attempt" : "read") === false} onClick={() => onChoice(event.kind === "relic" ? "attempt" : "read")}/>
   </div>;
   if (node === "exit") return <div className="manor-journey-actions">
     <DiceActionButton primary label="带宝离场" disabled={busy} onClick={() => onExit("leave")}/>

@@ -1,4 +1,6 @@
 import { growthStories, teamMilestoneStory } from "../../content/presentation/growth-stories";
+import { chapterLines, chapterStances, chapterTitles } from "../../content/presentation/chapter-one";
+import { reefReturnLines } from "../../content/presentation/reef-return";
 import { clockworkMemoryScript } from "../../content/presentation/clockwork-memory";
 import { mariettaMemoryScript } from "../../content/presentation/marietta-memory";
 import type { AuthoredLine } from "../../content/presentation/authored-story";
@@ -110,9 +112,30 @@ export function authoredJournal(facts: readonly JournalFact[], out: JournalBuild
   };
   for (const item of facts) {
     const { fact, catalog } = item;
+    if (fact.kind === "airp-director" && fact.payload.command.type === "airp-director-stage-reef") {
+      const proof = item.record.airpDirector?.reefReading;
+      if (!proof || proof.terminalId !== fact.payload.command.terminalId) continue;
+      const sceneId = `reef-return:${proof.terminalId}`;
+      reefReturnLines(proof.onSite).slice(0, proof.readCount).forEach((line, index) => {
+        out.add(item, {kind: "authored", occurrence: sceneId, sceneId, lineId: String(index), title: "栈道上的铜丝",
+          location: proof.onSite ? "潮声溶洞" : "洋馆", participantIds: proof.knownBy,
+          blocks: [{text: line.text, speaker: actorName(line.speaker, item)}]});
+      });
+    }
     if (fact.kind !== "progression") continue;
     const e = fact.payload;
-    if (e.type === "story-started") {
+    if (e.type === "chapter-read") {
+      const source = facts.find(row => row.fact.kind === "progression" && row.fact.payload.type === "expedition-settled" &&
+        row.fact.payload.terminal.id === e.terminalId)?.fact;
+      if (source?.kind !== "progression" || source.payload.type !== "expedition-settled") { out.issue("章节来源"); continue; }
+      const cast = source.payload.finalRun.run.party.filter(m => m.hp > 0).map(m => m.id);
+      const sceneId = "chapter1:" + e.beat;
+      const lines = chapterLines(e.beat, cast).slice(0, e.readCount);
+      if (e.stance) lines.push({speaker: "kael", text: chapterStances[e.stance]});
+      lines.forEach((line, index) => out.add(item, {kind: "authored", occurrence: sceneId, sceneId, lineId: String(index),
+        title: chapterTitles[e.beat], location: e.beat === "rescue" ? "潮声溶洞与洋馆" : "洋馆",
+        blocks: [{text: line.text, speaker: e.beat === "epilogue" && line.speaker === "lenore" ? "？？？" : actorName(line.speaker, item)}]}));
+    } else if (e.type === "story-started") {
       if (!sessions.has(e.sessionId)) sessions.set(e.sessionId, { eventId: e.eventId, cursor: 0 });
     } else if (e.type === "story-advanced" || e.type === "story-completed") {
       const session = sessions.get(e.sessionId);
@@ -164,7 +187,7 @@ export function authoredJournal(facts: readonly JournalFact[], out: JournalBuild
     } else if (e.type === "manor-story" && e.choice === "continue") {
       const terminal = facts.find(i => i.fact.kind === "progression" && i.fact.payload.type === "expedition-settled" && i.fact.payload.terminal.id === e.terminalId)?.fact;
       if (terminal?.kind !== "progression" || terminal.payload.type !== "expedition-settled") { out.issue("庄园归来"); continue; }
-      const lines = manorConclusionForParty(terminal.payload.finalRun.run.party.map(p => p.id))[e.step];
+      const lines = manorConclusionForParty(terminal.payload.finalRun.run.party.map(p => p.id), !!item.record.snapshot.campaign.chapterStory)[e.step];
       if (lines) addLines(item, `manor:${e.terminalId}`, e.terminalId, "家宴之后", lines);
       else out.issue("庄园归来");
     } else if (e.type === "prologue-advanced" || e.type === "prologue-completed" && e.choice === "continue") {

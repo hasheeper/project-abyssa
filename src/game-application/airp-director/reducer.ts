@@ -1,11 +1,11 @@
 import * as v from "../../game-core/contracts";
-import { airpPhaseIndex, directorDay, directorHash, prepareAirpSettlement, validateDirectorPlan } from "../../game-core/session";
+import { airpPhaseIndex, canScheduleEvent, directorDay, directorHash, prepareAirpSettlement, validateDirectorPlan } from "../../game-core/session";
 import { airpEligible, type AirpReplayInput } from "../versions/airp-boundary";
-import { stageSceneGrants, gameSettlementPolicy } from "../airp-game/policy";
+import { emptyStageSettlement, stageSceneGrants, gameSettlementPolicy } from "../airp-game/policy";
 import { DIRECTOR_RUNTIME_LIMITS, emptyDirectorState, type DirectorEvent, type DirectorJob, type DirectorState } from "./contracts";
 import { parseDirectorIntent } from "./parse";
 import { compileDirectorJob, directorStage, reduceDirectorJob } from "./jobs";
-import { directorEntrance, directorEventSceneId, ongoingDirectorEvent, projectDirectorContext, projectDirectorScene } from "./context";
+import { curatedPatrol, directorEntrance, directorEventSceneId, ongoingDirectorEvent, projectDirectorContext, projectDirectorScene } from "./context";
 import { directorLowFrame } from "./low";
 import { acceptLowDraft, readLowWriting } from "../airp-low/output";
 import { projectGMContext, selectGMDocuments, resolveGMDocuments } from "./gm-context";
@@ -15,6 +15,9 @@ import { coveredAcceptanceForChoice } from "./acceptance-coverage";
 import { registeredPatrol, singlePathPatrol } from "./commissions";
 import { canFinishStageScene, onSiteAction, stageBoundary, stageProgressProof } from "./stage-progress";
 import { withResidentCapabilities } from "./residents";
+import { chapterEffect, collectQuestion, recordImprint, settleChapter } from "./chapter";
+import { applyBondProgress, scheduleBond } from "./bond";
+import { reefWitnesses } from "./reef-witnesses";
 
 function deny(message: string): never {return v.invalid("director", message, "command-not-available");}
 const terminal = (e: DirectorEvent, phase: number, reason: DirectorEvent["closeReason"]) => {e.status = "closed"; e.endedPhase = phase; e.closeReason = reason;};
@@ -182,6 +185,21 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       if (job.replaces?.some(id => !today!.entryIds.includes(id) || requireEvent(id).publishedPhase !== null || !["planned", "cancelled"].includes(requireEvent(id).status))) deny("Replan cannot rewrite an already published or replaced entry");
       const accepted = validateDirectorPlan({...context(job.replaces), proposal: job.proposal, ...(job.review ? {review: job.review} : {})});
       commitPlannedEntries(job.id, accepted, job.replaces);
+    } else if (command.type === "airp-director-stage-reef") {
+      const first = input.after.settlements.find(t => t.routeId === "tide-reef.ordinary" && t.outcome === "cleared");
+      const source = input.facts.find(f => f.kind === "progression" && f.payload.type === "expedition-settled" &&
+        f.payload.terminal.id === command.terminalId && !input.retracted.includes(f.id));
+      if (catalog.ref.contentVersion !== 31 || state.reefReading || !first || first.id !== command.terminalId ||
+          first.deepestLayer !== 3 || first !== input.after.settlements.at(-1) || source?.kind !== "progression" ||
+          source.payload.type !== "expedition-settled" || source.source.revision !== fact.source.revision - 1)
+        deny("Missing first reef return or already acknowledged");
+      const {terminalId, edition, readCount, skipped} = command;
+      if (command.residentCast) {
+        if (!input.after.chapterStory || state.residentCast) deny("Unexpected resident cast");
+        state.residentCast = structuredClone(command.residentCast);
+      }
+      state.reefReading = {terminalId, edition, readCount, skipped, ...reefWitnesses(source.payload.finalRun.run.party)};
+      state.scheduleVersion = 2;
     } else if (command.type === "airp-director-stage-day") {
       if (!airpEligible(input.after, catalog) || input.after.activeRunRef || state.reading && !state.reading.paused && !state.reading.completed)
         deny("Daily arrangement requires an eligible mansion checkpoint");
@@ -194,6 +212,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
         state.residentCast = structuredClone(command.residentCast);
       }
       if (catalog.ref.contentVersion >= 28) state.commissionVersion = 1;
+      if (command.scheduleVersion) state.scheduleVersion = command.scheduleVersion;
       const accepted = validateDirectorPlan({...context(), proposal: command.proposal, ...(command.review ? {review: command.review} : {})});
       commitPlannedEntries(command.planId, accepted);
     } else if (command.type === "airp-director-stage-finish") {
@@ -204,7 +223,8 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     } else if (command.type === "airp-director-stage-progress") {
       const e = requireEvent(command.eventId);
       const proof = stageProgressProof(state, e, input.facts, input.retracted);
-      if (!proof || proof.decisionId !== command.decisionId) deny("No matching unconsumed settlement receipt");
+      if (e.origin === "bond" || (input.after.chapterStory && chapterEffect(e)) || !proof || proof.decisionId !== command.decisionId) deny("No matching unconsumed settlement receipt");
+      if (e.origin === "cognition") recordImprint(state, e, input, proof.decisionId);
       const action = e.card.actions[e.actionIndex];
       if (proof.onSite) {
         e.actionOutcome = "succeeded";
@@ -223,6 +243,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       if (directorEntrance(e, context())?.locationId !== command.locationId) deny("Scene location differs from current entrance");
       const caps = withResidentCapabilities(catalog.data.airpDirector!.capabilities, state.residentCast);
       const speaker = e.role === "action" || e.role === "feedback" ? e.card.actions[e.actionIndex].actorId : e.card.giverId;
+      if ((e.origin === "bond" || e.origin === "cognition") && command.actorIds.length !== 1) deny("A private scene needs one actor");
       if (!command.actorIds.includes(speaker) || command.actorIds.some(id => !caps.actorIds.includes(id)))
         deny("Scene actor list outside admitted cast");
       if (command.turn === undefined) {
@@ -247,10 +268,8 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
     } else if (command.type === "airp-director-stage-settle") {
       const e = requireEvent(command.eventId);
-      const policy = gameSettlementPolicy(catalog, state.residentCast);
-      const ss = state.stageSettlement ??= {
-        version: 1, policyId: policy.id, affinity: [], actors: [], receipts: [], memories: [], openThreads: [], sceneEpisodes: [],
-      };
+      const policy = gameSettlementPolicy(catalog, state.residentCast, input.after.bondVersion);
+      const ss = state.stageSettlement ??= emptyStageSettlement(policy.id);
       if (ss.policyId !== policy.id) deny("Settlement policy mismatch");
       if (ss.sceneEpisodes.some(s => s.decisionId === command.decisionId)) deny("Scene settlement already applied");
       if (command.mode === "program-only" && (command.proposal.affinity.length || command.proposal.actors.length || command.proposal.items.length)) {
@@ -267,6 +286,14 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
             first.payload.command.turn !== 1 || first.payload.command.sceneId !== command.sceneId ||
             first.payload.command.eventId !== e.id || command.sceneId !== directorEventSceneId(e) ||
             v.canonicalJson(first.payload.command.actorIds) !== v.canonicalJson(command.actorIds)) deny("Missing first read for this scene");
+        if (e.origin === "bond" || e.origin === "cognition") {
+          const reply = command.evidence.find(ev => ev.id === "turn:2:read" && ev.role === "current");
+          const response = reply?.kind === "program-fact" && input.facts.find(f => f.id === reply.factId && e.evidenceIds.includes(f.id));
+          if (!response || response.kind !== "airp-director" || response.payload.command.type !== "airp-director-stage-read" ||
+              response.payload.command.turn !== 2 || !response.payload.command.playerInput ||
+              response.payload.command.sceneId !== command.sceneId || response.source.revision <= first.source.revision)
+            deny("Missing private response");
+        }
         const matches = (id: string, factId: string) => command.evidence.some(ev =>
           ev.id === id && ev.kind === "program-fact" && ev.role === "current" && ev.factId === factId);
         if (!matches("decision:leave", boundary.finish.id) ||
@@ -287,7 +314,7 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
       const grants = command.mode === "program-only"
         ? []
-        : stageSceneGrants({ policy, receipts: ss.receipts }, command.actorIds, scope, e.delivery?.status === "pending");
+        : stageSceneGrants({ policy, receipts: ss.receipts, affinity: ss.affinity }, command.actorIds, scope, e, input.after.progress.appliedGrowthIds);
       const settlementInput: v.SettlementInput = {
         state: {
           protocol: 1, policyId: policy.id, head: previousHead, phase,
@@ -468,10 +495,15 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
           const delivery = e.delivery;
           const progress = input.facts.find(f => f.id === e.evidenceIds.at(-1) && !input.retracted.includes(f.id));
           const step = progress?.kind === "airp-director" && progress.payload.command;
+          const archived = step && step.type === "airp-director-stage-progress" && step.eventId === e.id &&
+            state.stageSettlement?.memories.some(m => m.scope.kind === "run" && m.scope.runId === delivery.runId &&
+              m.scope.eventId === e.id && m.scope.boundaryId === step.decisionId);
+          const returned = progress?.kind === "progression" && progress.id === delivery.returnFactId &&
+            progress.payload.type === "expedition-settled" && progress.payload.handoverVersion === 1 &&
+            progress.payload.terminal.runId === delivery.runId && progress.payload.terminal.commissionRewards?.returned
+              .some(item => item.eventId === e.id && item.instanceId === delivery.itemInstanceId);
           if (delivery.status !== "pending" || command.returnFactId !== delivery.returnFactId ||
-              !step || step.type !== "airp-director-stage-progress" || step.eventId !== e.id ||
-              !state.stageSettlement?.memories.some(m => m.scope.kind === "run" && m.scope.runId === delivery.runId &&
-                m.scope.eventId === e.id && m.scope.boundaryId === step.decisionId)) deny("Missing archived return feedback");
+              !(returned || archived)) deny("Missing verified return or archived feedback");
         }
         if (e.delivery.status !== "confirmed") {
           if (e.delivery.itemInstanceId) {
@@ -492,7 +524,12 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
         }
       } else if (command.type === "airp-director-defer") {
         if (e.status !== "offered") deny("Only an unaccepted offer can be deferred");
-        requireReadable(e); e.deferredUntil = phase + 1; state.reading = null;
+        requireReadable(e);
+        e.deferredUntil = e.origin === "cognition" ? phase : phase + 1;
+        state.reading = null;
+        // A read invitation explicitly left for later keeps its original return window.
+        if (state.scheduleVersion === 2 && e.origin !== "bond" && e.origin !== "cognition" && e.exposed && e.publishedPhase !== null)
+          e.expiresPhase = e.publishedPhase + e.card.offerPhases;
       } else if (command.type === "airp-director-decline") {
         if (e.status !== "offered" || e.role !== "offer") deny("Only an offer may be declined");
         requireRead(e); const interactive = (state.jobs.find(j => j.id === directorEventSceneId(e))?.lowContextVersion ?? 0) >= 11;
@@ -543,6 +580,11 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       }
     }
   } else {
+    if (input.after.bondVersion) {
+      state.scheduleVersion = 2;
+      applyBondProgress(catalog, state, input, phase);
+      if (input.after.chapterStory) settleChapter(state, input, phase);
+    }
     if (fact.kind === "airp" || fact.kind === "airp-direct" || fact.kind === "airp-online") deny("Legacy event writers are disabled in content19");
     if (state.reading && !state.reading.paused && !state.reading.completed) deny("Pause the scene before leaving or advancing time");
     for (const e of state.events) {
@@ -579,6 +621,11 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
         }
         const evidence = [b.startFactId, ...(proof ? [proof.id] : []), settlement.id]; e.evidenceIds.push(...evidence);
         remember(`action:${settlement.id}:${e.id}`, `「${e.card.title}」本次巡守${success ? "到达目标并成功带回" : "未满足带回目标条件"}；结算结果${settlement.payload.terminal.outcome}。`, [action.actorId], evidence);
+        if (settlement.payload.handoverVersion === 1 && b.rewardDefinitionId && singlePathPatrol(e)) {
+          // The return itself proves this step. Keep the item until explicit delivery, or re-arm a missed patrol.
+          next(e);
+          continue;
+        }
         const compact = state.jobs.some(j => j.scene?.eventId === e.id && j.scene.role === "offer" && (j.lowContextVersion ?? 0) >= 9);
         if (success && compact && e.card.actions.length === 1 && action.choices.length === 1) {
           // Return is a program fact. Wait for explicit handover, then narrate its
@@ -590,11 +637,24 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
     }
   }
 
+  if (input.after.chapterStory) collectQuestion(state, input, phase);
   // Expiry uses game phases and actual exposure, never request-start or wall clock.
   for (const e of state.events) {
-    if (e.status === "planned" && phase > e.throughPhase) {e.status = "cancelled"; continue;}
-    if (e.status === "offered" && e.expiresPhase !== null && phase >= e.expiresPhase) {
-      if (e.card.volatility === "inert" && !e.exposed) {e.status = "reserve";}
+    const missedWindow = e.status === "planned" && phase > e.throughPhase;
+    const expired = e.status === "offered" && e.expiresPhase !== null && phase >= e.expiresPhase;
+    if (e.origin === "bond" && expired) {
+      e.status = "cancelled";
+      continue;
+    }
+    if (state.scheduleVersion === 2 && !e.exposed && (missedWindow || expired) && curatedPatrol(e)) {
+      e.status = "reserve";
+      e.expiresPhase = directorDay(e.fromPhase) * 4;
+      if (e.reserveId) requireEvent(e.reserveId).status = "cancelled";
+      continue;
+    }
+    if (missedWindow) {e.status = "cancelled"; continue;}
+    if (expired) {
+      if (!state.scheduleVersion && e.card.volatility === "inert" && !e.exposed) {e.status = "reserve";}
       else {
         terminal(e, phase, e.card.volatility === "consequential" ? "missed" : "expired");
         if (e.card.aftermath) {e.role = "aftermath"; remember(`aftermath:${e.id}`, e.card.aftermath.intent, e.card.aftermath.actorIds, [fact.id], false);}
@@ -603,17 +663,22 @@ export function reduceDirectorCommit(catalog: v.ValidatedD5Catalog, previous: v.
       if (state.reading?.eventId === e.id) state.reading = null;
     }
   }
-  if (airpEligible(input.after, catalog)) for (const e of state.events) {
+  const eligible = airpEligible(input.after, catalog);
+  if (eligible && input.after.bondVersion) scheduleBond(state, input, phase);
+  if (eligible) for (const e of state.events) {
     if (e.status !== "planned" || phase < e.fromPhase || phase > e.throughPhase) continue;
     const c = context();
-    if (c.world.busyFocus || c.world.requiredStoryIds.length || (!c.world.schedule && ongoingDirectorEventForActor(state, e))) continue;
+    if (state.scheduleVersion === 2) {
+      if (!canScheduleEvent(c.world, e.card)) continue;
+    } else if (c.world.busyFocus || c.world.requiredStoryIds.length || (!c.world.schedule && ongoingDirectorEventForActor(state, e))) continue;
     // Re-check location and sources at publication; an internal reservation is not an offer.
     const offered = {...e, status: "offered" as const};
     if (!directorEntrance(offered, c) || e.basisIds.some(id => !c.world.sourceIds.includes(id))) continue;
     let budget = state.budgets.find(b => b.day === day);
     if (!budget) {budget = v.emptyDirectorBudget(day); state.budgets.push(budget);}
     if (budget.publishedIds.length >= 2 || (e.card.load === "focus" ? budget.focusIds.length >= 1 : budget.lightIds.length >= 1)) continue;
-    e.status = "offered"; e.publishedPhase = phase; e.expiresPhase = phase + e.card.offerPhases;
+    e.status = "offered"; e.publishedPhase = phase;
+    e.expiresPhase = state.scheduleVersion === 2 ? day * 4 : phase + e.card.offerPhases;
     budget.publishedIds.push(e.id); (e.card.load === "focus" ? budget.focusIds : budget.lightIds).push(e.id);
     if (e.parentId) requireEvent(e.parentId).followupConsumed = true;
     if (e.reserveId) requireEvent(e.reserveId).status = "cancelled";

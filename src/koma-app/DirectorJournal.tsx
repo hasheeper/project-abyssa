@@ -1,4 +1,6 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
+import type { MemoryEntry } from "../game-runtime/memory-journal-types";
+import { host } from "../shared/host";
 import { RetryDayPlan } from "./DailyArrival";
 import type { AnyGameRecord } from "../game-application";
 import type { GameSession } from "../game-client/session";
@@ -19,6 +21,21 @@ const actorNames: Record<string, string> = {
   kororo: "柯萝萝",
   norma: "诺玛",
 };
+
+function ChapterTranscript({id}: {id: string}) {
+  const [entry, setEntry] = useState<MemoryEntry | null>();
+  useEffect(() => {
+    let active = true;
+    void host.readReplay(id).then(value => {
+      const replay = value as MemoryEntry;
+      if (active) setEntry(replay?.id === id ? replay : null);
+    }).catch(() => { if (active) setEntry(null); });
+    return () => { active = false; };
+  }, [id]);
+  if (!entry) return <p role="status">{entry === null ? "未能读取本次手记" : "正在翻阅手记…"}</p>;
+  return <>{entry.blocks.map((block, index) =>
+    <p key={index}>{block.speaker && <strong>{block.speaker}　</strong>}{block.text}</p>)}</>;
+}
 
 function HostedDayScheduleControl() {
   const view = useSurfaceView();
@@ -75,12 +92,31 @@ export function directorJournalEntries(
     navigateTo(gameHref("mansion", recordLocator(record)));
   }
 
+  for (const entry of mansion.chapterArchive) {
+    entries.push({id: entry.id, title: entry.title, source: "第一章", place: entry.location,
+      group: "archive", category: "memory", status: "已读", custom: <ChapterTranscript key={entry.id} id={entry.id}/>});
+  }
+
+  for (const scene of mansion.sofa) {
+    entries.push({id: scene.eventId, title: scene.title, source: scene.required ? "第一章" : "艾比希斯",
+      place: "客厅沙发", category: scene.required ? "mainline" : "companion", group: scene.required ? "mainline" : "current",
+      status: JOURNAL_STATUS.available, actionable: scene.canOpenOffer, ongoing: scene.required,
+      lead: scene.required ? "已完成授印。回到沙发，听听艾比希斯想问什么。" : "黑泥带回来一件让她想不明白的小事。",
+      actions: journalActions({label: scene.hasSavedOffer ? "继续独处" : "去沙发独处", disabled: busy || !scene.canOpenOffer,
+        onClick: () => openFromJournal(scene.eventId)})});
+  }
+  for (const mark of mansion.imprints) {
+    entries.push({id: mark.eventId, title: mark.title, source: "艾比希斯", place: "客厅沙发",
+      group: "archive", category: "memory", status: "认知印记", lead: mark.question,
+      facts: [{label: "你的回答 · 第 " + mark.day + " 日", value: mark.answer},
+        ...(mark.insight !== mark.answer ? [{label: "她记住的事", value: mark.insight}] : [])]});
+  }
   for (const task of mansion.tasks) {
     const { eventId, meeting } = task;
     const commission = commissions.find(c => c.id === eventId);
     const entrance = mansion.entrances.find(e => e.eventId === eventId);
     const terminal = task.status === "resolved" || task.status === "closed";
-    const canPrepare = commission?.registered && !view.scene && !view.pendingSettlement;
+    const canPrepare = !terminal && commission?.registered && !view.scene && !view.pendingSettlement;
     const status = {
       offered: JOURNAL_STATUS.available,
       accepted: JOURNAL_STATUS.ongoing,
@@ -93,7 +129,7 @@ export function directorJournalEntries(
       reserve: JOURNAL_STATUS.waiting,
       cancelled: JOURNAL_STATUS.closed,
     }[task.status];
-    const label = task.role === "offer"
+    const label = task.form === "bond" ? (entrance?.hasSavedOffer ? "继续突破" : "前往突破") : task.role === "offer"
       ? (entrance?.hasSavedOffer ? "继续邀约" : "前往邀约")
       : (entrance?.hasSavedOffer ? "继续交谈" : "前往交谈");
     const waiting = meeting?.deferred ? "已暂缓" : meeting?.waiting ? "等待约定时段" : undefined;
@@ -107,11 +143,15 @@ export function directorJournalEntries(
       group: terminal ? "archive" : "current",
       actionable: !!entrance?.canDeliver || !!entrance?.canOpenOffer || !!canPrepare,
       ongoing: !terminal && task.status !== "offered",
-      lead: entrance?.canDeliver ? commission?.hint : meeting?.hint ?? commission?.hint,
-      facts: commission?.accepted ? [
+      lead: task.form === "bond" && task.status === "resolved" ? "羁绊 Lv.2 · 新骰面从下次出征起生效。" :
+        entrance?.canDeliver ? commission?.hint : meeting?.hint ?? commission?.hint,
+      facts: commission?.accepted || task.reward ? [
+        ...(task.reward ? [{label: terminal && task.status === "resolved" ? "已领取" : "结案回报", value: task.reward + " G"}] : []),
+        ...(commission ? [
         ...(commission.goal ? [{ label: "目标", value: commission.goal }] : []),
         { label: "路线", value: commission.route },
         { label: "地点", value: commission.target },
+        ] : []),
       ] : undefined,
       actions: journalActions(
         canPrepare && { label: "前往出征整备", href: gameHref("map", recordLocator(record)) },

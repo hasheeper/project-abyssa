@@ -12,6 +12,7 @@ export let surface: Awaited<ReturnType<typeof connectSurface<AbyssaView>>>;
 const LONG_ACTIONS = new Set([
   "planExpedition",
   "performEncounter",
+  "respondEncounter",
   "planDay",
   "enterScene",
   "openScene",
@@ -107,8 +108,8 @@ export async function sendHostedCommand(action: string, payload: Json, label = "
   }
 }
 
-export async function enterAndOpenScene(eventId: string, locationId: string) {
-  const entered = await sendHostedCommand("enterScene", { eventId, locationId }, "正在进入洋馆场景…");
+export async function enterAndOpenScene(eventId: string, locationId: string, sofa = false) {
+  const entered = await sendHostedCommand(sofa ? "enterSofa" : "enterScene", { eventId, locationId }, "正在进入洋馆场景…");
   if (!entered.ok) return entered;
   return sendHostedCommand("openScene", { eventId }, "正在准备首轮演出…");
 }

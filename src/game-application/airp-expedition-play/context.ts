@@ -16,7 +16,9 @@ export function nodeGate(s: NodeSnapshot, j: NodeJob): "ready" | "future" | "pas
   if (s.program.terminal) return "terminal";
   if (s.program.position > nodePosition(slot)) return "passed";
   if (!s.program.slotIds.includes(slot.id)) return "future";
-  if (j.node.actorIds.some(id => !s.program.actorIds.includes(id))) return "blocked";
+  if (s.plan.stageRequestId) {
+    if (!s.program.actorIds.some(id => id !== "kael")) return "blocked";
+  } else if (j.node.actorIds.some(id => !s.program.actorIds.includes(id))) return "blocked";
   if (j.node.prerequisites.some(p => !s.ledger.jobs.some(prior => prior.planId === j.planId && prior.node.id === p.nodeId && prior.status === p.outcome))) return "blocked";
   if (s.ledger.jobs.some(job => job.status === "open") || s.settlement.jobs.some(job => job.status !== "applied")) return "blocked";
   const link = j.node.link;

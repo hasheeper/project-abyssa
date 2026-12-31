@@ -25,12 +25,14 @@ const copy = z.strictObject({
   name: z.string().max(60), description: z.string().max(600),
   selectUnknown: line, selectKnown: line, appraisal: z.array(line).min(1).max(4), sold: line,
 });
+const companion = z.int().min(1).max(4);
 export const expeditionTool = z.strictObject({
   focus: z.string().trim().min(1).max(400),
   nodes: z.array(z.strictObject({
-    slotId: z.string().min(1), companion: z.int().min(1).max(4), intent: z.string().trim().min(1).max(400),
+    slotId: z.string().min(1), companion: z.union([companion, z.array(companion).min(1).max(2)]),
+    intent: z.string().trim().min(1).max(400),
     objectiveId: z.string().nullable(), itemDescription: z.string().trim().min(1).max(400).nullable(),
-  })).min(1).max(4),
+  })).min(2).max(3),
   appraisalItems: z.array(copy).max(2),
 });
 export function pendingDeparture(record: D5GameRecord) {
@@ -60,7 +62,7 @@ export function freezeDeparture(record: D5GameRecord, payload: Json, requestId: 
   const {type: _type, ...input} = command;
   const departure = {...input, itemIds: input.itemIds ?? []};
   createD5ExpeditionEngine(catalog).create(structuredClone(campaign), structuredClone(departure));
-  const policy = gameSettlementPolicy(catalog, record.airpDirector?.residentCast);
+  const policy = gameSettlementPolicy(catalog, record.airpDirector?.residentCast, campaign.bondVersion);
   const documents: ExpeditionDocument[] = [];
   for (const source of householdDirectorDocuments) {
     if (source.id === "world" || source.kind === "player" ||
@@ -89,15 +91,25 @@ export function freezeDeparture(record: D5GameRecord, payload: Json, requestId: 
   return {game, frame};
 }
 
+function sceneSlots({slots, commissions}: ExpeditionFrame["context"]["rules"]) {
+  return slots.filter(slot => {
+    if (slot.timing === "arrive") return slot.layer === 1 && slot.roomIndex === 0;
+    if (slot.timing === "exit") return true;
+    return commissions.length ? commissions.some(c => c.slotId === slot.id)
+      : catalog.data.journey!.rooms[slot.roomDefinitionId].kind === "battle";
+  });
+}
+
 export function planningContext(frame: ExpeditionFrame, record: D5GameRecord) {
   const {rules, actors, affinity, openThreads, tasks} = frame.context;
   const equipment = record.snapshot.campaign.progress.equipment.filter(e => rules.departure.partyIds.includes(e.ownerId));
   return {
     route: rules.departure.routeId, companions: rules.departure.partyIds.slice(1).map((id, index) => ({id, companion: index + 1})),
     supplies: frame.departure.supplyQuantities ?? Object.fromEntries(frame.departure.itemIds.map(id => [id, catalog.data.journey!.items[id]?.capacity ?? 1])), equipment,
-    slots: rules.slots.map(({id, timing, roomDefinitionId, objectiveIds}) => ({slotId: id, timing, roomDefinitionId, objectiveIds})),
-    commissions: rules.commissions.map(({title, objectiveId, slotId, itemTemplateId}) => ({
-      title, objectiveId, slotId, item: rules.itemTemplates.find(t => t.id === itemTemplateId)!.fields.find(f => f.key === "label")!.values![0],
+    slots: sceneSlots(rules).map(({id, timing, roomDefinitionId, objectiveIds}) => ({slotId: id, timing, roomDefinitionId, objectiveIds})),
+    commissions: rules.commissions.map(({eventId, title, objectiveId, slotId, itemTemplateId}) => ({
+      title, objectiveId, slotId, giverId: record.airpDirector?.events.find(e => e.id === eventId)?.card.giverId,
+      item: rules.itemTemplates.find(t => t.id === itemTemplateId)!.fields.find(f => f.key === "label")!.values![0],
     })),
     appraisalItems: rules.appraisalSlots!.map(({roomDefinitionId, baseDefinitionId, rarity}) => ({roomDefinitionId, baseDefinitionId, rarity})),
     tibby: tibbyAppraisalReference.text, actors, affinity, openThreads, tasks, budget: rules.schedule.budget,
@@ -109,11 +121,19 @@ export function preparePlan(frame: ExpeditionFrame, raw: unknown) {
   const draft = expeditionTool.parse(raw);
   const {rules} = frame.context;
   const obligations = rules.commissions;
+  const slots = sceneSlots(rules);
+  const positions = draft.nodes.map(node => slots.findIndex(slot => slot.id === node.slotId));
+  const battles = Math.max(1, obligations.length);
+  if (draft.nodes.length < 1 + battles || positions.some((pos, i) => {
+    const timing = i === 0 ? "arrive" : i <= battles ? "cleared" : "exit";
+    return slots[pos]?.timing !== timing || (i > 0 && pos <= positions[i - 1]);
+  })) throw Error("按路线顺序安排首房起势、目标房战后，最后可选一个出口。");
   const basisIds = obligations.length ? obligations.flatMap(c => c.basisIds) : [rules.sourceIds[0]];
   const itemDefinitions: {key: string; templateId: string; fields: Record<string, string>}[] = [];
   const nodes = draft.nodes.map((node, index) => {
-    const actor = rules.departure.partyIds[node.companion];
-    if (!actor) throw Error("同行者编号超出当前队伍");
+    const numbers = Array.isArray(node.companion) ? node.companion : [node.companion];
+    const actorIds = [...new Set(numbers.map(n => rules.departure.partyIds[n]))];
+    if (actorIds.some(id => !id)) throw Error("同行者编号超出当前队伍");
     const objective = obligations.find(c => c.objectiveId === node.objectiveId);
     const itemKeys: string[] = [];
     if (objective) {
@@ -127,7 +147,7 @@ export function preparePlan(frame: ExpeditionFrame, raw: unknown) {
       }});
     } else if (node.objectiveId !== null || node.itemDescription !== null) throw Error("该目标未在本趟登记");
     return {
-      id: "node:" + index, slotId: node.slotId, actorIds: [actor], intent: node.intent,
+      id: "node:" + index, slotId: node.slotId, actorIds, intent: node.intent,
       basisIds: objective?.basisIds ?? [rules.sourceIds[0]], prerequisites: [], actionIds: [], itemKeys,
       link: objective ? {kind: "commission", role: "objective", eventId: objective.eventId, stepId: objective.stepId} : null,
       stop: "scene-end",

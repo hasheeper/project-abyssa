@@ -1,6 +1,6 @@
 # ABYSSA 迁移至 Koma Stage：架构总纲与分期实施规格（v1.4 内核优先）
 
-2026-12-30 更新。**本地 Stage 0.6.0 默认试玩为内容 30，第一章机制包为内容 31，均使用规则 4。** 2G-A 已完成现有玩法与同版回馆交接的功能验收。2G-B 接入自动日程、动态站位与恢复，同时按 CUT-10 撤下独立回忆战。[2G 执行清单](KOMA_STAGE_REMAINING_HANDOFF.md#2g--内容-29-与日度编排)
+2026-12-31 更新。**本地 Stage 0.6.0 默认试玩为内容 30，第一章机制包为内容 31，均使用规则 4。** 2G-A 已完成现有玩法与同版回馆交接的功能验收。2G-B 接入自动日程、动态站位与恢复，同时按 CUT-10 撤下独立回忆战。[2G 执行清单](KOMA_STAGE_REMAINING_HANDOFF.md#2g--内容-29-与日度编排)
 
 - **作品与设计**　`project-abyssa` 的 `main` 已到 `255affa`，线上旧静态版为 `v0.1.0-alpha.5`。玩法、叙事与演出按[项目最高宪法](../ABYSSA_CONSTITUTION.md)执行。
 - **当前实装**　宿主 `hasheeper/koma-stage` 基于 `4b2aeaf` 的开发树，Stage `0.6.0`、`@koma/protocol` `0.6.0`、Node 26、SQLite WAL。[原架构评审](../audits/2026-12-27-koma-stage-migration-review.md) · [当前状态](../DESIGN_DECISIONS_AND_CURRENT_STATUS.md) · [Stage 0 / 1 验收](../audits/2026-12-27-koma-stage-acceptance.md)
@@ -17,7 +17,7 @@
 
 **当前范围**　Stage 0 / 1 已完成基线与确定性玩法验收。2A～2D 已接入同步事务、主世界书、原生 Writer 预设、模型中心、日度安排、单激活演区、多轮双串行与单场事后分幕。已接入 `start / play / planDay` 和 `enterScene / openScene / respondScene / readScene / leaveScene`。授权后由宿主调度 `submitSceneSettlement`，内容 29 起由界面自动发出 `confirmSceneSettlement`，可走 `localSceneSettlement` 仅记程序事实。每日首次自由行动自动登记 `beginDayPlan`，允许 `skipDayPlan`。未成单时日志可补排。无匹配目标时直出，已登记、本趟匹配且尚未绑定的委托走规划。D5 事项终态、次日名额、分支交付及 GM 按需查证已通过专项。[作品入口](../../src/koma-app/server-entry.ts) · [实档复核](KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#七闭环复核) · [宿主源码基线](https://github.com/hasheeper/koma-stage/tree/4b2aeaf61ce88d93d601df1fef17911f8c746023)
 
-**准入决策（2026-12-27）**　默认试玩 30 沿用内容 28 的规则。独立包 31 另走[首章顺序](KOMA_STAGE_REMAINING_HANDOFF.md#第一章机制包--内容-31)。以下说明默认包。统一新档完成或跳过教学后直接开放巡守，同时关闭庄园首通。巡守符合条件的返程仍可给予准备礼和普通队员 Lv.2。实际接管凭据是玛丽埃塔归队和 Lv.3 成长的前置条件。内容 30 改由首通返馆剧情收束授予归队与往事解禁。Lv.3 还要求领取 Lv.2 后重新出征，并让该成员完成合格返程。验收使用同版本历史开局命令独立跑首通链，正式包只提供四个统一起点。详见[准入](../../src/game-core/session/ordinary-expeditions.ts)、[开局](../../src/game-core/session/game-start.ts)和[成长](../../src/game-core/session/d5-progress.ts)。
+**准入决策（2026-12-27）**　默认试玩 30 沿用内容 28 的规则。独立包 31 另走[首章顺序](KOMA_STAGE_REMAINING_HANDOFF.md#第一章机制包--内容-31)。以下说明默认包。统一新档完成或跳过教学后直接开放巡守，同时关闭庄园首通。巡守符合条件的返程仍可给予准备礼和普通队员 Lv.2。实际接管凭据是玛丽埃塔归队和 Lv.3 成长的前置条件。真实首通返馆剧情收束时通过 `chapterClaim` 授予归队资格。[事件 Step 1](CHAPTER_ONE_POLISH_PLAN.md#第一批补充--事件与主线骨架) 起，五人私人往事仅供 GM 查阅，后章按阶段与场合另判。Lv.3 还要求领取 Lv.2 后重新出征，并让该成员完成合格返程。验收使用同版本历史开局命令独立跑首通链，正式包只提供四个统一起点。详见[准入](../../src/game-core/session/ordinary-expeditions.ts)、[开局](../../src/game-core/session/game-start.ts)和[成长](../../src/game-core/session/d5-progress.ts)。
 
 ABYSSA 当前架构早已完成了最难的「规则与界面解耦」，但在浏览器单机架构下，被迫自己维护了一整套 IndexedDB 事务、池化压缩（8 MiB 限制）、浏览器 AES-GCM 密钥库、前端直连模型重试与后台任务宿主。迁移到 Koma Stage 后，**底层设施全部交由宿主统一承担，ABYSSA 只聚焦「玩法规则 + 1600×900 视觉表面 + 世界设定与演出」**。
 
@@ -97,7 +97,7 @@ flowchart LR
 | 字段域 | 职责 | 说明 |
 | --- | --- | --- |
 | `meta` | 规则进度序号、内容身份，姓名和开局版本由 campaign 持有 | 结合 `init.entryIntent` 与业务状态推导落点，禁止用宿主 revision 当 D5 序号 |
-| `campaign` | 游戏日与相位、小队资金 `G`、免费配给与战术库存、装备、角色成长与赠物、按进度常驻的货架与首访、首通返馆归队和往事解禁 | 内容 30 复用 `game-core/session` 类型与纯规则 |
+| `campaign` | 游戏日与相位、小队资金 `G`、免费配给与战术库存、装备、角色成长与赠物、按进度常驻的货架与首访、首通返馆授印和归队凭据 | 内容 30 复用 `game-core/session` 类型与纯规则 |
 | `run` | 复用 D5RunSnapshot，覆盖历史回忆战的 attempt、重试、撤回及活动远征（路线、队伍、带入补给、清层散金与入袋战利品、委托背包、房间推进、当前 `encounter` 与 RNG 状态、待结算终局候选 `pendingSettlement`） | 保留出征顺序和补给证据、RNG 与合法撤回栈。已绑定叙事的副本禁止撤回已读经历 |
 | `codex` | 敌人有效遭遇与击败事实索引（`entryId -> { stage, firstSeen, firstDefeated }`） | 由 `apply()` 在有效战斗/核心解除/撤销时同步维护，不再每次重放全量历史 |
 | `authoredLog` | 序章、首晨、四层教学、商店初见、成长事件等固定剧情的已读游标、真实选择与交易回执 | 用于投射「记忆手记」中的固定剧情条目（`tutorial-skip` 标记保持原合同） |

@@ -11,7 +11,7 @@ import type { D5StoryAdvanceChoice, D5UserChoiceTone } from "../../game-core/ses
 import { parseAirpOnlineCommand } from "../airp/gameplay";
 import { parseAirpDirectCommand } from "../airp-direct-gameplay/parse";
 import { parseDirectorCommand } from "../airp-director/parse";
-import { GAME_START_POINTS } from "../../game-core/session";
+import { GAME_START_POINTS, parseChapterEvent } from "../../game-core/session";
 import { parsePlayerName } from "../../game-core/contracts";
 
 export function parseD5Request(raw: unknown, internal = false, airpEnabled: boolean | 1 | 2 = false, onlineEnabled = false, directEnabled = false, directorEnabled = false): D5Request {
@@ -65,9 +65,11 @@ export function parseD5Request(raw: unknown, internal = false, airpEnabled: bool
     v.record(c, "command", ["type"]);
     command = { type };
   } else if (type === "select-game-start") {
-    v.record(c, "command", ["type", "startAt"], ["playerName", "openingFlowVersion"]);
+    v.record(c, "command", ["type", "startAt"], ["playerName", "openingFlowVersion", "bondVersion", "chapterVersion"]);
     command = {type, startAt: v.choice(c.startAt, GAME_START_POINTS, "startAt"),
       ...("playerName" in c ? {playerName: parsePlayerName(c.playerName)} : {}),
+      ...("chapterVersion" in c ? {chapterVersion: v.choice(c.chapterVersion, [1] as const, "chapterVersion")} : {}),
+      ...("bondVersion" in c ? {bondVersion: v.choice(c.bondVersion, [1] as const, "bondVersion")} : {}),
       ...("openingFlowVersion" in c ? {openingFlowVersion: v.choice(c.openingFlowVersion, [1] as const, "openingFlowVersion")} : {})};
   } else if (["begin-shop-visit", "advance-shop-visit", "appraise-shop-visit", "sell-shop-visit"].includes(type)) {
     command = parseShopVisitCommand(c);
@@ -99,6 +101,11 @@ export function parseD5Request(raw: unknown, internal = false, airpEnabled: bool
   } else if ((type === "begin-memory" || type === "inherit-memory")) {
     v.record(c, "command", ["type", "chapterId"]);
     command = { type, chapterId: v.id(c.chapterId, "chapterId") };
+  } else if (directorEnabled && (type === "chapter-read" || type === "chapter-effect")) {
+    command = parseChapterEvent(c);
+  } else if (type === "complete-bond" && directorEnabled) {
+    v.record(c, "command", ["type", "eventId", "decisionId"]);
+    command = {type, eventId: v.id(c.eventId, "eventId"), decisionId: v.id(c.decisionId, "decisionId")};
   } else if (type === "begin-story") {
     v.record(c, "command", ["type", "eventId", "basisId"]);
     command = { type, eventId: v.id(c.eventId, "eventId"), basisId: v.id(c.basisId, "basisId") };

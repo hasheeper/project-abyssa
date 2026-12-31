@@ -24,7 +24,7 @@ async function checkMansionArt(load, web) {
   return locations;
 }
 
-function visitPlan(blueprint, giverId, locationId, phase) {
+export function visitPlan(blueprint, giverId, locationId, phase) {
   const card = {
     id:'visit', title:'清点补给', form:'vignette', load:'focus', giverId, actorIds:[giverId], locationId,
     themeKey:'check-stock', themeDescription:'清点补给', synopsis:'核对清单。', motivation:'确认剩余数量。',
@@ -340,6 +340,11 @@ export async function checkDaily(ctx) {
   const am = app.apply(startState, 'commitDayPlan', both.mutation.payload, undefined, undefined, crypto.randomUUID());
   assert.equal(app.projectView(am.state).mansion.actorLocations.elora, 'greenhouse');
   const pm = app.apply(am.state, 'play', {type:'advance-phase'}, undefined, undefined, crypto.randomUUID());
+  const advance = state => app.apply(state, 'play', {type:'advance-phase'}, undefined, undefined, crypto.randomUUID()).state;
+  const dawn = advance(advance(advance(pm.state)));
+  assert.deepEqual(dawn.game.airpDirector.events.map(e => [e.status, e.closeReason]),
+    [['closed','expired'], ['closed','expired']]);
+  assert.equal(app.projectView(dawn).mansion.hasMeeting, false);
   const afternoon = app.projectView(pm.state).mansion;
   assert.equal(afternoon.actorLocations.elora, 'hall');
   assert.deepEqual(afternoon.entrances.map(e => e.actorId), ['norma']);
@@ -575,10 +580,12 @@ export async function checkDaily(ctx) {
   const privReview = {
     decisions: privProposal.entries.map(e => ({ entryId: e.id, verdict: 'new', reason: '新事件' })),
   };
-  const privLedger = new Ledger(db, app, info.release, sampleModels({
+  const privSamples = {
     ...samples,
-    gm: { ...samples.gm, 'plan-day:1': { tool: 'propose_day_plan', input: { blueprint: baseBlueprint, proposal: privProposal, review: privReview } } },
-  }));
+    gm: { ...samples.gm, 'plan-day:1': { tool: 'propose_day_plan', input: { blueprint: baseBlueprint, proposal: privProposal, review: privReview } },
+      'plan-day:2': {tool:'propose_day_plan', input:visitPlan(baseBlueprint, 'elora', 'plaza', 6)} },
+  };
+  const privLedger = new Ledger(db, app, info.release, sampleModels(privSamples));
   let privCur = privLedger.mount('privacy-2c', 'privacy-mount', startState);
   const pReq = (action, payload) => ({
     mountId: privCur.mountId, sessionId: privCur.sessionId, branchId: privCur.branchId,
@@ -586,15 +593,40 @@ export async function checkDaily(ctx) {
     action, payload, clientRequestId: crypto.randomUUID(),
   });
   privCur = (await privLedger.execute(pReq('planDay', {}))).snapshot;
-  // Advance 6 phases: phase 0 -> 4 triggers Marietta's consequential aftermath (playerKnows=false, knownBy=['marietta'] only!),
-  // wait: Elora's offer is phase 2..3 (published at phase 2, expires at phase 2+8=10!). At phase 4->6 (Day 2 dusk) Elora is at plaza again!
-  for (let i = 0; i < 6; i++) privCur = (await privLedger.execute(pReq('play', { type: 'advance-phase' }))).snapshot;
-  const privEloraEntrance = privCur.view.mansion.entrances.find(e => e.actorId === 'elora');
-  assert.ok(privEloraEntrance, 'Expected Elora offer reachable on Day 2 dusk after Marietta aftermath expired');
-  const privState = privLedger.readCheckpoint(privCur.checkpointId);
-  const missed = app.agent.projectContext(privState, pReq('planDay', {}), loreCatalog).daily;
+  // Both unopened invitations expire. Only Marietta knows her consequential aftermath.
+  for (let i = 0; i < 3; i++) privCur = (await privLedger.execute(pReq('play', { type: 'advance-phase' }))).snapshot;
+  const night = unpack(privLedger.readCheckpoint(privCur.checkpointId).game);
+  privCur = (await privLedger.execute(pReq('play', { type: 'advance-phase' }))).snapshot;
+  const nextMorning = privLedger.readCheckpoint(privCur.checkpointId);
+  const missed = app.agent.projectContext(nextMorning, pReq('planDay', {}), loreCatalog).daily;
   assert.ok(missed.playedLedger.some(row => row.themeDescription.includes(SECRET_GM_ONLY)));
   assert.equal(missed.followups.length, 0);
+  assert.deepEqual(missed.existingTasks, []);
+  assert.deepEqual(missed.reserves, []);
+  // Same slot and target, but from a curated card. Keep all shipped drafts disabled.
+  const {DAILY_AIRP_CATALOG: catalog} = await load('game-runtime/estate-context');
+  const {reduceDirectorCommit} = await load('game-application/airp-director/reducer');
+  const day2 = unpack(nextMorning.game);
+  const fixture = structuredClone(night.airpDirector);
+  const curated = fixture.events.find(e => e.card.form === 'sortie');
+  curated.origin = 'fixed';
+  const input = {head:day2.head, before:night.snapshot.campaign, after:day2.snapshot.campaign, facts:day2.facts,
+    group:day2.facts.slice(-1), run:null, retracted:[]};
+  const reserved = reduceDirectorCommit(catalog, night.narrative, fixture, input).director;
+  assert.equal(reserved.events.find(e => e.id === curated.id).status, 'reserve');
+  const {validateStagePlan} = await load('koma-app/daily');
+  const reissue = validateStagePlan({...day2, airpDirector:reserved}, {
+    version:1, day:2, reason:'再约', focus:{kind:'new', id:'reissue'},
+    entries:[{id:'reissue', fromPhase:6, throughPhase:6, basisIds:['opening:return'], source:{kind:'reserve',eventId:curated.id}}],
+  });
+  assert.deepEqual(reissue.entries[0].card, curated.card);
+  privCur = (await privLedger.execute(pReq('planDay', {}))).snapshot;
+  for (let i = 0; i < 2; i++) privCur = (await privLedger.execute(pReq('play', { type: 'advance-phase' }))).snapshot;
+  const privEloraEntrance = privCur.view.mansion.entrances.find(e => e.actorId === 'elora');
+  assert.ok(privEloraEntrance);
+  const privState = privLedger.readCheckpoint(privCur.checkpointId);
+  const visit = privState.game.airpDirector.events.find(e => e.id === privEloraEntrance.eventId);
+  privSamples.gm[visit.card.id] = samples.gm['ripple.elora.old-medicine-case'];
   const privVfs = [...app.agent.stateVfs(privState, {
     action: 'enterScene', payload: { eventId: privEloraEntrance.eventId, locationId: 'plaza' }, clientRequestId: 'vfs-priv',
   })];
@@ -714,13 +746,19 @@ export async function checkDaily(ctx) {
   assert.deepEqual(pending.budget.publishedIds, []);
   assert.deepEqual(pending.patrolTargets, []);
   assert.deepEqual(pending.playedLedger.map(row => row.status), ['accepted']);
-  // A different theme is still blocked by the unfinished focus, even with a fresh daily budget.
+  // Carrying the patrol blocks a second patrol, not a fresh day's focus vignette.
   const competing = visitPlan(baseBlueprint, 'elora', 'plaza', 6);
   const tool = app.agent.tools.propose_day_plan;
-  assert.equal(tool.execute(pendingState, competing, req('planDay', {})).rejected.path, 'director.load');
+  const nextVisit = tool.execute(pendingState, competing, req('planDay', {}));
+  assert.ok(nextVisit.value.accepted);
+  const booked = app.apply(pendingState, 'commitDayPlan', nextVisit.mutation.payload, undefined, undefined, crypto.randomUUID());
+  const published = advance(advance(booked.state));
+  assert.ok(app.projectView(published).mansion.entrances.some(e => e.form === 'vignette'));
+  assert.equal(published.game.airpDirector.budgets.find(b => b.day === 2).focusIds.length, 1);
+  assert.ok(registeredPatrol(published.game.airpDirector.events.find(e => e.id === eventId)));
   competing.proposal.entries[0].source.card.themeKey = baseProposal.entries[0].source.card.themeKey;
   assert.equal(tool.execute(pendingState, competing, req('planDay', {})).rejected.path, 'director.theme');
-  // Attempting to re-propose the same Elora card on Day 2 must be rejected (occupied theme + existing focus)!
+  // Attempting to re-propose the same Elora card on Day 2 must be rejected.
   const day2RepeatLedger = new Ledger(db, app, info.release, sampleModels({
     ...samples,
     gm: {

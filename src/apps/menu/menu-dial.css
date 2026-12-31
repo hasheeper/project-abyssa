@@ -30,6 +30,7 @@
 }
 .menu-dial__label-reveal { display: block; overflow: hidden; padding-block: 3px; margin-block: -3px; }
 .menu-dial__label-text { display: block; }
+.menu-dial__appraisal { font-size: 16px; line-height: 1.4; letter-spacing: .08em; color: #ffe4a5; }
 .menu-dial__rings { fill: none; stroke: #6b8280; opacity: .58; }
 .menu-dial__rings circle:nth-of-type(1) { stroke-width: 7; }
 .menu-dial__rings circle:nth-of-type(2) { stroke-width: 3; }

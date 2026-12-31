@@ -85,7 +85,8 @@ export function createCharacterArchiveQuery(registry: CatalogRegistry) {
             : record.snapshot.campaign.progress;
           const config =
             member?.config ?? resolveDemoCharacter(c, progress, ch.id);
-          const growth = Object.values(c.growth).find(
+          const bondVersion = record.schemaVersion === 4 && record.snapshot.campaign.bondVersion;
+          const growth = bondVersion && config.level >= 2 ? undefined : Object.values(c.growth).find(
             (g) => g.ownerId === ch.id && g.level === config.level + 1,
           );
           const next = growth
@@ -134,6 +135,7 @@ export function createCharacterArchiveQuery(registry: CatalogRegistry) {
               : null,
             next,
             growth: growth ?? null,
+            ...(bondVersion && {bondVersion, chapterAnchors: !!record.snapshot.campaign.chapterStory}),
             teamLevel3Ids: progress.appliedGrowthIds
               .filter((id) => c.growth[id].level === 3)
               .map((id) => c.growth[id].ownerId),

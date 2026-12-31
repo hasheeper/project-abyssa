@@ -80,16 +80,27 @@ const staticLayersAfterVoice = [
   marker("chat_history", "对话历史"),
 ];
 
-export const format = [
+const cueFormat = [
   '全文使用简体中文，不写外语。每幕一行，可多幕交错：',
   '- 旁白只写 <cue speaker="narrator"/>简体中文旁白（绝不加 emotion 属性）。',
   '- 玩家角色台词写 <cue speaker="kael"/>「简体中文台词」（无立绘、绝不加 emotion 属性；在玩家定好的方向内可自然接 1～2 句短话，不替玩家作重大决定）。',
   '- 在场伙伴台词写 <cue speaker="角色ID" emotion="差分ID"/>「简体中文台词」（保留「」引号，不夹动作括号）。',
+].join("\n");
+
+export const format = [
+  cueFormat,
   '末尾附 2～3 条选项，每条各占一行且均以 <choice/> 开头（例：<choice/>「简短口语台词」 或 <choice/>简短举动意图；不要只写一行 <choice/> 再换行列表）。紧扣本轮刚落下的台词、画面与眼前事物，所有选项均须在当前房间原地接演，严禁给出跨地点转场选项。单条 6～18 字，方向体现真正不同立场，避免同义改写、水选项、重复上轮或清一色折中；候选均未发生，正式接单与交付由玩家另行确认。',
   '眼前小事告一段落、没有未完动作时可附 <suggest_close/>，仍给有戏可接的延伸选项，不用散场客套凑数。最后单独一行 <end/>。',
 ].join("\n");
 
-function buildTwoStepCot(askGM = false) {
+export function encounterFormat(reply: boolean) {
+  return [cueFormat, reply
+    ? '只写 2～4 幕，接住玩家刚才的言行，让在场同伴回应后收住，不再给选项。'
+    : '正文后写三组互斥分支。每组先单独写一行 <choice/>简短言行（6～18 字），紧跟 1～2 行同样的 <cue .../>，写在场同伴对这一项的回应。三项各有不同立场，彼此独立，均未发生。',
+    '最后单独一行 <end/>。'].join("\n");
+}
+
+function buildTwoStepCot(askGM = false, ending?: string) {
   const askHint = askGM
     ? "\n<!-- 仅当缺少决定此刻接话的关键往事时，提前闭合 </planning> 只交 <ask_gm>待核实问题</ask_gm>。 -->\n"
     : "";
@@ -117,18 +128,21 @@ ${askHint}
 -------------------- [END LOOP] --------------------
 
 【选项与协议锁】
-- 紧扣本轮尾幕定 2～3 个不同立场的原地选项（6～18 字，避免全员折中或跨地转场）；告一段落时附 <suggest_close/>。
+- ${ending ?? "紧扣本轮尾幕定 2～3 个不同立场的原地选项（6～18 字，避免全员折中或跨地转场）；告一段落时附 <suggest_close/>。"}
 - 纯简体中文，旁白与 kael 不标 emotion，在场伙伴各自独立延续差分。
 </planning>`;
 }
 
-export function mansionPreset(mode: SceneMode, turn: number, playerName = "凯尔", askGM = false): NativePreset {
+export function mansionPreset(mode: SceneMode, turn: number, playerName = "凯尔", askGM = false, expedition = false): NativePreset {
   const considerClose = turn > 3;
   const anchors = {
     offer: "<depth_anchor>本轮指定 offer。贴合简报定好的主角在场处境与核心钩子自然起幕，适时用 <cue speaker=\"kael\"/> 让主角融入对话，按演出格式给出 2～3 个不同走向的选项。</depth_anchor>",
     continue: `<depth_anchor>本轮指定 continue。承接玩家刚才的行动并写出新变化，保持人物态度与物理细节连贯；玩家另起话题就自然跟过去，按演出格式给出选项。${considerClose ? '眼前小事已接住、没有新方向时附 <suggest_close/>（仍给有戏可接的延伸选项）。' : ''}</depth_anchor>`,
     free_text: "<depth_anchor>本轮指定 free_text。充分尊重玩家的自由输入与主动权，完整承接新动作或话题并自然推进（超出当前房间或已知事实时按常理自然回应）；除非玩家明确告别，否则不抢着收尾。按演出格式给出选项。</depth_anchor>",
   };
+  const ending = expedition ? mode === "offer"
+    ? "只演这一处见闻。正文后三项言行，每项紧跟 1～2 幕同伴回应，彼此独立。"
+    : "承接这句言行，用 2～4 幕自然收尾，交还探索，不再出选项。" : undefined;
   const suffix = { kind: "user_suffix" } as const;
   return {
     schemaVersion: 1, presetId: writerPresetId, codecRef: "abyssa-cues-v1",
@@ -138,8 +152,8 @@ export function mansionPreset(mode: SceneMode, turn: number, playerName = "凯�
       ...staticLayersBeforeVoice,
       voiceLayer(playerName),
       ...staticLayersAfterVoice,
-      { id: "direction", title: "本轮尾锚", kind: "text", role: "user", placement: suffix, text: anchors[mode] },
-      { id: "twoStepCot", title: "两步思维链（法语思考 + 幕前直觉锚点）", kind: "text", role: "user", placement: suffix, text: buildTwoStepCot(askGM) },
+      { id: "direction", title: "本轮尾锚", kind: "text", role: "user", placement: suffix, text: ending ?? anchors[mode] },
+      { id: "twoStepCot", title: "两步思维链（法语思考 + 幕前直觉锚点）", kind: "text", role: "user", placement: suffix, text: buildTwoStepCot(askGM, ending) },
     ],
   };
 }

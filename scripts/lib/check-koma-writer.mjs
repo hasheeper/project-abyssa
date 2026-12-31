@@ -79,15 +79,14 @@ export async function checkLore(directory, extension, sceneLore) {
   assert.ok(active({context: '小队资金和公款'}).includes('abyssa-core/economy'));
   assert.ok(!active({context: '玛丽埃塔递来一本账本'}).includes('abyssa-core/abyssal-court'));
   assert.ok(active({context: '王庭四席'}).includes('abyssa-reference/seats'));
-  const privateLights = ['elora-past','marietta-past','abyssa-past'].map(entryId => ({bookId:'abyssa-core',entryId,turn:1}));
-  const secrets = actorIds => active({actorIds, lights:privateLights}).filter(id => id.endsWith('-past'));
-  assert.deepEqual(secrets(['elora']), ['abyssa-core/elora-past']);
-  assert.deepEqual(secrets(['elora','norma']), []);
-  assert.deepEqual(secrets(['abyssa']), []);
-  assert.deepEqual(secrets(['marietta']), []);
-  const revealed = {actorIds:['marietta'], manorMemory:true, lights:privateLights};
-  assert.ok(active(revealed).includes('abyssa-core/marietta-past'));
-  assert.ok(!active({...revealed, actorIds:['marietta','elora']}).includes('abyssa-core/marietta-past'));
+  const cast = ['elora','eustice','norma','kororo','marietta','abyssa'];
+  const privateLights = cast.map(id => ({bookId:'abyssa-core',entryId:id+'-past',turn:1}));
+  for (const id of cast) {
+    for (const task of ['offer','expedition']) {
+      const old = {actorIds:[id], task, manorMemory:true, lights:privateLights, inherited:privateLights};
+      assert.deepEqual(active(old).filter(key => key.endsWith('-past')), []);
+    }
+  }
   const publicLore = sceneLore(catalog, {...scope, actorIds:['marietta','abyssa','elora'],
     context:'伪典圣战、王庭四席、教廷、人类诸国与机密档案', inherited:privateLights});
   assert.doesNotMatch(JSON.stringify(publicLore), /流民聚落|守护空宅|渊潮考|西岸事务|深淵のイド/);

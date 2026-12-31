@@ -1,5 +1,7 @@
 import type { StateNode } from "@koma/protocol/state-vfs";
 import { airpPhaseIndex, chapterProgress, directorDay } from "../game-core/session";
+import { sofaEvidence } from "../game-application/airp-director/context";
+import { storyHorizon } from "./story-horizon";
 import type { D5GameRecord } from "../game-application";
 import { airpEligible } from "../game-application/versions/airp-boundary";
 import { registeredPatrol } from "../game-application/airp-director/commissions";
@@ -62,7 +64,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
     ? { roomId: facilities.construction.roomId, fromLevel: facilities.construction.fromLevel, toLevel: facilities.construction.toLevel, readyAt: facilities.construction.readyAt }
     : null;
 
-  const events = director?.events ?? [];
+  const events = director?.events.filter(e => e.origin !== "cognition") ?? [];
   const publicEvents = events.filter(ongoingDirectorEvent);
   const questItems = (director?.questItems ?? []).map(q => ({
     instanceId: q.item.instanceId,
@@ -190,7 +192,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           progress: campaign.progress,
           giftGrantId: campaign.giftGrantId ?? null,
           chapterCompletion: campaign.chapterCompletion ?? null,
-          ...(chapter && {chapter}),
+          ...(chapter && {chapter, storyHorizon: storyHorizon(record, presentNpcs)}),
         }),
       },
       writer: {
@@ -424,10 +426,13 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
 
   // Merge directorCtx.memories (which includes authored opening:departure / opening:return & shared memories)
   // with persisted director.memories, deduplicated by id so Writer never misses opening history.
+  const privateSofa = presentNpcs.length === 1 && presentNpcs[0] === "abyssa";
+  const privateFacts = sofaEvidence(director);
   const allDirectorMemories = (() => {
     const merged = new Map<string, { id: string; phase: number; knownBy: readonly string[]; text: string }>();
     for (const m of directorCtx?.memories ?? []) merged.set(m.id, m);
     for (const m of director?.memories ?? []) {
+      if (!privateSofa && m.evidenceIds.some(id => privateFacts.has(id))) continue;
       if (!merged.has(m.id)) merged.set(m.id, m);
     }
     return [...merged.values()];
@@ -439,8 +444,10 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
   for (const actorId of narrativeActorIds) {
     const actorState = mergedActorState(actorId);
     const affinity = mergedAffinity(actorId);
+    const imprints = privateSofa && actorId === "abyssa" ? director?.imprints : undefined;
     const memories = allDirectorMemories.filter(m => m.knownBy.includes(actorId));
-    const threads = stageOpenThreads.filter(t => t.knownBy.includes(actorId));
+    const threads = stageOpenThreads.filter(t => t.knownBy.includes(actorId) &&
+      (privateSofa || !t.scope.eventId?.startsWith("cognition:")));
     const isPresent = presentSet.has(actorId);
     // The host owns archived episodes. Current read paragraphs belong only in chat_history.
     const shared = memories.filter(m => {
@@ -483,6 +490,7 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
           name: directorActorNames[actorId] ?? actorId,
           affinity,
           state: actorState,
+          ...(imprints && {imprints}),
           memories,
           openThreads: threads,
         }),
@@ -491,10 +499,11 @@ export function projectAbyssaVfs(record: D5GameRecord, scene?: ActiveSceneScope 
         0: () => isPresent ? `${directorActorNames[actorId] ?? actorId}` : undefined,
         1: () => {
           if (!isPresent) return undefined;
-          if (!shared.length && !visibleThreads.length) return undefined;
+          if (!shared.length && !visibleThreads.length && !imprints) return undefined;
           return {
             actorId,
             name: directorActorNames[actorId] ?? actorId,
+            ...(imprints && {imprints}),
             ...(shared.length ? { sharedMemories: shared.slice(-6).map(m => ({ id: m.id, text: m.text })) } : {}),
             ...(visibleThreads.length ? { openThreads: visibleThreads.slice(-4).map(t => ({ id: t.id, text: t.text })) } : {}),
           };

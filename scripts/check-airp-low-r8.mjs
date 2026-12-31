@@ -9,7 +9,10 @@ try {
   const { compileLowFrame } = await vite.ssrLoadModule('/src/game-application/airp-low/native.ts');
   const { lowR8Source } = await vite.ssrLoadModule('/src/content/presentation/airp/low-r8-source.ts');
   const scene = await read('scene.json'), original = await read('request.json');
-  const frame = compileLowFrame(lowR8Source, { id: 'frozen-parity', actors: scene.actors, player: scene.player, scenario: scene.scenario, userInput: scene.userInput }, false);
+  const briefs = new Map((await read('context/absent-briefs.json')).map(({id, text}) => [id, text]));
+  const frozen = {...lowR8Source, sources: lowR8Source.sources.map(source =>
+    briefs.has(source.id) ? {...source, brief: briefs.get(source.id)} : source)};
+  const frame = compileLowFrame(frozen, { id: 'frozen-parity', actors: scene.actors, player: scene.player, scenario: scene.scenario, userInput: scene.userInput }, false);
   const hash = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
   const messageBytes = messages => messages.map(m => [m.role, m.content]);
   assert.equal(hash(messageBytes(frame.messages)), hash(messageBytes(original.messages)), 'r8 compiled messages differ from the frozen baseline; no full-preset error dump');

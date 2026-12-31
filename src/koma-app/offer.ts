@@ -1,9 +1,10 @@
 import { z, zoneInjection, zoneState, type Json, type PlayerMessage } from "@koma/protocol";
-import { airpPhaseIndex, directorActorLocation, directorDay } from "../game-core/session";
+import { airpPhaseIndex, directorActorLocation, directorDay, medicineReward } from "../game-core/session";
 import type { D5GameRecord } from "../game-application";
 import { airpEligible } from "../game-application/versions/airp-boundary";
 import { registeredPatrol } from "../game-application/airp-director/commissions";
 import type { DirectorEvent, DirectorPlanningContext } from "../game-application/airp-director/contracts";
+import { finalQuestion, medicineCase, privateProfile } from "../game-application/airp-director/chapter";
 import { canFinishStageScene, onSiteAction } from "../game-application/airp-director/stage-progress";
 import { directorEntrance, directorEventSceneId, projectDirectorScene } from "../game-application/airp-director/context";
 import { directorReplyBriefV20 } from "../game-application/airp-director/event-brief-v20";
@@ -14,6 +15,7 @@ import { catalog } from "./catalog";
 import { currentActorLocations, dailyWeather, canPlanToday, dailyModelSamples, effectiveDirectorContext, effectiveDirectorState } from "./daily";
 import type { PendingSceneSettlement } from "./settlement";
 import { performance, type Offer } from "./writer";
+import { witnessedEncounters } from "./encounter";
 
 export const offerRequest = z.strictObject({eventId: z.string().min(1), locationId: z.string().min(1)});
 export const delivery = offerRequest.extend({value: performance}).strict();
@@ -37,6 +39,7 @@ export const sceneTurnRecord = z.strictObject({
   floorId: z.string().min(1),
   mode: z.enum(["offer", "continue", "free_text"]),
   lane: z.enum(["agent", "direct_writer"]),
+  authored: z.literal(true).optional(),
   playerInput: z.string().optional(),
   playerOrigin: z.enum(["option", "free_text"]).optional(),
   value: performance,
@@ -177,6 +180,10 @@ export const direction: Record<string, string> = {
   motivation: "通过当事人的言行带出她提出请求的缘由。",
 };
 
+function sceneForm(event: DirectorEvent) {
+  return event.origin === "bond" || event.origin === "cognition" ? event.origin : event.card.form;
+}
+
 function playable(event: DirectorEvent) {
   return (event.status === "offered" && event.role === "offer") ||
     (event.status === "waiting-action" && event.role === "action" && event.actionPhase === null) ||
@@ -190,6 +197,8 @@ function sceneChoices(event: DirectorEvent) {
 }
 
 function finishLabel(event: DirectorEvent) {
+  if (event.origin === "cognition") return "记下这次回答";
+  if (event.origin === "bond") return "完成羁绊突破";
   if (event.role === "feedback") return "确认反馈";
   if (event.role === "result") return "确认结果";
   return "结束这段日常";
@@ -224,28 +233,55 @@ export function sceneDecision(event: DirectorEvent, input: z.infer<typeof leaveS
 /** Only participants in a read encounter may quote it. The client supplies no run or item data. */
 function homeSituation(record: D5GameRecord, event: DirectorEvent, actorIds: string[]) {
   const binding = event.binding;
-  if (event.role === "result" && event.delivery?.status === "confirmed") {
-    const item = record.airpDirector?.questItems?.find(row => row.item.instanceId === event.delivery?.itemInstanceId);
-    return { delivery: "已由玩家交付，承接收件后的反应", item: item?.item.label };
-  }
-  if (event.role !== "feedback" || !binding) return;
-  const terminal = record.snapshot.campaign.settlements.find(t => t.runId === binding.runId);
+  const confirmed = event.role === "result" && event.delivery?.status === "confirmed";
+  const runId = confirmed ? event.delivery?.runId : event.role === "feedback" ? binding?.runId : undefined;
+  if (!runId) return;
+  const item = record.airpDirector?.questItems?.find(row => row.item.instanceId === event.delivery?.itemInstanceId);
+  const terminal = record.snapshot.campaign.settlements.find(t => t.runId === runId);
   if (!terminal) throw Error("本次巡守尚未结算");
-  const plan = record.airpGame?.gm.jobs.find(j => j.frames[0].departure.runId === binding.runId);
+  const plan = record.airpGame?.gm.jobs.find(j => j.frames[0].departure.runId === runId);
   const jobs = plan && record.airpGame?.nodes[plan.id]?.jobs;
-  const witnessed = jobs?.flatMap(job => {
-    if (!job.text || !job.reads.length || !actorIds.every(id => job.node.actorIds.includes(id))) return [];
-    return [{ source: job.id, knownBy: ["kael", ...job.node.actorIds],
-      lines: job.text.lines.slice(0, job.reads.length).filter(line => line.speaker !== "narrator")
-        .map(({speaker, text}) => ({speaker, text})) }];
-  });
-  const cleared = record.facts.some(f => f.kind === "journey" && f.runRef?.id === binding.runId &&
+  const witnessed = jobs && witnessedEncounters(jobs, actorIds);
+  const cleared = !!item || !!binding && record.facts.some(f => f.kind === "journey" && f.runRef?.id === runId &&
     event.evidenceIds.includes(f.id) && !record.retractedFactIds.includes(f.id) &&
     f.payload.events.some(row => row.type === "room-completed" && (row.payload as {roomId?: string}).roomId === binding.roomId));
   return {
     route: terminal.routeId, party: terminal.partyIds, outcome: terminal.outcome, deepestLayer: terminal.deepestLayer,
     targetCleared: cleared, witnessed,
-    delivery: event.delivery ? "目标在玩家手中，等待玩家另行交付" : "未带回目标，仍可重试",
+    perspective: actorIds.map(id => ({id, role: terminal.partyIds.includes(id) ? "随队，只回引亲历对白" : "留守，只知返程结果与当面交接"})),
+    ...(item && {item: item.item.label}),
+    delivery: confirmed ? "已由玩家交付，同场承接这趟返程和收件反应。" :
+      event.delivery ? "目标在玩家手中，等待玩家另行交付" : "未带回目标，仍可重试",
+  };
+}
+
+/** Use one real shared experience. The current scene already has its own history. */
+function bondSituation(record: D5GameRecord, event: DirectorEvent) {
+  const {giverId, synopsis, motivation} = event.card;
+  let memory;
+  for (const fact of [...record.facts].reverse()) {
+    if (record.retractedFactIds.includes(fact.id)) continue;
+    if (fact.kind === "progression" && fact.payload.type === "expedition-settled") {
+      const {terminal} = fact.payload;
+      if (terminal.routeId === catalog.data.tutorial?.routeId || !terminal.partyIds.includes(giverId)) continue;
+      const route = terminal.routeId === "tide-reef.ordinary" ? "潮声溶洞"
+        : terminal.routeId === catalog.data.manor?.firstClearRouteId ? "旧庄园首战" : "旧庄园巡守";
+      memory = {day: fact.worldTime.day, route, outcome: terminal.outcome};
+      break;
+    }
+    if (fact.kind !== "airp-director") continue;
+    const command = fact.payload.command;
+    if (command.type === "airp-director-stage-read" && command.eventId !== event.id && command.actorIds.includes(giverId)) {
+      memory = {day: fact.worldTime.day, lines: command.lines.slice(-2)};
+      break;
+    }
+  }
+  if (giverId === "marietta" && !memory && record.snapshot.campaign.giftGrantId) memory = {shared: "亲手交过整备赠礼"};
+  if (giverId !== "norma") return {synopsis, motivation, memory,
+    anchor: "两人独处。取确有其事的一件小事作引，首轮停在玩家可以点破的地方。回应后顺着实际选择推进，不替玩家表态。只演眼前的破例，私史留白。"};
+  return {
+    synopsis, motivation, memory,
+    anchor: "诺玛和凯尔独处。从共同经历挑一件小事作引子，垫钱的细节在本场揭开。首轮给玩家留出点破漏账、连糖一起批、多推过银币的机会。按实际回应演，不代玩家作决定。让诺玛发现自己的照应也有人惦记。她兜帽铁环轻响，咬碎糖，顺势把大小姐和小神官搞不定的麻烦划进自己地盘，下次进城的棒棒糖得 BOSS 去挑。保留兜帽，不揭私史。银币只入戏。",
   };
 }
 
@@ -260,6 +296,7 @@ export function projectOffer(
   const state = effectiveDirectorState(record);
   const event = state?.events.find(item => item.id === eventId);
   const sceneId = event ? directorEventSceneId(event) : "";
+  if (event?.origin === "cognition" && !record.airpDirector?.reefReading) throw Error("先完成首趟返馆");
   if (!state || !event || !playable(event) || state.reading ||
       event.dialogueTurn || (!options.allowRead && event.readSceneIds.includes(sceneId)) ||
       record.snapshot.run || pendingHomeBoundary(record)) throw Error("当前没有可演出的邀约");
@@ -272,7 +309,11 @@ export function projectOffer(
   const {actorIds} = scene;
   const {eventBrief} = directorReplyBriefV20(scene);
   const action = event.card.actions[event.actionIndex];
-  const situation = event.role === "offer" ? {
+  const situation = event.origin === "cognition" ? {
+    observed: event.card.synopsis, question: event.card.motivation,
+    when: directorDay(event.fromPhase) === campaign.clock.day ? "今天的见闻" : "第" + directorDay(event.fromPhase) + "日看到的事，今天想起来才问。",
+    anchor: "沙发独处。首轮让艾比希斯把这个问题问出口，给玩家不同的真实答法。回应轮接住他的原话，把理解试用在眼前的小事上。别替他答，别给答案评好坏。",
+  } : event.origin === "bond" ? bondSituation(record, event) : event.role === "offer" ? {
     synopsis: eventBrief.synopsis, motivation: eventBrief.motivation,
     ...("request" in eventBrief && {request: eventBrief.request, constraints: eventBrief.constraints}),
   } : {
@@ -282,11 +323,13 @@ export function projectOffer(
   };
   const { day, phase } = campaign.clock;
   const cast = [scene.playerName, ...actorIds.map(id => directorActorNames[id])];
-  const intent = `第${day}日${phaseNames[phase]}，${journalLocation(locationId) ?? locationId}。${cast.join("、")}在场。`;
+  const place = event.origin === "cognition" ? "客厅沙发" : journalLocation(locationId) ?? locationId;
+  const intent = `第${day}日${phaseNames[phase]}，${place}。${cast.join("、")}在场。`;
   return {
     eventId, sceneId, locationId, actorIds, playerName: scene.playerName,
-    cardId: scene.card.id, role: scene.role, form: scene.card.form, title: scene.card.title, intent, situation: JSON.stringify(situation),
-    ...(canFinishStageScene(event) && {homeStep: event.actionOutcome === "failed" ? "failed" : event.role}),
+    cardId: scene.card.id, role: scene.role, form: sceneForm(event), title: scene.card.title, intent, situation: JSON.stringify(campaign.chapterStory && medicineCase(event)
+      ? {...situation, reward: "交还空药箱并结案后小队领取 " + medicineReward + " G。"} : situation),
+    ...(canFinishStageScene(event) && {homeStep: privateProfile(event) ?? (event.actionOutcome === "failed" ? "failed" : event.role)}),
     ...(action?.kind === "patrol" && { objectiveId: action.objectiveId }),
     choices: sceneChoices(event).map(c => ({id: c.id, label: c.label})),
   };
@@ -294,7 +337,7 @@ export function projectOffer(
 
 export function describeScenePlayer(zone: AbyssaZone | null | undefined, record: D5GameRecord | null, action: string, payload: Json): PlayerMessage | undefined {
   if (!zone || !record) return undefined;
-  if (action === "respondScene") {
+  if (action === "respondScene" || action === "localSofaTurn") {
     const parsed = respondSceneRequest.safeParse(payload);
     if (!parsed.success || parsed.data.eventId !== zone.eventId) return undefined;
     if (parsed.data.kind === "free_text") {
@@ -333,6 +376,52 @@ function nextMeeting(event: DirectorEvent, context: DirectorPlanningContext) {
   return { actorId, place, hint, waiting: waitUntil > phase, deferred: event.deferredUntil > phase };
 }
 
+// Ordinary isolated Writer calls occupy the branch queue. Derive greetings from this return
+// so changing the phase, departing again or switching branches cannot publish a stale reply.
+function returnGreetings(record: D5GameRecord, residents: string[], phase: number) {
+  const greetings: Record<string, string> = {};
+  if (record.snapshot.run) return greetings;
+  const last = record.snapshot.campaign.settlements.at(-1);
+  if (!last) return greetings;
+  const fact = record.facts.find(f => f.kind === "progression" && f.payload.type === "expedition-settled" &&
+    f.payload.terminal.id === last.id && !record.retractedFactIds.includes(f.id));
+  if (fact?.kind !== "progression" || fact.payload.type !== "expedition-settled" ||
+      airpPhaseIndex(fact.worldTime.day, fact.worldTime.phase) + 1 !== phase) return greetings;
+  const {terminal} = fact.payload;
+  if (terminal.routeId === catalog.data.tutorial?.routeId) return greetings;
+  const atHome: Record<string, string> = {
+    abyssa: terminal.outcome === "wipe" ? "你身上都是泥。坐这边，这张椅子已经脏了。" : "你回来了。坐这里，我刚才把你的位子占了。",
+    marietta: terminal.outcome === "extracted" ? "比预计的早些。茶还在炉上，请稍候。" : "欢迎回来。外衣给我，靴子就放在门边吧。",
+    norma: "回来啦？快给我讲讲，路上碰着什么好玩的了？",
+    eustice: "人都到齐了？好，我去把门闩上。",
+    elora: "回来啦，先让我看看你的手，有没有擦破？",
+    kororo: "唔……我还以为是风把门吹开了呢。",
+    tibby: "哎呀，熟客回来了，肯让我先瞧一眼你的行囊吗？",
+  };
+  const together: Record<string, [string, string, string]> = {
+    norma: ["走到底了！我得找个地方把靴子里的沙倒出来。", "剩下那段路，下回换我带头！", "嘶……今天这跟头，我可记住了。"],
+    eustice: ["这趟走完了，我去把剑擦干净。", "收队的时机正好，趁现在把装备整一整。", "下回我守前面，别再跟丢了。"],
+    elora: ["总算走到底了，坐一会儿再拆行囊吧。", "早点回来也好，我还想再检查一遍药囊。", "你先坐下，我去拿干净的绷带。"],
+    kororo: ["一口气走到头……现在可以睡了吧。", "今天就走到这儿，剩下的路又不会跑。", "唔……让我在这儿缓一会儿。"],
+    marietta: ["一路辛苦了。请把行囊交给我。", "余下的路，下次再一道走吧。", "先休息，东西等明天再收拾。"],
+  };
+  const hurt: Record<string, string> = {
+    norma: "先别碰我那条腿……嘶，搭把手。",
+    eustice: "我自己能走。慢些就好。",
+    elora: "我先给自己包一下，药囊递给我好吗？",
+    kororo: "扶我一下……今天的楼梯怎么这么长。",
+    marietta: "能借一下您的手臂吗？到门口就好。",
+  };
+  const outcome = terminal.outcome === "cleared" ? 0 : terminal.outcome === "extracted" ? 1 : 2;
+  const {party} = fact.payload.finalRun.run;
+  for (const id of residents) {
+    const member = party.find(actor => actor.id === id);
+    const line = !member ? atHome[id] : member.hp === 0 && terminal.outcome !== "wipe" ? hurt[id] : together[id]?.[outcome];
+    if (line) greetings[id] = line;
+  }
+  return greetings;
+}
+
 /** Public, player-visible mansion overview for Surface. Never exposes unpublished plans or GM secrets. */
 export function projectMansionView(
   record: D5GameRecord,
@@ -347,7 +436,7 @@ export function projectMansionView(
   const context = effectiveDirectorContext(record);
   const availableActorIds = context ? [...context.world.availableActorIds] : [...campaign.availableCharacterIds];
   const actorLocations = currentActorLocations(context);
-  const entrances = state && context ? state.events.flatMap(event => {
+  const available = state && context ? state.events.flatMap(event => {
     const entrance = directorEntrance(event, context);
     if (!entrance) return [];
     const registered = registeredPatrol(event);
@@ -358,7 +447,7 @@ export function projectMansionView(
       actorId: entrance.actorId,
       locationId: entrance.locationId,
       title: event.card.title,
-      form: event.card.form,
+      form: sceneForm(event),
       status: event.status,
       role: event.role,
       actionPhase: event.actionPhase,
@@ -369,6 +458,11 @@ export function projectMansionView(
       canOpenOffer: playable(event) && !pendingSettlement && (!zone || zone.eventId === event.id),
     }];
   }) : [];
+  const entrances = available.filter(e => e.form !== "cognition");
+  const sofa = record.airpDirector?.reefReading ? available.filter(e => e.form === "cognition").map(e => ({
+    ...e, required: e.eventId === "cognition:" + finalQuestion,
+  })).sort((a, b) => Number(b.required) - Number(a.required)) : [];
+  const imprints = state?.imprints ?? [];
   const today = state?.days.find(d => d.day === day);
   const morningNote = state?.events.some(e => e.status === "planned" && today?.morningNote?.includes(e.card.title))
     ? undefined : today?.morningNote;
@@ -380,10 +474,11 @@ export function projectMansionView(
     if (directorDay(meeting.phase) === day) activityPhases.add(meeting.phase);
   }
   const tasks = state && context ? state.events
-    .filter(e => e.publishedPhase !== null && e.status !== "reserve" && e.status !== "cancelled")
+    .filter(e => e.origin !== "cognition" && e.publishedPhase !== null && e.status !== "reserve" && e.status !== "cancelled")
     .map(e => ({
       eventId: e.id, title: e.card.title, status: e.status, role: e.role, closeReason: e.closeReason,
-      giverId: e.card.giverId, form: e.card.form,
+      giverId: e.card.giverId, form: sceneForm(e),
+      reward: campaign.chapterStory && medicineCase(e) ? medicineReward : undefined,
       meeting: e.endedPhase === null && !registeredPatrol(e) ? nextMeeting(e, context) : null,
     })) : [];
   const blocked = !!zone || !!pendingSettlement;
@@ -400,8 +495,9 @@ export function projectMansionView(
     hasRequiredStory: !!context?.world.requiredStoryIds.length,
     canPlanDay: canPlanToday(record, blocked),
     availableActorIds,
+    greetings: returnGreetings(record, availableActorIds, phaseIndex),
     actorLocations,
-    entrances,
+    entrances, sofa, imprints, tier: imprints.length >= 2 ? 1 : 0,
     tasks,
   };
 }
@@ -422,10 +518,10 @@ export function projectSceneView(record: D5GameRecord, zone: AbyssaZone) {
     zoneTurn: zone.ref.zoneTurn,
     eventId: zone.eventId,
     title: event.card.title,
-    form: event.card.form,
+    form: sceneForm(event),
     role: event.role,
     onSite: !!onSiteAction(event),
-    canFinish: turnReadComplete && canFinishStageScene(event),
+    canFinish: turnReadComplete && canFinishStageScene(event) && (!privateProfile(event) || zone.turns.length >= 2),
     finishLabel: finishLabel(event),
     locationId: zone.locationId,
     phase: phaseIndex,
@@ -433,7 +529,8 @@ export function projectSceneView(record: D5GameRecord, zone: AbyssaZone) {
     paused: zone.paused,
     reachable,
     awaitingOpening: zone.ref.zoneTurn === 0,
-    canContinue: !zone.paused && reachable && turnReadComplete && zone.turns.length < MAX_SCENE_TURNS,
+    authored: !!current?.authored,
+    canContinue: !(current?.authored && current.turn >= 2) && !zone.paused && reachable && turnReadComplete && zone.turns.length < MAX_SCENE_TURNS,
     suggestedClose: current?.suggestedClose ?? false,
     currentTurn: current ? {
       turn: current.turn,

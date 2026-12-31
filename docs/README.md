@@ -1,6 +1,6 @@
 # ABYSSA 文档索引与维护规范
 
-2026-12-30 · Koma Stage / SDK 0.6.0。默认试玩用内容 30，第一章打磨用独立包 31。接手先查[当前状态](DESIGN_DECISIONS_AND_CURRENT_STATUS.md)，再看[第一批范围与验收](plans/CHAPTER_ONE_POLISH_PLAN.md#第一批--从首次出征到再次整备)。内容 27／28 的浏览器实现与旧设计集中在[历史索引](archive/README.md)。
+2026-12-31 · Koma Stage / SDK 0.6.0。默认试玩用内容 30，第一章打磨用独立包 31。接手先查[当前状态](DESIGN_DECISIONS_AND_CURRENT_STATUS.md)，再看[自然试玩复核](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md#十内容-30-自然试玩与原稿回放)和[Step 3 第一章验收](plans/CHAPTER_ONE_POLISH_PLAN.md#step-3--第一章内容接入)。内容 27／28 的浏览器实现与旧设计集中在[历史索引](archive/README.md)。
 
 ## 项目入口
 
@@ -12,7 +12,7 @@
 | [项目 README](../README.md) | 项目介绍、启动、目录与快速入口 |
 | [当前状态与下一步](DESIGN_DECISIONS_AND_CURRENT_STATUS.md) | 唯一完成度、已知债务、限制和优先级 |
 | [游戏机制总览](GAME_SYSTEMS_AND_CONTENT_SPEC.md) | 两条存档线、战斗、经济、装备、成长、授印与存档 |
-| [第一章与 DEMO 打磨计划](plans/CHAPTER_ONE_POLISH_PLAN.md) | 八批交付顺序、首趟溶洞待定取舍、体验与验证要求 |
+| [第一章与 DEMO 打磨计划](plans/CHAPTER_ONE_POLISH_PLAN.md) | 实档回归、远征联动、首章备战、五人突破与艾比希斯认知的交付顺序和验收 |
 | [运行与构建](../config/README.md) | 命令、端口、入口、产物与工程边界 |
 | [发布台账](deployment/AIRP_STATIC_HTTPS.md) | 唯一线上运行源码、部署 ID、清单与验收记录（机器台账见 [game-releases.json](deployment/game-releases.json)） |
 
@@ -24,8 +24,9 @@
 | 记忆 | [视觉与交互](design/MEMORY_PANEL_UI.md) · [事件／幕／切片、来源与回想](architecture/MEMORY_NARRATIVE_AND_REPLAY.md) · [三张原始参考](design/memory-journal-2026-09-30/README.md) |
 | 图鉴 | [观察草图、布局与收录存档合同](design/CODEX_PANEL_UI.md) · [设计参考与 AI 线稿来源](design/codex-concept-2026-10-02/README.md)；正式入口与三阶段收录已接入 |
 | 经济／商店 | [货币设定与旧数值基线](design/ECONOMY_BASELINE_B.md) · [九件装备与进度货架](design/SHOP_FIRST_WAVE_ITEMS.md) · [战备、交易与结算](GAME_SYSTEMS_AND_CONTENT_SPEC.md#7-道具资金商店与结算) |
-| 普通远征 | [溶洞路线与美术](design/TIDE_REEF_DUNGEON.md) · [正式掉落表](design/ORDINARY_DUNGEON_DROPS.md) · [庄园设计来源](design/OLD_MANOR_DESIGN.md) · [远征叙事与战斗联动标准（待实施）](design/EXPEDITION_NARRATIVE_COMBAT_STANDARD.md) |
+| 普通远征 | [溶洞路线与美术](design/TIDE_REEF_DUNGEON.md) · [正式掉落表](design/ORDINARY_DUNGEON_DROPS.md) · [庄园设计来源](design/OLD_MANOR_DESIGN.md) · [远征叙事与战斗联动标准（配戏与战况已接）](design/EXPEDITION_NARRATIVE_COMBAT_STANDARD.md) |
 | 角色与认知 | [角色好感、分阶段人设与艾比希斯核心认知养成规划（待实施）](design/CHARACTER_PROGRESSION_AND_ABYSSA_COGNITION.md) · [艾比希斯跨设定语料复现调查](design/ABYSSA_LIMINAL_ARCHETYPE_SURVEY.md) |
+| 主线与支线 | [主线、支线与事件分层规划](design/MAINLINE_SIDEQUEST_AND_EVENT_LAYERING.md) · Step 1～3 已接入。内容 31 新档可体验完整主轴、五人突破、药箱和沙发 3＋1 |
 | 洋馆 | [日度编排与动态站位](design/MANSION_DAILY_ROLLOVER_AND_DYNAMIC_SCHEDULE.md) · [材质处理](design/MANSION_MATERIAL_PASS.md) |
 | AIRP | [宿主、双串行、交付与恢复](architecture/LLM_AND_AIRP.md) · [模型和真实请求复核](plans/KOMA_STAGE_LIVE_PLAYTEST_ISSUES.md) |
 | GM 与写手 | [作品导演手册](../src/koma-app/SKILL.md) · [写手预设](../src/koma-app/writer-preset.ts) · [世界书投影](../src/koma-app/lore.ts) · [生活指导原文](../st/setting/airp_household_guidance.md) |
@@ -39,7 +40,7 @@
 
 - [世界与角色](../st/setting)、[人物声音指南](design/DEMO_DIALOGUE_VOICE_GUIDE.md)、[玩家行为边界](design/NON_LLM_PLAYER_AGENCY_CONTRACT.md)。后两份由生成代码直接导入并校验摘要。
 - 序幕：[中文原稿](design/PROLOGUE_SCREENPLAY_SOURCE_ZH.md)、[当前分屏](design/PROLOGUE_SCREENPLAY.md)、[CG 方向原文](design/PROLOGUE_CG_DIRECTION_SOURCE_V1.md)、[接线说明](design/PROLOGUE_CG_IMPLEMENTATION.md)。
-- 首晨与章一：[09-12 首晨定稿](design/FIRST_MORNING_SCREENPLAY_SOURCE_2026_09_12.md)、[09-15 章一定稿](design/CHAPTER_ONE_SCREENPLAY_SOURCE_2026_09_15.md)由测试核对；[早期首晨](design/FIRST_MORNING_SCREENPLAY_SOURCE.md)和[出发原稿](design/FIRST_MORNING_DEPARTURE_SOURCE.md)保留跨仓来源。
+- 首晨与章一的作者依据为[09-12 首晨定稿](design/FIRST_MORNING_SCREENPLAY_SOURCE_2026_09_12.md)、[09-15 章一定稿](design/CHAPTER_ONE_SCREENPLAY_SOURCE_2026_09_15.md)。清稿后的运行文本和测试范围见[教学说明](design/CHAPTER_ONE_AND_TUTORIAL.md)。[早期首晨](design/FIRST_MORNING_SCREENPLAY_SOURCE.md)和[出发原稿](design/FIRST_MORNING_DEPARTURE_SOURCE.md)保留跨仓来源。
 - [r8 冻结基线](baselines/airp-style-r8/README.md)：预设、请求、响应、中文样本及失败原样保留，文风暂定认可不等于剧情／协议通过。
 - [双语实验提示词](plans/2026-09-23-airp-bilingual-performance-prompt.md)仍由实验脚本读取，原字节保留供复现，不代表正式方案。
 - [洋馆 AVG 背景批次清单](art/mansion-avg-batch-v1.json)由 `scripts/prepare-mansion-avg-art.py` 读取，用于核对 31 处地点背景来源。

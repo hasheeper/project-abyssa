@@ -6,6 +6,8 @@ const actions = {
   cancelExpedition: { label: "返回整备" },
   enterEncounter: { label: "进入远征见闻" },
   performEncounter: { label: "同行者对白" },
+  respondEncounter: { label: "同行者回应" },
+  finishEncounter: { label: "继续探索" },
   chooseEncounter: { label: "回应同行者" },
   skipEncounter: { label: "跳过见闻" },
   beginDayPlan: { label: "开始今日编排" },
