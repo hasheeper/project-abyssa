@@ -73,6 +73,7 @@ import {
 import { projectAbyssaVfs, sharedActiveTask, validTouchPaths, type ActiveSceneScope } from "./vfs";
 import { sceneLore } from "./lore";
 import { storyHorizon } from "./story-horizon";
+import { resolveGroundTruth } from "./scene-truth";
 import { displayReading, reading, sceneWriter, validatePerformance } from "./writer";
 import skill from "./SKILL.md?raw";
 export { inspector } from "./inspector";
@@ -498,14 +499,14 @@ function handleDeliverSceneTurn(state: State, payload: Json, floorId: string | u
   projectOffer(record, { eventId: zone.eventId, locationId: zone.locationId }, { allowRead: true });
   validatePerformance(delivered.value, zone.actorIds);
   const nextRef = advanceZone(zone.ref);
-  const nextTruth = zone.truth ?? delivered.truth;
+  const nextGroundTruth = zone.groundTruth ?? delivered.groundTruth;
   const nextTruthUpdates = delivered.truthUpdate
     ? [...(zone.truthUpdates ?? []), { turn: nextRef.zoneTurn, text: delivered.truthUpdate }]
     : zone.truthUpdates;
   const nextZone: AbyssaZone = {
     ...zone,
     ref: nextRef,
-    ...(nextTruth ? { truth: nextTruth } : {}),
+    ...(nextGroundTruth ? { groundTruth: nextGroundTruth } : {}),
     ...(nextTruthUpdates?.length ? { truthUpdates: nextTruthUpdates } : {}),
     turns: [
       ...zone.turns,
@@ -672,6 +673,7 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
   const advanced = advanceZone(zone.ref);
   const exit = leaveZone(advanced);
   const decisionId = `scene:${zone.ref.zoneId}:${id}`;
+  const groundTruth = resolveGroundTruth(zone.groundTruth, zone.truth);
   const pending: PendingSceneSettlement = {
     decisionId,
     zoneId: zone.ref.zoneId,
@@ -691,7 +693,7 @@ function handleLeaveScene(state: State, payload: Json, floorId: string | undefin
     authorized: input.authorizeSettlement === true,
     gmSubmitted: false,
     playerConfirmed: false,
-    ...(zone.truth ? { sceneTruth: zone.truth } : {}),
+    ...(groundTruth ? { groundTruth } : {}),
     ...(zone.truthUpdates?.length ? { truthUpdates: zone.truthUpdates } : {}),
   };
 
@@ -1128,13 +1130,13 @@ export const extension = defineKomaApp<State>({
     },
     projectBrief(_state, _event, call, audience) {
       if (!audience.length || call.brief === null) return null;
-      const { focus, direction, tone, suggestClose, truth, truthUpdate } = assignment.parse(call).brief;
+      const { focus, direction, tone, suggestClose, groundTruth, truthUpdate } = assignment.parse(call).brief;
       return wire({
         focus,
         direction,
         tone,
         suggestClose,
-        ...(truth ? { truth } : {}),
+        ...(groundTruth ? { groundTruth } : {}),
         ...(truthUpdate ? { truthUpdate } : {}),
       });
     },
@@ -1364,7 +1366,7 @@ export const extension = defineKomaApp<State>({
           throw Error("本次日程安排已失效");
         return {
           lane: "agent",
-          task: `安排第 ${day} 日洋馆日程：先查 daily.playedLedger 与 blockedThemes 避重，按事由选定单人或多人戏；仅排 vignette 或 sortie，先填 blueprint 再调用 propose_day_plan。`,
+          task: `安排第 ${day} 日洋馆日程：先查 daily.playedLedger 与 blockedThemes 避重，按当下气氛自然轮转单人独处、双人搭档/跨圈互动或 3～4 人群像；仅排 vignette 或 sortie，先填 blueprint 再调用 propose_day_plan。`,
           tools: [...researchTools, "propose_day_plan"],
           sampleId: day === 3 && effectiveDirectorContext(record)?.world.followups.some(f =>
             f.eligible && !f.consumed && f.card.giverId === "elora") ? "plan-day:3:followup" : `plan-day:${day}`,
@@ -1376,7 +1378,7 @@ export const extension = defineKomaApp<State>({
         const { scene } = requireOpenTurn(state, event.payload);
         return {
           lane: "agent",
-          task: "演出当前洋馆场景首轮：先填 brief.blueprint，再在 brief.truth 钉下本场客观实情、角色心思、首轮必露明线（visibleTell）与接招分寸，并以 2～3 句融入明线的直白现场事实（约 80～120 字）调用 run_writer 委派演出。",
+          task: "演出当前洋馆场景首轮：先填简短 brief.blueprint，再以 2～3 句直白现场画面（约 80～120 字）调用 run_writer 委派演出；仅当本场确有客观信息差时才可选填 brief.groundTruth，普通日常直接省略。",
           tools: sceneTools,
           sampleId: scene.homeStep ? "home:" + scene.homeStep : scene.objectiveId ?? scene.cardId,
           stopAfter: "run_writer",
@@ -1401,7 +1403,7 @@ export const extension = defineKomaApp<State>({
         return {
           lane: "agent",
           task: input.kind === "free_text"
-            ? "承接玩家的自由回应。对照 scene.sceneTruth（如有）与在场状态裁定本轮走向；涉及未确认的旧约或原话先查证，若格局产生新客观演进用 brief.truthUpdate 追加一句，再委派 Writer 续演。"
+            ? "承接玩家的自由回应。如本场有 scene.groundTruth 则对照其与在场状态裁定走向；涉及未确认的旧约或原话先查证，若格局产生新客观演进可用 brief.truthUpdate 追加一句，再委派 Writer 续演。"
             : "核对委托条件与当前状态后委派 Writer 续演。",
           tools: sceneTools,
           sampleId: `${scene.objectiveId ?? scene.cardId}:${input.kind === "free_text" ? "free_text" : "check"}`,
@@ -1466,6 +1468,7 @@ export const extension = defineKomaApp<State>({
       }
       if (event.action === "respondScene") {
         const { record, scene, zone, input, playerInput, playerOrigin, nextTurn } = requireRespondTurn(state, event.payload);
+        const groundTruth = resolveGroundTruth(zone.groundTruth, zone.truth);
         return wire({
           ...sharedGmContext(record, loreCatalog, scene.actorIds),
           scene: {
@@ -1476,7 +1479,7 @@ export const extension = defineKomaApp<State>({
             playerInput,
             playerOrigin,
             checkRequested: input.kind === "option" && !!input.check,
-            ...(zone.truth ? { sceneTruth: zone.truth } : {}),
+            ...(groundTruth ? { groundTruth } : {}),
             ...(zone.truthUpdates?.length ? { truthUpdates: zone.truthUpdates } : {}),
             relatedContext: sceneRelatedContext(record, scene.actorIds, scene.eventId),
             ...(!incremental && { priorTurns: zone.turns.map(t => ({
@@ -1520,7 +1523,7 @@ export const extension = defineKomaApp<State>({
           direction: parsedBrief.direction,
           tone: parsedBrief.tone,
           suggestClose: parsedBrief.suggestClose,
-          truth: parsedBrief.truth,
+          groundTruth: parsedBrief.groundTruth,
           truthUpdate: parsedBrief.truthUpdate,
         }
         : null;
@@ -1528,6 +1531,7 @@ export const extension = defineKomaApp<State>({
       if (focus && Object.hasOwn(direction, focus)) {
         focus = scene.form === "vignette" || scene.form === "bond" || scene.form === "cognition" ? undefined : direction[focus];
       }
+      const currentGroundTruth = resolveGroundTruth(zone.groundTruth, zone.truth);
       return sceneWriter({
         scene,
         focus: [focus, brief?.direction, brief?.tone].filter(Boolean).join("\n"),
@@ -1542,9 +1546,9 @@ export const extension = defineKomaApp<State>({
           playerInput: t.playerInput,
           lines: t.value.lines.slice(0, t.readCount),
         })),
-        sceneTruth: zone.truth,
+        groundTruth: currentGroundTruth,
         truthUpdates: zone.truthUpdates,
-        newTruth: !zone.truth ? brief?.truth : undefined,
+        newGroundTruth: !currentGroundTruth ? brief?.groundTruth : undefined,
         newTruthUpdate: brief?.truthUpdate,
         injections: zone.ref.injections,
         activeLore: zone.ref.activeLore,

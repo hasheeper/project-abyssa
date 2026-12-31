@@ -5,7 +5,7 @@ import { directorActorNames } from "../game-application/airp-director/scene";
 import { CHARACTER_EMOTION_PROFILES } from "../content/presentation/character-emotions";
 import { EMOTION_LABELS, normalizeEmotion } from "../shared/domain/presentation/emotion";
 import { sceneLore } from "./lore";
-import { formatSceneTruthSlot, type SceneTruth, type SceneTruthUpdate } from "./scene-truth";
+import { formatGroundTruthSlot, type SceneTruthUpdate } from "./scene-truth";
 import { encounterFormat, format, mansionPreset, styleCadenceReminder, writerPresetId, type SceneMode } from "./writer-preset";
 
 export type Offer = {
@@ -42,9 +42,9 @@ export type SceneWriteOptions = {
   playerOrigin?: "option" | "free_text";
   priorTurns?: readonly PriorSceneTurn[];
   storyHorizon?: string;
-  sceneTruth?: SceneTruth;
+  groundTruth?: string;
   truthUpdates?: readonly SceneTruthUpdate[];
-  newTruth?: SceneTruth;
+  newGroundTruth?: string;
   newTruthUpdate?: string;
   injections?: Array<ZoneState["injections"][number] & { knownBy?: string[] }>;
   activeLore?: ZoneState["activeLore"];
@@ -308,11 +308,11 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
   const {
     scene, focus, lane, mode, turn, gmSuggestClose = false,
     playerInput, playerOrigin, priorTurns = [], storyHorizon,
-    sceneTruth, truthUpdates = [], newTruth, newTruthUpdate,
+    groundTruth, truthUpdates = [], newGroundTruth, newTruthUpdate,
     injections = [], activeLore = [],
     lens = [], catalog = [], facts = [], recent = [], deck,
   } = options;
-  const effectiveTruth = newTruth ?? sceneTruth;
+  const effectiveTruth = newGroundTruth ?? groundTruth;
   const effectiveTruthUpdates: SceneTruthUpdate[] = [
     ...truthUpdates,
     ...(newTruthUpdate ? [{ turn, text: newTruthUpdate }] : []),
@@ -379,7 +379,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
     ...inheritedNotes.map(note => ({...note, id: "previous_" + note.id, title: "前场场记"})),
     ...(focus ? [slot("focus", "导演简报", focus)] : []),
     ...(!expedition && (effectiveTruth || effectiveTruthUpdates.length)
-      ? [slot("scene_truth", "本场客观底牌", formatSceneTruthSlot(effectiveTruth, effectiveTruthUpdates, mode === "offer"))]
+      ? [slot("scene_truth", "本场客观实情", formatGroundTruthSlot(effectiveTruth, effectiveTruthUpdates))]
       : []),
     ...abyssaGuard,
     ...(foregroundLines.length ? [slot("foreground", "本场前景聚焦", foregroundLines.join("\n"))] : []),
@@ -465,7 +465,7 @@ export function sceneWriter(options: SceneWriteOptions): WriterPreset {
             lane,
             ...(playerInput !== undefined ? {playerInput} : {}),
             ...(playerOrigin !== undefined ? {playerOrigin} : {}),
-            ...(newTruth ? {truth: newTruth} : {}),
+            ...(newGroundTruth ? {groundTruth: newGroundTruth} : {}),
             ...(newTruthUpdate ? {truthUpdate: newTruthUpdate} : {}),
             value,
             suggestedClose,

@@ -203,16 +203,16 @@ const dayThemeReviewToolSchema = z.strictObject({
 // `blueprint` sorts before `proposal`/`review`, ensuring autoregressive models think BEFORE committing.
 const dailyBlueprintSchema = z.strictObject({
   audit: z.string().trim().min(1).max(450).describe(
-    "扫 daily.playedLedger 与 blockedThemes 避重，盘点近期出场、未了线索与人数配置（单人 1对1 与多人平等，仅按主题需要排多人）",
+    "扫 daily.playedLedger 与 blockedThemes 避重，自然轮换单人独处、双人互动与 3～4 人小队热闹群像",
   ),
   cut: z.string().trim().min(1).max(450).describe(
-    "写出 1 个最容易撞前日母题、流于无事过场或强塞闲人的草案并明确否掉",
+    "写出 1 个最容易撞前日母题、流于鸡毛蒜皮吵架断案或生硬过场的草案并明确否掉",
   ),
   dynamics: z.string().trim().min(1).max(480).describe(
-    "定本场戏核：写清今日变化钩子、在场者真正在意的事，以及凯尔的客观入场处境（单小事，当前房间原地演完，仅用 vignette 或 sortie）",
+    "定本场戏味：写清今天屋里好玩或有趣在哪、角色间的化学反应，以及凯尔自然融入其中的状态（原本在场、同桌闲聊或被叫住皆可，不强造争执僵局；单房间原地演完，仅用 vignette 或 sortie）",
   ),
   pacing: z.string().trim().min(1).max(400).describe(
-    "核对时段错落、单／多人与地点轮换、领地边界及程序事实底线",
+    "核对时段错落、单／双／多人与地点轮换、领地边界及程序事实底线",
   ),
 });
 

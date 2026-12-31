@@ -146,20 +146,17 @@
 
 **Step 3 实现**　五人沿用同一突破流程，错过者按上次邀约轮转。三次可选独处和章末发问常驻沙发，问题来自首胜、救援、首次采购和授印。既有 `commissionRewards` 负责放置与带回药箱，程序核验对应委托、远征、交付及结果戏的决定后给小队 300 G（暂定）。交付后中断可续，归档后按目标去重。[独处与支线](../../src/game-application/airp-director/chapter.ts) · [委托物](../../src/game-application/airp-game/rewards.ts) · [交付与结案](../../src/game-application/airp-director/reducer.ts)
 
-### 6. 单场微真相与明线索（微观事件链）
+### 6. 群像导演赋权与按需客观实情锁（`groundTruth`）
 
-宏观纵向靠 `storyHorizon` 守住跨场共识与防剧透，微观横向（洋馆多轮对话演区：日常、支线交谈、个人突破、艾比希斯沙发）靠**「单场微真相（`sceneTruth`）＋ 明面线索（`visibleTell`）」**构成自成一体的四段事件链，避免角色降智、玩家说啥世界变啥的盲目迎合，以及让玩家纯抓瞎当小丑：
+宏观纵向靠 `storyHorizon` 守住跨场共识与防剧透；微观日常（洋馆排戏与多轮演区）以**轻群像 ACGN 导演赋权**为核心，而非强套冲突公式或给每场轻日常硬造暗线：
 
-1. **开场钉真相（`openScene`）**：GM 除公开白描 `direction` 外，同步给出四项轻量 `sceneTruth` 并持久挂在当前 `AbyssaZone` 上（玩家永久不可见，全轮次 Writer 与散场结算 GM 可见）：
-   - `premise`（客观实情）：眼前物件或小事的真实底细（温馨日常可只是寻常实情，不强编悬疑阴谋）；
-   - `hiddenAgenda`（角色心思）：在场角色没直说的真实意图、面子、顾虑或后手；
-   - `visibleTell`（明面线索）：首轮必须自然融进画面细节与动作的肉眼破绽，让老兵凯尔无需背世界书也能一眼看懂七八分门道；
-   - `revealRule`（接招分寸）：不首轮自爆；玩家点破、逗趣或猜偏时角色如何按原卡智商与底牌势均力敌接招，绝不降智认怂，也不羞辱玩家。
-2. **双轨博弈共用同一真相锚（`respondScene`）**：
-   - 预设选项走 `direct_writer`（零额外 GM 延迟）时，Writer 仍持续收到 `zone.truth` 与场中演进 `truthUpdates`；选项体现看懂局面后的三种应对风格，不写抓瞎或审案式小丑选项；玩家发言只代表凯尔的判断或试探，不自动改写实情；
-   - 自由输入或检定走 GM `agent` 时，GM 对照 `sceneTruth` 与 VFS 裁定新格局，必要时以 `truthUpdate` 追加客观演进，供后续轮次沿用。
-3. **散场事实与声称分流（`submitSceneSettlement`）**：结算 GM 结合 `sceneTruth` 与实际已读轮次，将已被当场揭开证实的实情落为 `fact`，角色嘴硬圆过去未被拆穿的托辞标为 `claim`，有后续价值的余味按知情范围挂入 `openThreads`，自然反哺后续事件链。
-4. **远征见闻与日常污染源边界**：远征见闻保持 1～2 轮快节奏插曲，不叠加多轮 `sceneTruth`；日常排戏基线移除 `economic_lore.txt` 默认全文注入（留驻世界书按需查证），从源头消除财务核账八股。[演区契约](../../src/koma-app/offer.ts) · [写手装配](../../src/koma-app/writer.ts) · [导演手册](../../src/koma-app/SKILL.md)
+1. **群像自由轮转（`planDay` / `openScene`）**：GM 按当下状态自然轮转 1 人独处、2 人搭档或跨圈互动、以及 3～4 人共同在场的群像小聚（如餐桌闲聊、庭院整备、茶歇闲谈），绝不把「洋馆日常」窄化为「两人为家务琐事斗嘴 → 主角拎着杂物进门断案」。日常排戏基线移除 `economic_lore.txt` 默认全文注入（留驻世界书按需查证），从源头消除财务核账八股。
+2. **客观实情锁按需启用（`brief.groundTruth`，默认留空）**：
+   - **普通轻松日常（`vignette`）与艾比希斯沙发独处（`cognition`）直接省略 `groundTruth`**，绝不强凑秘密、反转或「傲娇暗藏好意」的塑料戏码；
+   - **确有客观信息差的场景**（委托查证、辨认来历不明物件、核对案情证词或确有真实原委的特殊戏）由 GM 在 `openScene` 写入 1～2 句冰冷中性的 `groundTruth` 并持久挂在当前 `AbyssaZone` 上（玩家不可见，全轮次 Writer 与散场结算 GM 可见），避免角色降智或随玩家发言胡乱改写实情。
+3. **双轨续演与散场分流（`respondScene` / `submitSceneSettlement`）**：
+   - 预设选项走 `direct_writer`（零额外 GM 延迟）时，若本场设有 `groundTruth` 则持续继承其与场中演进 `truthUpdates`；自由输入或检定走 GM `agent` 时，仅当格局产生新客观演进才用 `truthUpdate` 追加一句；
+   - 散场结算 GM 对照 `groundTruth`（如有）与实际已读轮次区分 `fact` 与 `claim`，余味按知情范围挂入 `openThreads`；远征见闻保持 1～2 轮快节奏插曲，不叠加多轮 `groundTruth`。[演区契约](../../src/koma-app/offer.ts) · [写手装配](../../src/koma-app/writer.ts) · [导演手册](../../src/koma-app/SKILL.md)
 
 ---
 

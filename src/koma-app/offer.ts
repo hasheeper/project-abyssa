@@ -14,7 +14,7 @@ import { pendingHomeBoundary } from "../game-application/airp-game/home";
 import { catalog } from "./catalog";
 import { currentActorLocations, dailyWeather, canPlanToday, dailyModelSamples, effectiveDirectorContext, effectiveDirectorState } from "./daily";
 import type { PendingSceneSettlement } from "./settlement";
-import { sceneTruthSchema, sceneTruthUpdateSchema } from "./scene-truth";
+import { groundTruthSchema, legacySceneTruthSchema, sceneTruthUpdateSchema } from "./scene-truth";
 import { performance, type Offer } from "./writer";
 import { witnessedEncounters } from "./encounter";
 
@@ -64,7 +64,8 @@ export const abyssaZone = z.strictObject({
   actorIds: z.array(z.string().min(1)).min(1).max(6),
   playerName: z.string().min(1),
   paused: z.boolean(),
-  truth: sceneTruthSchema.optional(),
+  groundTruth: groundTruthSchema.optional(),
+  truth: legacySceneTruthSchema.optional(),
   truthUpdates: z.array(sceneTruthUpdateSchema).optional(),
   turns: z.array(sceneTurnRecord),
 });
@@ -130,7 +131,7 @@ export const deliverSceneTurnPayload = z.strictObject({
   lane: z.enum(["agent", "direct_writer"]),
   playerInput: z.string().optional(),
   playerOrigin: z.enum(["option", "free_text"]).optional(),
-  truth: sceneTruthSchema.optional(),
+  groundTruth: groundTruthSchema.optional(),
   truthUpdate: z.string().trim().min(1).max(240).optional(),
   value: performance,
   suggestedClose: z.boolean(),
@@ -140,28 +141,26 @@ export const deliverSceneTurnPayload = z.strictObject({
 // sorts before `direction`/`focus`/`tone`, ensuring models think BEFORE writing the brief.
 export const sceneBlueprint = z.strictObject({
   angle: z.string().trim().min(1).max(450).describe(
-    "锁住本场打破例行的具体小事与凯尔此刻的客观入场处境（已在场共事、自带事由上门或赴约等，避免无钩子过场或空手路过）",
+    "锁住本场最鲜活的一幕生活切口与凯尔的自然在场方式（原本就在屋里、同桌共事或被叫住皆可，不强造争执僵局或拎杂物推门）",
   ),
   dynamics: z.string().trim().min(1).max(450).describe(
-    "仅内部构思：在场角色此刻真正在意什么、凯尔的自然切入点在哪；核心钩子留给互动展开，不把心理或台词抄进公开 direction",
+    "仅内部构思：在场角色此刻各自的状态与化学反应；不把心理描写或台词抄进公开 direction",
   ),
   guard: z.string().trim().min(1).max(400).describe(
-    "点出本场要避开的常识坑、角色位次越界或跨地点转场风险",
+    "守住人物本色、知情范围与单房间边界",
   ),
 });
 
 const publicBrief = z.strictObject({
   direction: z.string().trim().min(1).max(260).optional().describe(
-    "2～3 句直白现场事实（约 80～120 字）：交代凯尔为何在场、站位、眼前这一件具体小事与起手动作（首轮顺手融入 visibleTell 明面线索）；不写心理、情绪副词、台词或写作元指令",
+    "2～3 句直白现场画面（约 80～120 字）：交代站位、气氛与眼前自然发生的起手动作；不写心理、情绪副词、台词或写作元指令",
   ),
-  focus: z.string().trim().min(1).max(160).describe("眼前正在发生的那一件具体小事（1 句直白事实）"),
+  focus: z.string().trim().min(1).max(160).describe("眼前正在发生的那一件具体小事或话题（1 句直白事实）"),
   suggestClose: z.boolean().optional().describe("仅在本轮已抵达自然停顿点、适合亮起非侵入离场提示时为 true"),
   tone: z.string().trim().min(1).max(80).optional().describe("一两个直白短词标出此刻气氛，随具体情景自然变化"),
-  truth: sceneTruthSchema.optional().describe(
-    "首轮（offer）必设的单场微真相与明线索（玩家永久不可见，持久供本场后续所有轮次 Writer 与散场结算作客观准绳）；续轮无需重复填写",
-  ),
+  groundTruth: groundTruthSchema.optional(),
   truthUpdate: z.string().trim().min(1).max(240).optional().describe(
-    "仅在自由输入或检定轮出现客观新演进（底牌揭开、局势转折或达成新实情）时追加一句，供后续轮次继续沿用",
+    "仅在自由输入或检定轮出现客观格局新演进时追加一句，供后续轮次继续沿用",
   ),
 });
 

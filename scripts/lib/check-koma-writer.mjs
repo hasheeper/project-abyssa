@@ -153,10 +153,10 @@ export function checkDelivery(events, snapshot, raw) {
   }
   const [system, user] = request.messages;
   for (const phrase of ['Identity Confirmation:', '<core_features>', '<fiction_style>', '<Writing_style>',
-    '每框 1～2 句短句', '幕数随戏伸缩', '<anti_cliche>', '禁止角色自报人设标签词', '严禁降智乱编与捧一踩一', '当前房间定镜演出', '跨地点转场选项', '禁止说明文与书面汇报腔', '拒绝刻度比较', '<exp_rule>', '旁白绝对没有差分', '<choice/>']) {
+    '每框 1～2 句短句', '幕数随戏伸缩', '<anti_cliche>', '活人本色与平等交锋', '当前房间定镜演出', '严禁跨地点转场', '说明文汇报腔', '刻度比较', '<exp_rule>', '旁白绝对没有差分', '<choice/>']) {
     assert.ok(system.content.includes(phrase), phrase);
   }
-  assert.match(user.content, /本轮互动方向：.*黄昏[\s\S]*<depth_anchor>本轮指定 offer[\s\S]*<think_format>[\s\S]*<planning>[\s\S]*\[LOOP: 角色名\][\s\S]*\[拟态废案\][\s\S]*\[本音矫正\][\s\S]*\[定稿录入\][\s\S]*\[END LOOP\][\s\S]*<\/planning>$/);
+  assert.match(user.content, /本轮互动方向：.*黄昏[\s\S]*<depth_anchor>本轮指定 offer[\s\S]*<think_format>[\s\S]*<planning>[\s\S]*\[废案排除\][\s\S]*\[本轮气韵与推进\][\s\S]*\[选项与协议\][\s\S]*<\/planning>$/);
   assert.doesNotMatch(prompt, /原三段结构|三段合计|沿用原预设|tell, don't show|ROLEPLAY INSTRUCTION|Yuma|露缇|<lutie_cue|日本語原文|双语台词/);
   assert.ok(!/外挂牌局标记|slot:3:0:cleared|registeredPatrol|\{\{getvar/.test(prompt));
   assert.deepEqual(request.loreBooks[0].entries.filter(e => e.active).map(e => e.id),

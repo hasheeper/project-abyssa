@@ -16,7 +16,7 @@ import { stageBoundary } from "../game-application/airp-director/stage-progress"
 import { stageSceneGrants, gameSettlementPolicy } from "../game-application/airp-game/policy";
 import { catalog } from "./catalog";
 import { primaryBook } from "./lore";
-import { sceneTruthSchema, sceneTruthUpdateSchema } from "./scene-truth";
+import { groundTruthSchema, legacySceneTruthSchema, resolveGroundTruth, sceneTruthUpdateSchema } from "./scene-truth";
 
 const readLineSchema = z.strictObject({
   speaker: z.string().min(1),
@@ -134,7 +134,8 @@ export const pendingSceneSettlementSchema = z.strictObject({
   gmSubmitted: z.boolean(),
   playerConfirmed: z.boolean(),
   gmFloorId: z.string().min(1).optional(),
-  sceneTruth: sceneTruthSchema.optional(),
+  groundTruth: groundTruthSchema.optional(),
+  sceneTruth: legacySceneTruthSchema.optional(),
   truthUpdates: z.array(sceneTruthUpdateSchema).optional(),
   staged: stagedSettlementSchema.optional(),
 });
@@ -341,6 +342,7 @@ export function buildSettlementContext(
       return [actorId, { used, remaining: Math.max(0, policy.affinity.eventAbsLimit - used), limit: policy.affinity.eventAbsLimit }];
     }),
   );
+  const groundTruth = resolveGroundTruth(pending.groundTruth, pending.sceneTruth);
   return {
     task: "scene-settlement",
     scope: input.scope,
@@ -352,7 +354,7 @@ export function buildSettlementContext(
     actorIds: pending.actorIds,
     decision: pending.decision,
     decisionLabel: pending.decisionLabel,
-    ...(pending.sceneTruth ? { sceneTruth: pending.sceneTruth } : {}),
+    ...(groundTruth ? { groundTruth } : {}),
     ...(pending.truthUpdates?.length ? { truthUpdates: pending.truthUpdates } : {}),
     totalZoneTurns: pending.totalZoneTurns,
     readTurns: pending.readTurns.map(turn => ({

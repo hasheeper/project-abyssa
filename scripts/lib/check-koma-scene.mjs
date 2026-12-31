@@ -123,17 +123,12 @@ export async function checkScene(ctx) {
             guard: '导演私稿不可见：避开空泛套话与工具人跑腿开场。',
           },
           focus: '确认玩家是否听清', direction: '面前有一卷松开的绷带', tone: '柔和',
-          truth: {
-            premise: '空药箱锁扣略松，但木格仍干燥完好。',
-            hiddenAgenda: '艾洛拉想用分格保住易碎药瓶，怕添麻烦才说得轻描淡写。',
-            visibleTell: '她收药布袋时特意把最轻的一只玻璃瓶垫在最上层。',
-            revealRule: '玩家点破易碎药瓶的顾虑时，她会不好意思地承认，但仍把决定权留给玩家。',
-          },
+          groundTruth: '空药箱锁扣略松，但木格仍干燥完好。',
         } });
       }
       if (event.action === 'respondScene') {
         const isFree = event.payload?.kind === 'free_text';
-        assert.equal(context.scene.sceneTruth?.premise, '空药箱锁扣略松，但木格仍干燥完好。', 'GM respondScene must see persisted sceneTruth');
+        assert.equal(context.scene.groundTruth, '空药箱锁扣略松，但木格仍干燥完好。', 'GM respondScene must see persisted groundTruth');
         const sample = samples.gm[isFree ? 'ripple.elora.old-medicine-case:free_text' : 'ripple.elora.old-medicine-case:check'];
         return ask(sample.tool, isFree ? {
           ...sample.input,
@@ -146,7 +141,7 @@ export async function checkScene(ctx) {
           throw Error('Simulated transient GM failure during settlement');
         }
         const taskCtx = currentTask(args).context;
-        assert.equal(taskCtx?.settlement?.sceneTruth?.premise, '空药箱锁扣略松，但木格仍干燥完好。', 'Settlement GM must see sceneTruth for fact/claim separation');
+        assert.equal(taskCtx?.settlement?.groundTruth, '空药箱锁扣略松，但木格仍干燥完好。', 'Settlement GM must see groundTruth for fact/claim separation');
         if (customSettleInput) return ask('settle_scene', customSettleInput);
         const turns = taskCtx?.settlement?.totalZoneTurns ?? taskCtx?.totalZoneTurns ?? 2;
         const sample = samples.gm[`settle:${turns}`] ?? samples.gm.submitSceneSettlement;
@@ -281,8 +276,9 @@ export async function checkScene(ctx) {
   const t1Prompt = t1WriterReq.messages.map(m => m.content).join('\n');
   assert.deepEqual(t1WriterReq.historyRecall.audience, ['elora']);
   assert.ok(t1Prompt.includes('面前有一卷松开的绷带'));
-  assert.ok(t1Prompt.includes('【本场微真相与明线索') && t1Prompt.includes('她收药布袋时特意把最轻的一只玻璃瓶垫在最上层。'), 'Expected sceneTruth + visibleTell in Turn 1 Writer prompt');
-  assert.equal('truth' in current.view.scene, false, 'Player scene view must never expose hidden sceneTruth');
+  assert.ok(t1Prompt.includes('【本场客观实情') && t1Prompt.includes('空药箱锁扣略松，但木格仍干燥完好。'), 'Expected groundTruth in Turn 1 Writer prompt');
+  assert.equal('groundTruth' in current.view.scene, false, 'Player scene view must never expose hidden groundTruth');
+  assert.equal('truth' in current.view.scene, false, 'Player scene view must never expose legacy truth');
   assert.doesNotMatch(t1Prompt, /流民聚落|渊潮考/);
   assert.ok(!JSON.stringify(t1WriterReq).includes('导演私稿不可见'));
   assert.ok(t1Prompt.includes('傍晚微风拂过小广场'), 'Expected add_zone_note injection in Writer prompt');
