@@ -30,3 +30,14 @@ it("pages from the shelf footer, retains keyboard focus, and omits pagination fo
   expect(screen.queryByRole("navigation", {name: "商品翻页"})).toBeNull();
   expect(screen.getAllByRole("option")).toHaveLength(3);
 });
+
+it("omits undefined capacity suffix for uncapped supplies while keeping equipment stock", () => {
+  const uncapped: StockItem[] = [
+    {id: "ward", name: "护符", description: "抵挡 2 点攻击伤害", icon: "/ward.svg", owned: 1, price: 400, category: "battle", delivery: "supply", remaining: null, purchaseMaximum: 99},
+    {id: "dagger", name: "短刃", description: "装备", icon: "/dagger.svg", owned: 0, price: 1200, category: "equipment", delivery: "equipment", remaining: 1, purchaseMaximum: 1},
+  ];
+  const {container} = render(<Shelf items={uncapped} />);
+  expect(container.textContent).not.toContain("undefined");
+  expect(screen.getByLabelText("持有 1")).toHaveTextContent("1");
+  expect(screen.getByLabelText("持有 0，剩余 1")).toHaveTextContent("0 · 余 1");
+});

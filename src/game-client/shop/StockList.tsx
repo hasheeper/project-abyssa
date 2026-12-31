@@ -63,7 +63,7 @@ export function StockList({items, selectedId, mode, funds, busy, pendingCount, o
           <span className="new-shop-stock__label">物品</span>
           {accessory}
         </div>
-        <span>{buying ? items.some(i => i.delivery === "equipment") ? "持有 / 库存" : "持有 / 上限" : "持有"}</span><span>{appraising ? "鉴定费" : buying ? "单价" : "报价"}</span>
+        <span>{buying ? items.some(i => i.delivery === "equipment") ? "持有 / 库存" : items.some(i => i.capacity !== undefined) ? "持有 / 上限" : "持有" : "持有"}</span><span>{appraising ? "鉴定费" : buying ? "单价" : "报价"}</span>
       </div>
       <div className="new-shop-stock__well">
         {!!items.length && <span className="new-shop-stock__column-wells" aria-hidden="true"><i data-column="owned" /><i data-column="price" /></span>}
@@ -71,6 +71,13 @@ export function StockList({items, selectedId, mode, funds, busy, pendingCount, o
           {items.slice(pageStart, pageStart + PAGE_SIZE).map((item, index) => {
             const selected = item.id === selectedId;
             const full = buying && (item.purchaseMaximum ?? Math.max(0, (item.capacity ?? 0) - item.owned)) === 0;
+            const stockSuffix = buying
+              ? item.delivery === "equipment" && item.remaining != null ? ` · 余 ${item.remaining}`
+              : item.capacity !== undefined ? ` / ${item.capacity}` : ""
+              : "";
+            const stockAria = buying
+              ? `持有 ${item.owned}${item.capacity !== undefined ? `，上限 ${item.capacity}` : item.delivery === "equipment" && item.remaining != null ? `，剩余 ${item.remaining}` : ""}${full ? item.delivery === "equipment" ? "，售罄" : "，已备足" : ""}`
+              : `持有 ${item.owned} 件`;
             return <button key={item.id} className="new-shop-stock__item" type="button" role="option" aria-selected={selected}
               style={{"--entrance-index": index} as CSSProperties}
               ref={node => {if (node) rows.current.set(item.id, node); else rows.current.delete(item.id);}}
@@ -80,8 +87,8 @@ export function StockList({items, selectedId, mode, funds, busy, pendingCount, o
               <ItemSlotStatic className="new-shop-stock__slot" icon={item.icon} name={item.name} rarity={item.rarity ?? DEFAULT_ITEM_RARITY}
                 showRarity={false} size={48} data-selected={selected || undefined} aria-hidden="true" />
               <span className="new-shop-stock__name"><strong>{item.name}{item.isNew && <small className="new-shop-stock__new">新货</small>}</strong><span className="new-shop-stock__description">{item.description}</span></span>
-              <span className="new-shop-stock__owned" aria-label={buying ? `持有 ${item.owned}${item.capacity !== undefined ? `，上限 ${item.capacity}` : `，剩余 ${item.remaining}`}${full ? item.delivery === "equipment" ? "，售罄" : "，已备足" : ""}` : `持有 ${item.owned} 件`}>
-                <b>{item.owned}</b>{buying && <span>{item.delivery === "equipment" ? ` · 余 ${item.remaining}` : ` / ${item.capacity}`}</span>}
+              <span className="new-shop-stock__owned" aria-label={stockAria}>
+                <b>{item.owned}</b>{stockSuffix && <span>{stockSuffix}</span>}
               </span>
               <span className="new-shop-stock__price" data-short={mode !== "sell" && !item.identified && funds < item.price && !full || undefined}>
                 {item.priceLabel || appraising && item.identified ? <span className="new-shop-stock__identified">{item.priceLabel ?? "已鉴定"}</span> : <CurrencyAmount value={item.price} />}
